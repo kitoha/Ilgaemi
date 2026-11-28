@@ -1,0 +1,8 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "prompt_id": "0cdff77b-34e6-4a57-9b5f-c22d2a4aee80",
+  "hook_event_name": "SessionEnd",
+  "reason": "other"
+}

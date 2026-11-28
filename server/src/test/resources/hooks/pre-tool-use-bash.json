@@ -1,0 +1,17 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "echo hi && pwd",
+    "description": "Print hi and the working directory"
+  },
+  "tool_use_id": "toolu_01DjHhK5oiXKbWhiq6ZjMSZZ"
+}

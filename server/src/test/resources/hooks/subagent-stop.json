@@ -1,0 +1,26 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
+  "permission_mode": "bypassPermissions",
+  "agent_id": "abc9e139bca8e19cd",
+  "agent_type": "general-purpose",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64/subagents/agent-abc9e139bca8e19cd.jsonl",
+  "last_assistant_message": "done",
+  "background_tasks": [
+    {
+      "id": "abc9e139bca8e19cd",
+      "type": "subagent",
+      "status": "running",
+      "description": "Reply with done",
+      "agent_type": "general-purpose"
+    }
+  ],
+  "session_crons": []
+}
