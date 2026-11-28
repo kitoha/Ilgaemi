@@ -1,7 +1,7 @@
 {
   "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
-  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
-  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
   "hook_event_name": "SessionStart",
   "source": "startup"
 }

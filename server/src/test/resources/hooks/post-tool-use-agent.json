@@ -1,7 +1,7 @@
 {
   "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
-  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
-  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
   "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
   "permission_mode": "bypassPermissions",
   "effort": {
@@ -21,7 +21,7 @@
     "description": "Reply with done",
     "resolvedModel": "claude-haiku-5-5",
     "prompt": "Reply with exactly the word: done",
-    "outputFile": "/private/tmp/claude-501/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64/tasks/abc9e139bca8e19cd.output",
+    "outputFile": "/tmp/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64/tasks/abc9e139bca8e19cd.output",
     "canReadOutputFile": true,
     "canContinueAgent": true
   },

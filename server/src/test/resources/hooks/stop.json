@@ -1,7 +1,7 @@
 {
   "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
-  "transcript_path": "/Users/dev/.claude/projects/-private-var-folders-46-r9-17b5950b402z120thdf700000gn-T-hookcap-proj/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
-  "cwd": "/private/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
   "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
   "permission_mode": "bypassPermissions",
   "effort": {
@@ -9,7 +9,7 @@
   },
   "hook_event_name": "Stop",
   "stop_hook_active": false,
-  "last_assistant_message": "1. `echo hi && pwd` printed `hi` and `/var/folders/46/r9_17b5950b402z120thdf700000gn/T/hookcap/proj`.\n2. `notes.txt` contains one line: `hello from scratch`.\n3. I launched one general-purpose subagent to reply \"done\". It's still running in the background, so I don't have its result yet.\n\nfinished",
+  "last_assistant_message": "1. `echo hi && pwd` printed `hi` and `/Users/dev/projects/hook-scratch`.\n2. `notes.txt` contains one line: `hello from scratch`.\n3. I launched one general-purpose subagent to reply \"done\". It's still running in the background, so I don't have its result yet.\n\nfinished",
   "background_tasks": [],
   "session_crons": []
 }
