@@ -55,3 +55,49 @@
 .content {
   max-width: var(--layout-content-max);
 }
+
+.connection {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 var(--space-sm);
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+  line-height: var(--text-label-md-line);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-ink-3);
+}
+
+.connection[data-status='open'] .dot {
+  background: var(--status-done-fg);
+}
+
+.connection[data-status='reconnecting'] .dot,
+.connection[data-status='unauthorized'] .dot {
+  background: var(--status-warn-fg);
+}
+
+.update {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+}
+
+.reload {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-weight: var(--text-label-lg-weight);
+  text-decoration: underline;
+  cursor: pointer;
+}
