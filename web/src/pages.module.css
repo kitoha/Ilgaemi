@@ -1,0 +1,18 @@
+.title {
+  font-size: var(--text-headline-lg-size);
+  font-weight: var(--text-headline-lg-weight);
+  line-height: var(--text-headline-lg-line);
+  letter-spacing: var(--text-headline-lg-tracking);
+  margin-bottom: var(--space-md);
+}
+
+.empty {
+  color: var(--color-ink-3);
+}
+
+.empty code {
+  font-size: var(--text-mono-sm-size);
+  background: var(--color-sunken);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-xs);
+}
