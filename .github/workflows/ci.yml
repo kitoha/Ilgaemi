@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Detect web app
+        id: web
+        run: echo "exists=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v4
+        if: steps.web.outputs.exists == 'true'
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        if: steps.web.outputs.exists == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Web install
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web install --frozen-lockfile
+
+      - name: Web typecheck
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web typecheck
+
+      - name: Web test
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web test
+
+      - name: Web build
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web build
+
+      - name: Gradle build
+        run: ./gradlew build
+
+      - name: Check generated API files are committed
+        if: hashFiles('web/src/api/openapi.json', 'web/src/api/schema.d.ts') != ''
+        run: |
+          pnpm --dir web gen:api
+          git diff --exit-code -- web/src/api/openapi.json web/src/api/schema.d.ts
