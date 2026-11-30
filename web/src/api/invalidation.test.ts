@@ -29,6 +29,10 @@ describe('keysToInvalidate', () => {
     ])
   })
 
+  it('setup.updated는 설치 상태를 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'setup.updated', data: null })).toEqual([['setup']])
+  })
+
   it('hello와 ping은 아무것도 무효화하지 않는다', () => {
     expect(keysToInvalidate({ name: 'hello', data: { buildId: 'b' } })).toEqual([])
     expect(keysToInvalidate({ name: 'ping', data: null })).toEqual([])
