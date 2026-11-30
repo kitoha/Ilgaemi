@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.verify
 
 import io.github.kitoha.ilgaemi.IlgaemiApplication
 import io.github.kitoha.ilgaemi.git.Git
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
@@ -50,6 +51,9 @@ class VerifierStartupTest {
             assertThat(interrupted.first).isEqualTo(Grade.INSUFFICIENT.code)
             assertThat(interrupted.second).isPositive()
             assertThat(verification.grade).isEqualTo(Grade.VERIFIED)
+            val meters = context.getBean(MeterRegistry::class.java)
+            assertThat(meters.get("ilgaemi.verify.duration").tag("kind", "fast").timer().count()).isEqualTo(1)
+            assertThat(meters.get("ilgaemi.verify.cache").tag("result", "miss").counter().count()).isEqualTo(1.0)
         }
     }
 }
