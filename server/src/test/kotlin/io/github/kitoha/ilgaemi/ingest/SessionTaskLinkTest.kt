@@ -81,6 +81,30 @@ class SessionTaskLinkTest {
     }
 
     @Test
+    fun `an empty or blank task header counts as no header and falls back to the branch`() {
+        checkOut(alphaRoot, "ilgaemi/T11")
+
+        listOf("", "   ").forEach { header ->
+            writerJdbcClient.sql("delete from sessions").update()
+
+            postHook("SessionStart", "session-start", alphaRoot, task = header)
+
+            assertThat(sessionRow()["task_id"]).describedAs("'$header'").isEqualTo("T11")
+            assertThat(sessionRow()["role"]).describedAs("'$header'").isEqualTo("프런트")
+        }
+    }
+
+    @Test
+    fun `an empty task header on a later event keeps the link`() {
+        postHook("SessionStart", "session-start", alphaRoot, task = "T10")
+
+        postHook("PostToolUse", "post-tool-use-bash", alphaRoot, task = "")
+
+        assertThat(sessionRow()["task_id"]).isEqualTo("T10")
+        assertThat(sessionRow()["role"]).isEqualTo("백엔드")
+    }
+
+    @Test
     fun `a session without a link is only observed`() {
         listOf("session-start", "user-prompt-submit", "post-tool-use-bash", "stop").forEach { fixture ->
             postHook(eventOf(fixture), fixture, alphaRoot)
