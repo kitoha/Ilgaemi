@@ -66,19 +66,22 @@ export function prepareProject(scenario: Scenario, projectRoot: string): void {
   }
 }
 
+async function isHealthy(baseUrl: string): Promise<boolean> {
+  try {
+    return (await fetch(`${baseUrl}/actuator/health`)).ok
+  } catch {
+    return false
+  }
+}
+
 async function waitUntilHealthy(baseUrl: string, child: ChildProcess, logFile: string): Promise<void> {
   const deadline = Date.now() + 90_000
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
       throw new Error(`서버가 일찍 끝났어요 (종료 코드 ${child.exitCode}). 로그: ${logFile}\n${readFileSync(logFile, 'utf8').slice(-2000)}`)
     }
-    try {
-      const response = await fetch(`${baseUrl}/actuator/health`)
-      if (response.ok) {
-        return
-      }
-    } catch {
-      // 아직 뜨는 중
+    if (await isHealthy(baseUrl)) {
+      return
     }
     await new Promise((r) => setTimeout(r, 300))
   }
