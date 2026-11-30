@@ -119,6 +119,16 @@ class GitChangedFilesTest {
     }
 
     @Test
+    fun `a changed file named like a pattern shows only its own diff`() {
+        Files.writeString(repository.resolve("a.txt"), "changed\n")
+        Files.writeString(repository.resolve("*.txt"), "star\n")
+
+        val diff = changedFiles.diff(repository, base, "*.txt")
+
+        assertThat(diff.text).contains("+star").doesNotContain("a/a.txt")
+    }
+
+    @Test
     fun `a base that looks like an option is refused`() {
         assertThatThrownBy { changedFiles.list(repository, "--output=y") }
             .isInstanceOf(IllegalArgumentException::class.java)

@@ -25,7 +25,7 @@ class GitChangedFiles(
         if (changedFilesIn(repository, snapshot).none { it.path == path }) throw UnknownChangedPathException(path)
         val text = git.run(
             repository,
-            listOf("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", snapshot.baseCommit, snapshot.tree, "--", path),
+            listOf("--literal-pathspecs", "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", snapshot.baseCommit, snapshot.tree, "--", path),
         )
         val truncated = text.length > MAX_DIFF_CHARS
         return FileDiff(path, if (truncated) text.take(MAX_DIFF_CHARS) else text, truncated)

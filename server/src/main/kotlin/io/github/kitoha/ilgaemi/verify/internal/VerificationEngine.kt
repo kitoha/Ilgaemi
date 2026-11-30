@@ -135,7 +135,7 @@ class VerificationEngine(
             Outcome.notStarted("검증 명령을 실행하지 못함: ${failure.message ?: failure.javaClass.simpleName}")
         }
         val testCount = if (finished.ran) JUnitReports.countTests(repository, startedAt) else null
-        val outcome = finished.comparedWith(store.lastVerifiedTestCount(key), testCount)
+        val outcome = finished.comparedWith(store.lastVerifiedTestCount(key, owner), testCount)
         val verification = Verification(
             id = id,
             kind = key.kind,

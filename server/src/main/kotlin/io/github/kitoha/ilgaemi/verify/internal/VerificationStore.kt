@@ -55,21 +55,26 @@ class VerificationStore(
             .optional()
             .orElse(null)
 
-    fun lastVerifiedTestCount(key: CacheKey): Int? =
-        writer.sql(
+    fun lastVerifiedTestCount(key: CacheKey, owner: VerificationOwner): Int? {
+        val taskId = owner.taskId ?: return null
+        return writer.sql(
             """
             select test_count from verifications
-            where repo_path = :repo and kind = :kind and command_hash = :command
+            where project_id = :projectId and task_id = :taskId and kind = :kind and command_hash = :command
               and grade = :verified and test_count is not null and finished_at is not null
             order by finished_at desc, id desc
             limit 1
             """.trimIndent(),
         )
-            .withKey(key)
+            .param("projectId", owner.projectId)
+            .param("taskId", taskId)
+            .param("kind", key.kind.code)
+            .param("command", key.commandHash)
             .param("verified", Grade.VERIFIED.code)
             .query { rs, _ -> rs.getInt("test_count") }
             .optional()
             .orElse(null)
+    }
 
     fun latestGrade(key: CacheKey): Grade {
         val grades = reader.sql(
