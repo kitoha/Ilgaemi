@@ -1,8 +1,12 @@
 package io.github.kitoha.ilgaemi.ingest.internal
 
+import io.github.kitoha.ilgaemi.session.SessionLink
 import io.github.kitoha.ilgaemi.session.SessionLinkRequest
 import io.github.kitoha.ilgaemi.session.SessionLinker
 import io.github.kitoha.ilgaemi.shared.auth.HookToken
+import io.github.kitoha.ilgaemi.vault.Briefing
+import io.github.kitoha.ilgaemi.vault.Briefings
+import io.github.kitoha.ilgaemi.vault.TaskId
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
@@ -14,6 +18,7 @@ class HookIngestService(
     private val projectResolver: ProjectResolver,
     private val sessionLinker: SessionLinker,
     private val hookEventWriter: HookEventWriter,
+    private val briefings: Briefings,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -42,9 +47,38 @@ class HookIngestService(
                 starting = event == SESSION_START,
             ),
         )
-        hookEventWriter.write(event, payload, body, projectId, link, clock.instant())
-        return NO_DECISION
+        val briefing = if (event == SESSION_START) briefingFor(projectId, payload, link) else null
+        val receivedAt = clock.instant()
+        hookEventWriter.write(event, payload, body, projectId, link, receivedAt)
+        if (briefing == null) return NO_DECISION
+        hookEventWriter.writeBriefingDelivered(payload.sessionId, payload.source, briefing, receivedAt)
+        return sessionStartResponse(briefing)
     }
+
+    private fun briefingFor(projectId: String, payload: HookPayload, link: SessionLink): Briefing? =
+        try {
+            briefings.compose(projectId, linkedTaskId(link), payload.source)
+        } catch (failure: Exception) {
+            log.warn("session {} starts without a briefing: composing it failed", payload.sessionId, failure)
+            null
+        }
+
+    private fun linkedTaskId(link: SessionLink): TaskId? {
+        val id = when (link) {
+            is SessionLink.Established -> link.task?.id
+            is SessionLink.Switched -> link.task.id
+            SessionLink.Kept -> null
+        }
+        return id?.takeIf(TaskId::isValid)?.let(TaskId::of)
+    }
+
+    private fun sessionStartResponse(briefing: Briefing): Map<String, Any> =
+        mapOf(
+            "hookSpecificOutput" to mapOf(
+                "hookEventName" to SESSION_START,
+                "additionalContext" to briefing.text,
+            ),
+        )
 
     companion object {
         val NO_DECISION: Map<String, Any> = emptyMap()

@@ -3,15 +3,18 @@ package io.github.kitoha.ilgaemi.ingest.internal
 import io.github.kitoha.ilgaemi.session.SessionActivity
 import io.github.kitoha.ilgaemi.session.SessionLink
 import io.github.kitoha.ilgaemi.session.SessionRecorder
+import io.github.kitoha.ilgaemi.vault.Briefing
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 
 @Component
 class HookEventWriter(
     private val jdbcClient: JdbcClient,
     private val sessionRecorder: SessionRecorder,
+    private val objectMapper: ObjectMapper,
 ) {
 
     @Transactional
@@ -44,6 +47,22 @@ class HookEventWriter(
         )
     }
 
+    @Transactional
+    fun writeBriefingDelivered(sessionId: String, source: String?, briefing: Briefing, receivedAt: Instant) {
+        val payload = linkedMapOf<String, Any?>(
+            "source" to source,
+            "sections" to briefing.sections,
+            "characters" to briefing.text.length,
+        )
+        jdbcClient.sql(INSERT_EVENT)
+            .param("sessionId", sessionId)
+            .param("event", BRIEFING_DELIVERED)
+            .param("toolUseId", null)
+            .param("receivedAt", receivedAt.toEpochMilli())
+            .param("payload", objectMapper.writeValueAsString(payload))
+            .update()
+    }
+
     private fun sessionKindOf(event: String): SessionActivity.Kind =
         when (event) {
             "SessionStart" -> SessionActivity.Kind.STARTED
@@ -54,6 +73,7 @@ class HookEventWriter(
         }
 
     private companion object {
+        const val BRIEFING_DELIVERED = "BriefingDelivered"
         const val INSERT_EVENT = """
             insert into events (session_id, seq, event, tool_use_id, received_at, payload)
             values (

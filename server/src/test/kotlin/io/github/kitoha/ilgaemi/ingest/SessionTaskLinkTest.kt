@@ -240,7 +240,9 @@ class SessionTaskLinkTest {
             .build()
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
         assertThat(response.statusCode()).isEqualTo(200)
-        assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+        if (event != "SessionStart") {
+            assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+        }
     }
 
     private fun eventOf(fixture: String): String =
