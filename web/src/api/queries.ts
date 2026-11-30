@@ -30,10 +30,14 @@ export const queryOptions = {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<unknown>(`/api/projects/${encodeURIComponent(projectId)}/tasks`, undefined, signal),
   }),
-  task: (taskId: string) => ({
+  task: (taskId: string, projectId?: string) => ({
     queryKey: queryKeys.task(taskId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, undefined, signal),
+      apiGet<unknown>(
+        `/api/tasks/${encodeURIComponent(taskId)}`,
+        projectId === undefined ? undefined : { project: projectId },
+        signal,
+      ),
   }),
   taskFiles: (taskId: string) => ({
     queryKey: queryKeys.taskFiles(taskId),
@@ -74,7 +78,7 @@ export const installHooks = () => apiPost<InstallHooksResult>('/api/admin/instal
 export const useInbox = () => useQuery(queryOptions.inbox())
 export const useProjects = () => useQuery(queryOptions.projects())
 export const useBoard = (projectId: string) => useQuery(queryOptions.board(projectId))
-export const useTask = (taskId: string) => useQuery(queryOptions.task(taskId))
+export const useTask = (taskId: string, projectId?: string) => useQuery(queryOptions.task(taskId, projectId))
 export const useTaskFiles = (taskId: string) => useQuery(queryOptions.taskFiles(taskId))
 export const useTaskDiff = (taskId: string, path: string) => useQuery(queryOptions.taskDiff(taskId, path))
 export const useSessions = () => useQuery(queryOptions.sessions())
