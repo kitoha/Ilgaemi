@@ -249,6 +249,42 @@ class HookIngestTest {
         assertThat(timer!!.count()).isPositive()
     }
 
+    @Test
+    fun `unknown event names share one latency tag whether or not the token is valid`() {
+        val body = fixtureBody("stop", cwd = projectRoot)
+
+        postHook("Made-Up-1", body)
+        postHook("Made-Up-2", body, authorization = null)
+
+        val tags = meterRegistry.find("ilgaemi.hook.latency").timers().map { it.id.getTag("event") }
+        assertThat(tags).doesNotContain("Made-Up-1", "Made-Up-2").contains("other")
+        assertThat(meterRegistry.find("ilgaemi.hook.latency").tag("event", "other").timer()!!.count())
+            .isGreaterThanOrEqualTo(2)
+    }
+
+    @Test
+    fun `bodies over the size limit are answered but not stored`() {
+        val withinLimit = paddedBody(MAX_BODY_BYTES - 512)
+        val overLimit = paddedBody(MAX_BODY_BYTES + 1)
+
+        val accepted = postHook("Stop", withinLimit)
+        val rejected = postHook("PostToolUse", overLimit)
+
+        listOf(accepted, rejected).forEach { response ->
+            assertThat(response.statusCode()).isEqualTo(200)
+            assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+        }
+        assertThat(storedPayloads()).containsExactly(withinLimit)
+    }
+
+    private fun paddedBody(totalBytes: Int): String {
+        val node = objectMapper.readTree(fixtureBody("stop", cwd = projectRoot)) as ObjectNode
+        node.put("padding", "")
+        val baseBytes = objectMapper.writeValueAsString(node).toByteArray().size
+        node.put("padding", "x".repeat(totalBytes - baseBytes))
+        return objectMapper.writeValueAsString(node).also { check(it.toByteArray().size == totalBytes) }
+    }
+
     private fun postHook(event: String, body: String, authorization: String? = "Bearer $token"): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/hooks/$event"))
             .header("Content-Type", "application/json")
@@ -288,6 +324,7 @@ class HookIngestTest {
 
     companion object {
         private const val PROJECT = "sample"
+        private const val MAX_BODY_BYTES = 16 * 1024
         private const val SESSION_ID = "200bf70a-6653-4dcf-ba98-5609b6e37c64"
         private val FIXED_NOW: Instant = Instant.parse("2026-11-30T05:00:00.123Z")
         private val scratch: Path = Files.createTempDirectory("ilgaemi-hook-test").toRealPath()
@@ -300,6 +337,7 @@ class HookIngestTest {
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("ilgaemi.home") { ilgaemiHome.toString() }
+            registry.add("ilgaemi.hook.max-body-size") { "${MAX_BODY_BYTES}B" }
             registry.add("ilgaemi.db") { ilgaemiHome.resolve("ilgaemi.db").toString() }
             registry.add("ilgaemi.projects[0].name") { PROJECT }
             registry.add("ilgaemi.projects[0].root") { projectRoot.toString() }
