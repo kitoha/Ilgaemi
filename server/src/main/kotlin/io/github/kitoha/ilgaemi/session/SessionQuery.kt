@@ -6,7 +6,7 @@ interface SessionQuery {
 
     fun recentSessions(): List<SessionSummary>
 
-    fun linkedTaskOf(sessionId: String): String?
+    fun linkOf(sessionId: String): SessionTaskLink?
 }
 
 data class SessionSummary(
@@ -30,3 +30,5 @@ data class ToolActivity(
     val target: String?,
     val at: Instant,
 )
+
+data class SessionTaskLink(val taskId: String, val branch: String?)

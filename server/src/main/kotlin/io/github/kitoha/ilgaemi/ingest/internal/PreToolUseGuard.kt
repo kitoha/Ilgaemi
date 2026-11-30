@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.ingest.internal
 
 import io.github.kitoha.ilgaemi.session.SessionQuery
+import io.github.kitoha.ilgaemi.session.SessionTaskLink
 import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import io.github.kitoha.ilgaemi.task.TaskState
@@ -24,9 +25,11 @@ class PreToolUseGuard(
         val root = objectMapper.readTree(body)
         val tool = root.get("tool_name")?.takeIf(JsonNode::isString)?.stringValue() ?: return ALLOW
         val input = root.get("tool_input") ?: return ALLOW
+        val link = sessionQuery.linkOf(sessionId) ?: return ALLOW
         val reason = secretReason(tool, input)
-            ?: overviewReason(projectId, tool, input)
-            ?: waitingTaskReason(projectId, sessionId, tool)
+            ?: branchReason(tool, input, link)
+            ?: forbiddenEditReason(projectId, tool, input)
+            ?: waitingTaskReason(projectId, link, tool)
         return reason?.let(::deny) ?: ALLOW
     }
 
@@ -47,17 +50,41 @@ class PreToolUseGuard(
         return NETWORK_CLIENT.containsMatchIn(text)
     }
 
-    private fun overviewReason(projectId: String, tool: String, input: JsonNode): String? {
-        if (tool !in EDIT_TOOLS) return null
-        val project = activeConfig.projects().firstOrNull { it.name == projectId } ?: return null
-        val overview = normalized(project.vault.resolve(OVERVIEW_FILE).toString())
-        val target = EDIT_PATH_FIELDS.firstNotNullOfOrNull { input.get(it)?.takeIf(JsonNode::isString)?.stringValue() } ?: return null
-        return if (normalized(target) == overview) "설계 개요는 고칠 수 없어요. 바꾸고 싶으면 업무 문서에 제안으로 남겨 주세요" else null
+    private fun branchReason(tool: String, input: JsonNode, link: SessionTaskLink): String? {
+        if (tool != "Bash") return null
+        val commands = strings(input)
+        if (commands.any { GH_PR_MERGE.containsMatchIn(it) }) return "PR 병합은 디렉터가 해요. 개미는 `gh pr merge`를 쓰지 않아요"
+        if (commands.any(::pushesToMain)) return "main으로는 push하지 않아요. 업무 브랜치로 push하고 PR을 열어 주세요"
+        if (commands.any { GIT_MERGE.containsMatchIn(it) && (link.branch in MAIN_BRANCHES || SWITCH_TO_MAIN.containsMatchIn(it)) }) {
+            return "main에서는 병합하지 않아요. 병합은 디렉터가 해요"
+        }
+        return null
     }
 
-    private fun waitingTaskReason(projectId: String, sessionId: String, tool: String): String? {
+    private fun pushesToMain(command: String): Boolean = GIT_PUSH.findAll(command).any { push ->
+        val rest = command.substring(push.range.last + 1).substringBefore('\n').split(Regex("[;&|]"), limit = 2).first()
+        rest.split(Regex("\\s+")).any { argument -> MAIN_REFSPEC.matches(argument) }
+    }
+
+    private fun forbiddenEditReason(projectId: String, tool: String, input: JsonNode): String? {
         if (tool !in EDIT_TOOLS) return null
-        val taskId = sessionQuery.linkedTaskOf(sessionId)?.takeIf(TaskId::isValid) ?: return null
+        val target = EDIT_PATH_FIELDS.firstNotNullOfOrNull { input.get(it)?.takeIf(JsonNode::isString)?.stringValue() } ?: return null
+        val project = activeConfig.projects().firstOrNull { it.name == projectId }
+        val overview = project?.let { normalized(it.vault.resolve(OVERVIEW_FILE).toString()) }
+        if (overview != null && normalized(target) == overview) {
+            return "설계 개요는 고칠 수 없어요. 바꾸고 싶으면 업무 문서에 제안으로 남겨 주세요"
+        }
+        val name = normalized(target)?.fileName?.toString() ?: return null
+        if (isEnvFile(name)) return "`.env` 파일은 개미가 고치지 않아요. 비밀 값은 디렉터가 직접 정해요"
+        return null
+    }
+
+    private fun isEnvFile(name: String): Boolean =
+        (name == ".env" || name.startsWith(".env.")) && ENV_TEMPLATE_SUFFIXES.none { name.endsWith(it) }
+
+    private fun waitingTaskReason(projectId: String, link: SessionTaskLink, tool: String): String? {
+        if (tool !in EDIT_TOOLS) return null
+        val taskId = link.taskId.takeIf(TaskId::isValid) ?: return null
         val state = taskQuery.stateOf(projectId, TaskId.of(taskId)) ?: return null
         return when (TaskState.fromLabel(state)) {
             TaskState.QUESTION -> "업무 $taskId 는 ${TaskState.QUESTION.label} 상태예요. 디렉터의 답을 기다리는 동안 파일을 고치지 않아요"
@@ -98,6 +125,13 @@ class PreToolUseGuard(
         private const val DIRECTOR_TOKEN = "director-token"
         private const val OVERVIEW_FILE = "00_개요.md"
         private const val ANT_API = "ant"
+        private val MAIN_BRANCHES = setOf("main", "master")
+        private val ENV_TEMPLATE_SUFFIXES = listOf(".example", ".sample", ".template", ".dist")
+        private val GH_PR_MERGE = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*gh\\s+pr\\s+merge(?![\\w-])")
+        private val GIT_PUSH = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*git\\s+(?:-\\S+\\s+(?:\\S+\\s+)?)*push(?![\\w-])")
+        private val GIT_MERGE = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*git\\s+merge(?![\\w-])")
+        private val SWITCH_TO_MAIN = Regex("\\bgit\\s+(?:checkout|switch)\\s+(?:-\\S+\\s+)*(?:main|master)\\b")
+        private val MAIN_REFSPEC = Regex("^\\+?(?:[^:\\s]*:)?(?:refs/heads/)?(?:main|master)$")
         private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "NotebookEdit")
         private val EDIT_PATH_FIELDS = listOf("file_path", "notebook_path")
         private val DIRECTOR_COMMAND = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:(?:\\w+=\\S*|sudo|env|exec|command|nohup)\\s+)*(?:\\S*/)?ilgaemi\\s+(?:open|install-hooks)(?![\\w-])")

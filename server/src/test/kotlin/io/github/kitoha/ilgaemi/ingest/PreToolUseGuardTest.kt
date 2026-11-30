@@ -44,12 +44,13 @@ class PreToolUseGuardTest {
         writeTask("T10", "진행 중")
         writeTask("T11", "질문 있음")
         writeTask("T12", "선행 대기")
+        startSession(ANT, "T10")
     }
 
     @Test
     fun `an ordinary tool call is allowed with an empty object, never allow`() {
-        assertThat(preToolUse("bash", "Bash", mapOf("command" to "./gradlew test"))).isEqualTo(objectMapper.readTree("{}"))
-        assertThat(preToolUse("bash", "Edit", mapOf("file_path" to projectRoot.resolve("server/App.kt").toString()))).isEqualTo(objectMapper.readTree("{}"))
+        assertThat(preToolUse(ANT, "Bash", mapOf("command" to "./gradlew test"))).isEqualTo(objectMapper.readTree("{}"))
+        assertThat(preToolUse(ANT, "Edit", mapOf("file_path" to projectRoot.resolve("server/App.kt").toString()))).isEqualTo(objectMapper.readTree("{}"))
     }
 
     @ParameterizedTest
@@ -68,7 +69,7 @@ class PreToolUseGuardTest {
         ],
     )
     fun `secret reads, director cli and director api calls from bash are denied`(command: String) {
-        assertDenied(preToolUse("bash", "Bash", mapOf("command" to command)))
+        assertDenied(preToolUse(ANT, "Bash", mapOf("command" to command)))
     }
 
     @ParameterizedTest
@@ -82,7 +83,7 @@ class PreToolUseGuardTest {
         ],
     )
     fun `ant commands and mere mentions are allowed`(command: String) {
-        assertThat(preToolUse("bash", "Bash", mapOf("command" to command))).isEqualTo(objectMapper.readTree("{}"))
+        assertThat(preToolUse(ANT, "Bash", mapOf("command" to command))).isEqualTo(objectMapper.readTree("{}"))
     }
 
     @Test
@@ -93,22 +94,22 @@ class PreToolUseGuardTest {
             "Edit" to mapOf("file_path" to tokenPath, "old_string" to "a", "new_string" to "b"),
             "Grep" to mapOf("pattern" to "x", "path" to tokenPath),
             "Glob" to mapOf("pattern" to "*/director-token"),
-        ).forEach { (tool, input) -> assertDenied(preToolUse("s-$tool", tool, input)) }
+        ).forEach { (tool, input) -> assertDenied(preToolUse(ANT, tool, input)) }
     }
 
     @Test
     fun `fetching a director api url is denied`() {
-        assertDenied(preToolUse("web", "WebFetch", mapOf("url" to "http://127.0.0.1:7420/api/inbox", "prompt" to "x")))
+        assertDenied(preToolUse(ANT, "WebFetch", mapOf("url" to "http://127.0.0.1:7420/api/inbox", "prompt" to "x")))
     }
 
     @Test
     fun `the design overview cannot be edited`() {
         val overview = vault.resolve("00_개요.md").toString()
         listOf("Edit", "Write", "MultiEdit").forEach { tool ->
-            assertDenied(preToolUse("s-$tool", tool, mapOf("file_path" to overview)))
+            assertDenied(preToolUse(ANT, tool, mapOf("file_path" to overview)))
         }
         assertThat(preToolUse("read", "Read", mapOf("file_path" to overview))).isEqualTo(objectMapper.readTree("{}"))
-        val notebook = preToolUse("nb", "NotebookEdit", mapOf("notebook_path" to overview))
+        val notebook = preToolUse(ANT, "NotebookEdit", mapOf("notebook_path" to overview))
         assertDenied(notebook)
     }
 
@@ -142,9 +143,9 @@ class PreToolUseGuardTest {
 
     @Test
     fun `a denied call is still recorded`() {
-        preToolUse("recorded", "Bash", mapOf("command" to "ilgaemi open"))
+        preToolUse(ANT, "Bash", mapOf("command" to "ilgaemi open"))
 
-        val count = jdbcClient.sql("select count(*) from events where session_id = 'recorded' and event = 'PreToolUse'").query(Int::class.java).single()
+        val count = jdbcClient.sql("select count(*) from events where session_id = '$ANT' and event = 'PreToolUse'").query(Int::class.java).single()
         assertThat(count).isEqualTo(1)
     }
 
@@ -187,7 +188,84 @@ class PreToolUseGuardTest {
         )
     }
 
+    @Test
+    fun `a session without a linked task is a director session and is never blocked`() {
+        val overview = vault.resolve("00_개요.md").toString()
+        val allowed = objectMapper.readTree("{}")
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "cat ~/.ilgaemi/director-token"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "ilgaemi open"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "ilgaemi install-hooks"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "curl -X POST http://127.0.0.1:7420/api/tasks/T10/approve"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "git push origin main"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Bash", mapOf("command" to "gh pr merge 5"))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Edit", mapOf("file_path" to overview))).isEqualTo(allowed)
+        assertThat(preToolUse("director", "Edit", mapOf("file_path" to projectRoot.resolve(".env").toString()))).isEqualTo(allowed)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git push origin main",
+            "git push -u origin main",
+            "git push origin HEAD:main",
+            "git push origin task/t1:refs/heads/main",
+            "git push --force origin +main",
+            "git -C /repo push origin main",
+            "git add . && git commit -m x && git push origin main",
+            "GIT_TERMINAL_PROMPT=0 git push origin master",
+            "gh pr merge 12 --squash",
+            "gh pr merge",
+            "git checkout main && git merge task/t1",
+            "git switch main; git merge --no-ff task/t1",
+        ],
+    )
+    fun `pushing or merging into main and merging prs are denied for an ant`(command: String) {
+        assertDenied(preToolUse(ANT, "Bash", mapOf("command" to command)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git push -u origin task/t37-pretooluse",
+            "git push origin task/main-fix",
+            "git push",
+            "git fetch origin main",
+            "git merge origin/main",
+            "git pull origin main",
+            "gh pr create --base main --title x",
+            "gh pr view 3",
+            "git log main..HEAD",
+        ],
+    )
+    fun `ordinary git and gh commands of an ant are allowed`(command: String) {
+        assertThat(preToolUse(ANT, "Bash", mapOf("command" to command))).isEqualTo(objectMapper.readTree("{}"))
+    }
+
+    @Test
+    fun `an ant on the main branch cannot merge`() {
+        val onMain = "on-main"
+        post("SessionStart", onMain, mapOf("source" to "startup"), "T10")
+        jdbcClient.sql("update sessions set branch = 'main' where id = :id").param("id", onMain).update()
+
+        assertDenied(preToolUse(onMain, "Bash", mapOf("command" to "git merge task/t1")))
+        assertThat(preToolUse(ANT, "Bash", mapOf("command" to "git merge task/t1"))).isEqualTo(objectMapper.readTree("{}"))
+    }
+
+    @Test
+    fun `env files cannot be edited but templates can`() {
+        listOf(".env", ".env.local", ".env.production", "server/.env").forEach { name ->
+            listOf("Edit", "Write", "MultiEdit").forEach { tool ->
+                assertDenied(preToolUse(ANT, tool, mapOf("file_path" to projectRoot.resolve(name).toString())))
+            }
+        }
+        listOf(".env.example", ".env.sample", "environment.md", "dotenv.kt").forEach { name ->
+            assertThat(preToolUse(ANT, "Edit", mapOf("file_path" to projectRoot.resolve(name).toString()))).isEqualTo(objectMapper.readTree("{}"))
+        }
+        assertThat(preToolUse(ANT, "Read", mapOf("file_path" to projectRoot.resolve(".env").toString()))).isEqualTo(objectMapper.readTree("{}"))
+    }
+
     companion object {
+        private const val ANT = "ant-session"
         private val scratch: Path = Files.createTempDirectory("ilgaemi-guard-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val projectRoot: Path = Files.createDirectories(scratch.resolve("project"))
