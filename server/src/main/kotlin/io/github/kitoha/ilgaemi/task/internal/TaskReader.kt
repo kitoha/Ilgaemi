@@ -1,6 +1,6 @@
 package io.github.kitoha.ilgaemi.task.internal
 
-import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
+import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
 import io.github.kitoha.ilgaemi.task.Board
 import io.github.kitoha.ilgaemi.task.DocumentError
@@ -29,7 +29,7 @@ import java.nio.file.Path
 
 @Component
 class TaskReader(
-    private val properties: IlgaemiProperties,
+    private val activeConfig: ActiveConfig,
     private val documents: TaskDocuments,
     private val verifications: VerificationRecords,
     @Qualifier("readerJdbcClient") private val reader: JdbcClient,
@@ -199,7 +199,7 @@ class TaskReader(
             }
             .list()
 
-    private fun projectIds(): List<String> = properties.projects.map { it.name }
+    private fun projectIds(): List<String> = activeConfig.projects().map { it.name }
 
     companion object {
         private val INBOX_STATES = listOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.REVIEW)

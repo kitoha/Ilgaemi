@@ -1,6 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
-import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
+import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.vault.TaskDocumentChanged
 import io.github.kitoha.ilgaemi.vault.TaskId
 import org.slf4j.LoggerFactory
@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 
 @Component
 class VaultWatcher(
-    private val properties: IlgaemiProperties,
+    private val activeConfig: ActiveConfig,
     private val scanner: VaultScanner,
     private val locks: VaultLocks,
     private val writtenHashes: WrittenHashes,
@@ -51,13 +51,16 @@ class VaultWatcher(
     }
 
     fun tick() {
-        properties.projects.forEach { project -> watch(project.name, project.vault) }
+        val projects = activeConfig.projects()
+        seen.keys.retainAll(projects.map { it.name }.toSet())
+        projects.forEach { project -> watch(project.name, project.vault) }
     }
 
     fun rebuild(): RebuildResult {
         var tasks = 0
         var invalid = 0
-        properties.projects.forEach { project ->
+        val projects = activeConfig.projects()
+        projects.forEach { project ->
             locks.withLock(project.name) {
                 val scan = scanner.scan(project.vault)
                 cache.clear(project.name)
@@ -70,7 +73,7 @@ class VaultWatcher(
                 invalid += scan.invalid.size
             }
         }
-        return RebuildResult(properties.projects.size, tasks, invalid)
+        return RebuildResult(projects.size, tasks, invalid)
     }
 
     private fun tickSafely() {
@@ -122,7 +125,7 @@ class VaultWatcher(
     private fun change(projectId: String, task: VaultScanner.ScannedTask): TaskDocumentChanged? {
         val id = task.document.id
         val cached = cache.find(projectId, id.value)
-        if (cached != null && cached.docPath != task.docPath && Files.exists(vaultPathOf(projectId, cached.docPath))) {
+        if (cached != null && cached.docPath != task.docPath && vaultPathOf(projectId, cached.docPath)?.let(Files::exists) == true) {
             return null
         }
         index.put(projectId, id, task.path)
@@ -156,8 +159,8 @@ class VaultWatcher(
         }
     }
 
-    private fun vaultPathOf(projectId: String, docPath: String): Path =
-        properties.projects.first { it.name == projectId }.vault.resolve(docPath)
+    private fun vaultPathOf(projectId: String, docPath: String): Path? =
+        activeConfig.projects().firstOrNull { it.name == projectId }?.vault?.resolve(docPath)
 
     private fun stampOf(file: Path): Stamp? = try {
         Stamp(Files.getLastModifiedTime(file).toMillis(), Files.size(file), null)

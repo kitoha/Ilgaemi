@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.verify.internal
 
 import io.github.kitoha.ilgaemi.git.internal.GitCli
+import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
 import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.Verification
@@ -91,7 +92,7 @@ class VerificationEngineTest {
             ),
         )
         return VerificationEngine(
-            VerificationCommands(properties),
+            VerificationCommands(ActiveConfig(properties)),
             TreeHasher(git),
             processRunner,
             VerificationStore(jdbcClient, jdbcClient),
