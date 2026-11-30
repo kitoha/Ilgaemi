@@ -101,7 +101,10 @@ class HookSettingsInstaller(
     private fun desiredHook(event: String): ObjectNode = mapper.createObjectNode().apply {
         put("type", "http")
         put("url", "http://127.0.0.1:$port/hooks/$event")
-        putObject("headers").put("Authorization", "Bearer $token")
+        putObject("headers")
+            .put("Authorization", "Bearer $token")
+            .put(TASK_HEADER, "\$$TASK_ENV_VAR")
+        putArray("allowedEnvVars").add(TASK_ENV_VAR)
     }
 
     private fun backUp(): Path {
@@ -138,6 +141,8 @@ class HookSettingsInstaller(
             "SubagentStop",
             "SessionEnd",
         )
+        private const val TASK_HEADER = "X-Ilgaemi-Task"
+        private const val TASK_ENV_VAR = "ILGAEMI_TASK"
         private const val LOCAL_HOOK_PREFIX = "http://127.0.0.1:"
         private val BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
     }

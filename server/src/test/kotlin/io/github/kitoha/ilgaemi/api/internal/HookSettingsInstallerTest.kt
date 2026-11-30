@@ -43,6 +43,8 @@ class HookSettingsInstallerTest {
             assertThat(entries[0]["type"].asString()).isEqualTo("http")
             assertThat(entries[0]["url"].asString()).isEqualTo("http://127.0.0.1:7420/hooks/$event")
             assertThat(entries[0]["headers"]["Authorization"].asString()).isEqualTo("Bearer secret-token")
+            assertThat(entries[0]["headers"]["X-Ilgaemi-Task"].asString()).isEqualTo("\$ILGAEMI_TASK")
+            assertThat(entries[0]["allowedEnvVars"].toString()).isEqualTo("[\"ILGAEMI_TASK\"]")
         }
     }
 
