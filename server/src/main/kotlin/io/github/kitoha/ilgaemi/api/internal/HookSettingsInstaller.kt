@@ -117,13 +117,18 @@ class HookSettingsInstaller(
 
     private fun isCurrent(hook: ObjectNode, event: String): Boolean =
         hook.get("url")?.asString() == hookUrl(event) &&
-            hook.get("headers")?.get("Authorization")?.asString() == bearer()
+            hook.get("headers")?.get("Authorization")?.asString() == bearer() &&
+            hook.get("headers")?.get(TASK_HEADER)?.asString() == TASK_HEADER_VALUE &&
+            hook.get("allowedEnvVars")?.any { it.asString() == TASK_ENV_VAR } == true
 
     private fun refresh(hook: ObjectNode, desired: ObjectNode) {
         hook.put("type", "http")
         hook.put("url", desired.get("url").asString())
         val headers = hook.get("headers") as? ObjectNode ?: hook.putObject("headers")
         headers.put("Authorization", bearer())
+        headers.put(TASK_HEADER, TASK_HEADER_VALUE)
+        val allowed = hook.get("allowedEnvVars") as? ArrayNode ?: hook.putArray("allowedEnvVars")
+        if (allowed.none { it.asString() == TASK_ENV_VAR }) allowed.add(TASK_ENV_VAR)
     }
 
     private fun hookUrl(event: String) = "http://127.0.0.1:$port/hooks/$event"
@@ -133,7 +138,10 @@ class HookSettingsInstaller(
     private fun desiredHook(event: String): ObjectNode = mapper.createObjectNode().apply {
         put("type", "http")
         put("url", hookUrl(event))
-        putObject("headers").put("Authorization", bearer())
+        putObject("headers")
+            .put("Authorization", bearer())
+            .put(TASK_HEADER, TASK_HEADER_VALUE)
+        putArray("allowedEnvVars").add(TASK_ENV_VAR)
     }
 
     private fun backUp(): Path {
@@ -170,6 +178,9 @@ class HookSettingsInstaller(
             "SubagentStop",
             "SessionEnd",
         )
+        private const val TASK_HEADER = "X-Ilgaemi-Task"
+        private const val TASK_ENV_VAR = "ILGAEMI_TASK"
+        private const val TASK_HEADER_VALUE = "\$$TASK_ENV_VAR"
         private const val LOCAL_HOOK_PREFIX = "http://127.0.0.1:"
         private val BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
     }
