@@ -14,6 +14,7 @@ usage() {
   wait <기다릴 업무ID> [--task ID]      다른 업무가 끝나기를 기다린다고 선언해요
   done [--task ID]                      끝났다고 선언해요 (검증이 시작돼요)
   install-hooks                         Claude 훅을 설치해요
+  open                                  화면을 브라우저로 열어요
 
 공통 옵션: --task ID (기본값은 ILGAEMI_TASK), --project 이름
 USAGE
@@ -51,11 +52,12 @@ require_task_id() {
 }
 
 post() {
-  local path="$1"
-  shift
+  local token_name="$1"
+  local path="$2"
+  shift 2
   local base_url
   base_url="$(read_base_url)"
-  local token_file="$home_dir/hook-token"
+  local token_file="$home_dir/$token_name"
   local token=""
   [ -r "$token_file" ] && token="$(tr -d '[:space:]' < "$token_file")"
 
@@ -124,7 +126,7 @@ declare_task() {
     args+=(--data-urlencode "option=$option")
   done
 
-  post "/api/ant/tasks/$task/$action" ${args[@]+"${args[@]}"}
+  post hook-token "/api/ant/tasks/$task/$action" ${args[@]+"${args[@]}"}
 }
 
 start_task() {
@@ -136,13 +138,34 @@ start_task() {
   ILGAEMI_TASK="$task" exec claude "$@"
 }
 
+open_screen() {
+  local response url
+  response="$(post director-token "/api/auth/open-url")" || exit 1
+  url="$(printf '%s' "$response" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')"
+  [ -n "$url" ] || fail "일회용 주소를 받지 못했어요: $response"
+  if [ -n "${ILGAEMI_NO_BROWSER:-}" ]; then
+    printf '%s\n' "$url"
+    return 0
+  fi
+  if command -v open >/dev/null 2>&1; then
+    open "$url"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" >/dev/null 2>&1
+  else
+    printf '브라우저를 열 수 없어요. 아래 주소를 직접 열어 주세요 (2분 안에, 한 번만 써요):\n%s\n' "$url"
+    return 0
+  fi
+  echo "브라우저에서 일개미 화면을 열었어요."
+}
+
 command_name="${1:-}"
 [ $# -gt 0 ] && shift
 
 case "$command_name" in
   start) start_task "$@" ;;
   claim | ask | wait | done) declare_task "$command_name" "$@" ;;
-  install-hooks) post "/api/admin/install-hooks" ;;
+  install-hooks) post director-token "/api/admin/install-hooks" ;;
+  open) open_screen ;;
   help | -h | --help | "") usage ;;
   *) usage >&2; exit 1 ;;
 esac

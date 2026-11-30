@@ -14,6 +14,10 @@ import org.springframework.test.context.DynamicPropertySource
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -44,6 +48,7 @@ class CliScriptTest {
         }
         Files.writeString(scriptHome.resolve("port"), "$port\n")
         Files.copy(ilgaemiHome.resolve("hook-token"), scriptHome.resolve("hook-token"))
+        Files.copy(ilgaemiHome.resolve("director-token"), scriptHome.resolve("director-token"))
     }
 
     @Test
@@ -133,9 +138,11 @@ class CliScriptTest {
     @Test
     fun `install-hooks calls the daemon admin endpoint`() {
         val requests = mutableListOf<String>()
+        val authorizations = mutableListOf<String?>()
         val stub = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         stub.createContext("/") { exchange ->
             requests += "${exchange.requestMethod} ${exchange.requestURI.path}"
+            authorizations += exchange.requestHeaders.getFirst("Authorization")
             val body = """{"added":["Stop"]}""".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -149,9 +156,59 @@ class CliScriptTest {
             assertThat(result.exitCode).isZero()
             assertThat(requests).containsExactly("POST /api/admin/install-hooks")
             assertThat(result.output).contains("Stop")
+            val directorToken = Files.readString(scriptHome.resolve("director-token")).trim()
+            assertThat(authorizations).containsExactly("Bearer $directorToken")
         } finally {
             stub.stop(0)
         }
+    }
+
+    @Test
+    fun `open asks the daemon for a one-time url and prints it when no browser is wanted`() {
+        val result = run(listOf("open"), "ILGAEMI_NO_BROWSER" to "1")
+
+        assertThat(result.exitCode).isZero()
+        val url = result.output.trim()
+        assertThat(url).startsWith("http://127.0.0.1:$port/")
+        val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+        val first = client.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString())
+        assertThat(first.statusCode()).isEqualTo(303)
+        assertThat(first.headers().allValues("Set-Cookie")).anySatisfy { assertThat(it).startsWith("ilgaemi_director=") }
+        val second = client.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString())
+        assertThat(second.headers().allValues("Set-Cookie")).noneSatisfy { assertThat(it).startsWith("ilgaemi_director=") }
+    }
+
+    @Test
+    fun `open hands the url to the browser opener`() {
+        val bin = Files.createDirectories(scriptHome.resolve("bin"))
+        val fakeOpen = bin.resolve("open")
+        Files.writeString(fakeOpen, "#!/usr/bin/env bash\necho \"$1\" > \"${scriptHome.resolve("opened")}\"\n")
+        Files.setPosixFilePermissions(fakeOpen, PosixFilePermissions.fromString("rwxr-xr-x"))
+
+        val result = run(listOf("open"), "PATH" to "$bin:${System.getenv("PATH")}")
+
+        assertThat(result.exitCode).isZero()
+        assertThat(Files.readString(scriptHome.resolve("opened")).trim()).startsWith("http://127.0.0.1:$port/")
+    }
+
+    @Test
+    fun `open without the daemon running says the server is off`() {
+        Files.delete(scriptHome.resolve("port"))
+
+        val result = run(listOf("open"))
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains("일개미 서버가 꺼져 있어요")
+    }
+
+    @Test
+    fun `the hook token cannot open the screen`() {
+        Files.copy(scriptHome.resolve("hook-token"), scriptHome.resolve("director-token"), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+
+        val result = run(listOf("open"), "ILGAEMI_NO_BROWSER" to "1")
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains("401")
     }
 
     @Test
