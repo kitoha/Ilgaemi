@@ -22,6 +22,8 @@ export function keysToInvalidate(event: StreamEvent): QueryKey[] {
         queryKeys.taskFiles(event.data.taskId),
         queryKeys.inbox(),
       ]
+    case 'setup.updated':
+      return [queryKeys.setup()]
     default:
       return []
   }

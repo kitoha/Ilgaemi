@@ -5,6 +5,7 @@ export const streamEventNames = [
   'session.updated',
   'verification.started',
   'verification.finished',
+  'setup.updated',
 ] as const
 
 export type StreamEventName = (typeof streamEventNames)[number]
@@ -16,6 +17,7 @@ export type StreamEvent =
   | { name: 'session.updated'; data: { sessionId: string } }
   | { name: 'verification.started'; data: { taskId: string } }
   | { name: 'verification.finished'; data: { taskId: string } }
+  | { name: 'setup.updated'; data: null }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,7 +35,7 @@ export function parseStreamEvent(name: string, rawData: string): StreamEvent | n
   if (!isStreamEventName(name)) {
     return null
   }
-  if (name === 'ping') {
+  if (name === 'ping' || name === 'setup.updated') {
     return { name, data: null }
   }
   let data: unknown

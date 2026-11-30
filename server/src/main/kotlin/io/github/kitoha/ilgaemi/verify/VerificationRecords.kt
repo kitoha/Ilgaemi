@@ -1,0 +1,24 @@
+package io.github.kitoha.ilgaemi.verify
+
+import java.nio.file.Path
+
+interface VerificationRecords {
+
+    fun forTask(projectId: String, taskId: String): List<VerificationRecord>
+
+    fun latestGrades(projectId: String): Map<String, String>
+
+    fun currentTree(repository: Path): String?
+}
+
+data class VerificationRecord(
+    val id: String,
+    val kind: String,
+    val grade: String,
+    val repoPath: String,
+    val treeHash: String,
+    val exitCode: Int?,
+    val testCount: Int?,
+    val startedAt: Long,
+    val finishedAt: Long?,
+)
