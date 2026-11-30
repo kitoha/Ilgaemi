@@ -4,11 +4,16 @@ import io.github.kitoha.ilgaemi.session.SessionActivity
 import io.github.kitoha.ilgaemi.session.SessionActivity.Kind
 import io.github.kitoha.ilgaemi.session.SessionLink
 import io.github.kitoha.ilgaemi.session.SessionRecorder
+import io.github.kitoha.ilgaemi.session.SessionUpdated
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 
 @Repository
-class JdbcSessionRecorder(private val jdbcClient: JdbcClient) : SessionRecorder {
+class JdbcSessionRecorder(
+    private val jdbcClient: JdbcClient,
+    private val eventPublisher: ApplicationEventPublisher,
+) : SessionRecorder {
 
     override fun record(activity: SessionActivity) {
         val endedAt = activity.at.toEpochMilli().takeIf { activity.kind == Kind.ENDED }
@@ -30,6 +35,9 @@ class JdbcSessionRecorder(private val jdbcClient: JdbcClient) : SessionRecorder 
             .param("role", task?.role)
             .param("branch", (link as? SessionLink.Established)?.branch)
             .update()
+        if (activity.kind != Kind.OTHER || link != SessionLink.Kept) {
+            eventPublisher.publishEvent(SessionUpdated(activity.sessionId))
+        }
     }
 
     private fun linkUpdates(link: SessionLink): String =
@@ -55,6 +63,7 @@ class JdbcSessionRecorder(private val jdbcClient: JdbcClient) : SessionRecorder 
             Kind.STARTED to ", project_id = excluded.project_id, cwd = excluded.cwd, source = excluded.source, " +
                 "state = '$STATE_ACTIVE', ended_at = null",
             Kind.PROMPTED to ", stop_blocks = 0",
+            Kind.TOOL_USED to "",
             Kind.ENDED to ", state = '$STATE_ENDED', ended_at = excluded.ended_at",
             Kind.OTHER to "",
         )

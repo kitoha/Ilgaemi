@@ -13,10 +13,11 @@ import tools.jackson.databind.ObjectMapper
 import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
@@ -27,6 +28,7 @@ class StreamHub(
     private val objectMapper: ObjectMapper,
     buildProperties: ObjectProvider<BuildProperties>,
     @Value("\${ilgaemi.stream.ping-interval:15s}") val pingInterval: Duration,
+    @Value("\${ilgaemi.stream.max-queued-events:256}") private val maxQueuedEvents: Int,
 ) {
 
     private val buildId: String = buildProperties.ifAvailable?.get(BUILD_ID_KEY)?.takeIf(String::isNotBlank) ?: DEV_BUILD_ID
@@ -41,8 +43,10 @@ class StreamHub(
         pinger.scheduleAtFixedRate(::pingAll, periodMillis, periodMillis, TimeUnit.MILLISECONDS)
     }
 
-    fun connect(): SseEmitter {
-        val client = Client(SseEmitter(NO_TIMEOUT))
+    fun connect(): SseEmitter = connect(SseEmitter(NO_TIMEOUT))
+
+    fun connect(emitter: SseEmitter): SseEmitter {
+        val client = Client(emitter)
         client.emitter.onCompletion { remove(client) }
         client.emitter.onTimeout { remove(client) }
         client.emitter.onError { remove(client) }
@@ -87,28 +91,52 @@ class StreamHub(
             .data(event.second)
             .build()
 
-    private fun remove(client: Client) {
-        if (clients.remove(client)) client.sender.shutdown()
+    private fun remove(client: Client): Boolean {
+        if (!clients.remove(client)) return false
+        client.sender.shutdown()
+        client.sender.queue.clear()
+        return true
     }
 
     private inner class Client(val emitter: SseEmitter) {
 
-        val sender: ExecutorService = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("sse-send").factory())
+        val sender = ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            LinkedBlockingQueue(maxQueuedEvents),
+            Thread.ofVirtual().name("sse-send").factory(),
+        )
 
         fun send(event: Set<ResponseBodyEmitter.DataWithMediaType>) {
             try {
-                sender.execute {
-                    try {
-                        emitter.send(event)
-                    } catch (gone: IOException) {
-                        log.debug("sse client went away: {}", gone.message)
-                        remove(this)
-                    } catch (closed: IllegalStateException) {
-                        remove(this)
-                    }
+                sender.execute { deliver(event) }
+            } catch (rejected: RejectedExecutionException) {
+                if (sender.isShutdown) {
+                    log.trace("sse client already removed")
+                } else {
+                    log.warn("sse client fell {} events behind; disconnecting it", maxQueuedEvents)
+                    drop(IOException("sse client fell $maxQueuedEvents events behind"))
                 }
-            } catch (alreadyRemoved: RejectedExecutionException) {
-                log.trace("sse client already removed")
+            }
+        }
+
+        private fun deliver(event: Set<ResponseBodyEmitter.DataWithMediaType>) {
+            try {
+                emitter.send(event)
+            } catch (gone: IOException) {
+                log.debug("sse client went away: {}", gone.message)
+                drop(gone)
+            } catch (closed: IllegalStateException) {
+                remove(this)
+            }
+        }
+
+        private fun drop(cause: IOException) {
+            if (!remove(this)) return
+            Thread.ofVirtual().name("sse-drop").start {
+                runCatching { emitter.completeWithError(cause) }
             }
         }
     }
