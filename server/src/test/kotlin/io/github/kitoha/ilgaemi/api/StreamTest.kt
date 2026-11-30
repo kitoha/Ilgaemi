@@ -21,6 +21,8 @@ import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.LockSupport
 import java.util.stream.Stream
 import kotlin.concurrent.thread
 
@@ -106,6 +108,82 @@ class StreamTest {
     }
 
     @Test
+    fun `one broadcast carries one id to every client`() {
+        startDaemon().use { context ->
+            val hub = context.getBean(StreamHub::class.java)
+            openStream(context).use { first ->
+                openStream(context).use { second ->
+                    first.next()
+                    second.next()
+
+                    hub.broadcast("session.updated", mapOf("sessionId" to "s-1"))
+
+                    assertThat(first.next().id).isEqualTo(second.next().id)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `concurrent broadcasts reach every client in id order`() {
+        startDaemon().use { context ->
+            val hub = context.getBean(StreamHub::class.java)
+            openStream(context).use { first ->
+                openStream(context).use { second ->
+                    first.next()
+                    second.next()
+
+                    val senders = List(BROADCAST_THREADS) { sender ->
+                        thread {
+                            repeat(BROADCASTS_PER_THREAD) { index ->
+                                hub.broadcast("session.updated", mapOf("sessionId" to "s-$sender-$index"))
+                            }
+                        }
+                    }
+                    senders.forEach { it.join() }
+
+                    val total = BROADCAST_THREADS * BROADCASTS_PER_THREAD
+                    val firstIds = List(total) { first.next().id.toLong() }
+                    val secondIds = List(total) { second.next().id.toLong() }
+                    assertThat(firstIds).isSorted().doesNotHaveDuplicates()
+                    assertThat(secondIds).isEqualTo(firstIds)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `hello always comes first even while events are being broadcast`() {
+        startDaemon().use { context ->
+            val hub = context.getBean(StreamHub::class.java)
+            val broadcasting = AtomicBoolean(true)
+            val broadcaster = thread {
+                var index = 0
+                while (broadcasting.get()) {
+                    hub.broadcast("session.updated", mapOf("sessionId" to "s-${index++}"))
+                    LockSupport.parkNanos(BROADCAST_PAUSE_NANOS)
+                }
+            }
+            val streams = mutableListOf<SseStream>()
+            try {
+                repeat(CONNECTIONS_WHILE_BROADCASTING) {
+                    val stream = openStream(context).also(streams::add)
+                    val first = stream.next()
+                    val second = stream.next()
+
+                    assertThat(first.name).isEqualTo("hello")
+                    assertThat(second.id.toLong()).isGreaterThan(first.id.toLong())
+                }
+            } finally {
+                broadcasting.set(false)
+                broadcaster.join()
+                context.close()
+                streams.forEach(SseStream::close)
+            }
+        }
+    }
+
+    @Test
     fun `a client that goes away is removed`() {
         startDaemon("--ilgaemi.stream.ping-interval=50ms").use { context ->
             val hub = context.getBean(StreamHub::class.java)
@@ -151,10 +229,11 @@ class StreamTest {
             .header("Accept", "text/event-stream")
             .GET()
             .build()
-        val response = HttpClient.newHttpClient()
+        val client = HttpClient.newHttpClient()
+        val response = client
             .sendAsync(request, HttpResponse.BodyHandlers.ofLines())
             .get(5, TimeUnit.SECONDS)
-        return SseStream(response)
+        return SseStream(client, response)
     }
 
     private fun readUntil(input: InputStream, marker: String) {
@@ -167,9 +246,16 @@ class StreamTest {
         }
     }
 
+    private companion object {
+        const val BROADCAST_THREADS = 4
+        const val BROADCASTS_PER_THREAD = 50
+        const val CONNECTIONS_WHILE_BROADCASTING = 20
+        const val BROADCAST_PAUSE_NANOS = 20_000L
+    }
+
     data class SseFrame(val id: String, val name: String, val data: String)
 
-    class SseStream(val response: HttpResponse<Stream<String>>) : AutoCloseable {
+    class SseStream(private val client: HttpClient, val response: HttpResponse<Stream<String>>) : AutoCloseable {
 
         private val frames = LinkedBlockingQueue<Result<SseFrame?>>()
 
@@ -213,6 +299,7 @@ class StreamTest {
 
         override fun close() {
             response.body().close()
+            client.shutdownNow()
             reader.interrupt()
         }
     }

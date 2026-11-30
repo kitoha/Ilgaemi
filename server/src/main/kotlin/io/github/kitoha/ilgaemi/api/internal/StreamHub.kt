@@ -7,6 +7,7 @@ import org.springframework.boot.info.BuildProperties
 import org.springframework.context.event.ContextClosedEvent
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import tools.jackson.databind.ObjectMapper
 import java.io.IOException
@@ -18,6 +19,8 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 @Component
 class StreamHub(
@@ -29,6 +32,7 @@ class StreamHub(
     private val buildId: String = buildProperties.ifAvailable?.get(BUILD_ID_KEY)?.takeIf(String::isNotBlank) ?: DEV_BUILD_ID
     private val clients = ConcurrentHashMap.newKeySet<Client>()
     private val eventIds = AtomicLong()
+    private val numbering = ReentrantLock(true)
     private val pinger: ScheduledExecutorService =
         Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("sse-ping").factory())
 
@@ -42,13 +46,20 @@ class StreamHub(
         client.emitter.onCompletion { remove(client) }
         client.emitter.onTimeout { remove(client) }
         client.emitter.onError { remove(client) }
-        clients += client
-        client.send(namedEvent(HELLO, mapOf(BUILD_ID_KEY to buildId)))
+        val hello = serialize(HELLO, mapOf(BUILD_ID_KEY to buildId))
+        numbering.withLock {
+            client.send(numbered(hello))
+            clients += client
+        }
         return client.emitter
     }
 
     fun broadcast(name: String, data: Any) {
-        clients.forEach { client -> client.send(namedEvent(name, data)) }
+        val event = serialize(name, data)
+        numbering.withLock {
+            val numberedEvent = numbered(event)
+            clients.forEach { client -> client.send(numberedEvent) }
+        }
     }
 
     fun connectedClients(): Int = clients.size
@@ -63,14 +74,18 @@ class StreamHub(
     }
 
     private fun pingAll() {
-        clients.forEach { client -> client.send(SseEmitter.event().name(PING).data(PING_DATA)) }
+        val ping = SseEmitter.event().name(PING).data(PING_DATA).build()
+        clients.forEach { client -> client.send(ping) }
     }
 
-    private fun namedEvent(name: String, data: Any): SseEmitter.SseEventBuilder =
+    private fun serialize(name: String, data: Any): Pair<String, String> = name to objectMapper.writeValueAsString(data)
+
+    private fun numbered(event: Pair<String, String>): Set<ResponseBodyEmitter.DataWithMediaType> =
         SseEmitter.event()
             .id(eventIds.incrementAndGet().toString())
-            .name(name)
-            .data(objectMapper.writeValueAsString(data))
+            .name(event.first)
+            .data(event.second)
+            .build()
 
     private fun remove(client: Client) {
         if (clients.remove(client)) client.sender.shutdown()
@@ -80,7 +95,7 @@ class StreamHub(
 
         val sender: ExecutorService = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("sse-send").factory())
 
-        fun send(event: SseEmitter.SseEventBuilder) {
+        fun send(event: Set<ResponseBodyEmitter.DataWithMediaType>) {
             try {
                 sender.execute {
                     try {
