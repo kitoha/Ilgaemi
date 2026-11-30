@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch } from 'react-router'
 import { useStreamState } from '../../api/StreamProvider'
 import { queryOptions } from '../../api/queries'
+import { readInbox, readProjects } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import { useShellBanner, type Banner } from './banners'
 import { BannerStrip } from './BannerStrip'
 import { DetailBar } from './DetailBar'
 import { firstProjectId, readLastProjectId, rememberProjectId } from './lastProject'
-import { Sidebar } from './Sidebar'
+import { Sidebar, type MenuId } from './Sidebar'
 import styles from './Shell.module.css'
 
 const updateBanner = (reload: () => void): Banner => ({
@@ -38,15 +39,29 @@ export function Shell() {
   const detailMatch = useMatch('/projects/:projectId/tasks/:taskId')
   const projectId = useCurrentProjectId(projectMatch?.params.projectId)
   const sessions = useQuery(queryOptions.sessions())
+  const inbox = useQuery(queryOptions.inbox())
+  const projects = useQuery(queryOptions.projects())
   const workingSessions = readSessions(sessions.data).filter(
     (session) => session.state === 'active' && session.filesEditedWithoutTask === 0,
   ).length
+
+  const sidebarCounts: Partial<Record<MenuId, number>> = {}
+  if (sessions.data !== undefined) {
+    sidebarCounts.sessions = workingSessions
+  }
+  if (inbox.data !== undefined) {
+    sidebarCounts.today = readInbox(inbox.data).length
+  }
+  const currentProject = readProjects(projects.data).find((project) => project.id === projectId)
+  if (currentProject !== undefined) {
+    sidebarCounts.tasks = currentProject.total
+  }
 
   useShellBanner(useMemo(() => (updateAvailable ? updateBanner(() => window.location.reload()) : null), [updateAvailable]))
 
   return (
     <div className={styles.shell}>
-      <Sidebar projectId={projectId} counts={sessions.data === undefined ? {} : { sessions: workingSessions }} connection={status} />
+      <Sidebar projectId={projectId} counts={sidebarCounts} connection={status} />
       <main className={styles.main}>
         <BannerStrip />
         {detailMatch?.params.projectId && detailMatch.params.taskId ? (

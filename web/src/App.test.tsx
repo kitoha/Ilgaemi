@@ -35,11 +35,11 @@ describe('앱 셸', () => {
     vi.unstubAllGlobals()
   })
 
-  it('홈 화면에 빈 상태 문장과 사이드바를 보여준다', () => {
+  it('홈 화면에 빈 상태 문장과 사이드바를 보여준다', async () => {
     renderApp(appRoutes, '/')
 
     expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeInTheDocument()
-    expect(screen.getByText('지금 볼 것이 없어요.')).toBeInTheDocument()
+    expect(await screen.findByText('오늘 볼 것이 없어요')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '알림' })).toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('앱 셸', () => {
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
 
     await user.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '오늘 볼 것' }))
-    expect(screen.getByRole('heading', { name: '오늘 볼 것' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '오늘 볼 것', level: 1 })).toBeInTheDocument()
   })
 
   it('연결을 시작하기 전에는 연결 대기 중으로 보인다', () => {

@@ -1,0 +1,342 @@
+.header {
+  margin-bottom: var(--space-lg);
+}
+
+.title {
+  font-size: var(--text-headline-lg-size);
+  font-weight: var(--text-headline-lg-weight);
+  line-height: var(--text-headline-lg-line);
+  letter-spacing: var(--text-headline-lg-tracking);
+}
+
+.summary {
+  color: var(--color-ink-2);
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+}
+
+.notice {
+  margin-top: var(--space-md);
+  color: var(--status-blocked-fg);
+}
+
+.group {
+  margin-bottom: var(--space-section);
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+.groupTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+  line-height: var(--text-title-md-line);
+  letter-spacing: var(--text-title-md-tracking);
+}
+
+.groupNote {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+}
+
+.groupLink {
+  color: var(--color-accent);
+  font-size: var(--text-label-md-size);
+  font-weight: var(--text-label-md-weight);
+}
+
+.list,
+.antGrid,
+.projectList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list,
+.projectList {
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 78px;
+  padding: var(--space-md) var(--space-lg) var(--space-md) var(--space-md);
+}
+
+.row + .row {
+  border-top: 0.5px solid var(--color-line);
+}
+
+.stateCell {
+  flex: none;
+  width: 112px;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.headline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.taskId {
+  color: var(--color-ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-sm-size);
+}
+
+.taskTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+  line-height: var(--text-title-md-line);
+  letter-spacing: var(--text-title-md-tracking);
+}
+
+.reason {
+  color: var(--color-ink-2);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+}
+
+.side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.waiting {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+  white-space: nowrap;
+}
+
+.action,
+.primaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 32px;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-full);
+  font-size: var(--text-label-lg-size);
+  font-weight: 600;
+}
+
+.action {
+  background: var(--color-control);
+  color: var(--color-ink);
+}
+
+.primaryAction {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.action:focus-visible,
+.primaryAction:focus-visible,
+.groupLink:focus-visible {
+  outline: 3px solid var(--color-focus);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-full);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-label-md-size);
+  font-weight: 600;
+  line-height: var(--text-label-md-line);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.badge[data-tone='question'] {
+  background: var(--status-question-bg);
+  color: var(--status-question-fg);
+}
+
+.badge[data-tone='blocked'] {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-fg);
+}
+
+.badge[data-tone='review'] {
+  background: var(--status-review-bg);
+  color: var(--status-review-fg);
+}
+
+.badge[data-tone='review'] .dot {
+  background: var(--status-review-dot);
+}
+
+.badge[data-tone='warn'] {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+}
+
+.badge[data-tone='done'] {
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+
+.empty {
+  padding: var(--space-xl) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.emptyTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+}
+
+.emptyText,
+.emptyLine {
+  color: var(--color-ink-3);
+  font-size: var(--text-body-md-size);
+}
+
+.emptyLine {
+  padding: 0 var(--space-xs);
+}
+
+.antGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-md);
+}
+
+.antCard {
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.antMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.antName {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+}
+
+.antTask {
+  font-size: var(--text-body-md-size);
+}
+
+.antTool {
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  padding: var(--space-lg);
+}
+
+.projectCard + .projectCard {
+  border-top: 0.5px solid var(--color-line);
+}
+
+.projectMain {
+  min-width: 0;
+}
+
+.projectName {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+}
+
+.projectTotal,
+.counts {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+}
+
+.projectNext {
+  margin-top: var(--space-xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-body-sm-size);
+}
+
+.projectError {
+  margin-top: var(--space-xs);
+  color: var(--status-blocked-fg);
+  font-size: var(--text-body-sm-size);
+}
+
+.projectStats {
+  flex: 0 1 240px;
+  min-width: 160px;
+}
+
+.bar {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-control);
+  overflow: hidden;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.counts {
+  margin-top: var(--space-sm);
+}

@@ -1,15 +1,6 @@
 import { Link, useParams } from 'react-router'
 import styles from './pages.module.css'
 
-export function HomePage() {
-  return (
-    <section>
-      <h1 className={styles.title}>오늘 볼 것</h1>
-      <p className={styles.empty}>지금 볼 것이 없어요.</p>
-    </section>
-  )
-}
-
 export function AuthRequiredPage() {
   return (
     <section>
