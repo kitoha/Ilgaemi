@@ -9,6 +9,7 @@ import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultScan
+import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Component
@@ -109,9 +110,12 @@ class VaultTaskDocuments(
         return found
     }
 
-    private fun vaultRoot(projectId: String): Path =
-        properties.projects.firstOrNull { it.name == projectId }?.vault
+    private fun vaultRoot(projectId: String): Path {
+        val vault = properties.projects.firstOrNull { it.name == projectId }?.vault
             ?: throw UnknownProjectException(projectId)
+        if (!Files.isDirectory(vault)) throw VaultUnavailableException(projectId, vault)
+        return vault
+    }
 
     private fun VaultScanner.ScannedTask.toStored() = StoredTaskDocument(document, hash, docPath)
 

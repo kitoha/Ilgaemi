@@ -8,6 +8,7 @@ import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
+import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
@@ -34,6 +35,10 @@ class TaskProblems {
 
     @ExceptionHandler
     fun unknownProject(exception: UnknownProjectException) = problem(HttpStatus.NOT_FOUND, "unknown-project", exception)
+
+    @ExceptionHandler
+    fun vaultUnavailable(exception: VaultUnavailableException) =
+        problem(HttpStatus.CONFLICT, "vault-unavailable", exception)
 
     @ExceptionHandler
     fun ambiguous(exception: AmbiguousTaskException) = problem(HttpStatus.BAD_REQUEST, "ambiguous-task", exception)

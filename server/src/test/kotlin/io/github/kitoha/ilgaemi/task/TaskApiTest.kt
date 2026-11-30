@@ -1,6 +1,8 @@
 package io.github.kitoha.ilgaemi.task
 
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
+import io.github.kitoha.ilgaemi.vault.RecordFormat
+import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.assertj.core.api.Assertions.assertThat
@@ -44,6 +46,9 @@ class TaskApiTest {
 
     @Autowired
     lateinit var commands: TaskCommands
+
+    @Autowired
+    lateinit var documents: TaskDocuments
 
     @MockitoSpyBean
     lateinit var streamHub: StreamHub
@@ -257,21 +262,122 @@ class TaskApiTest {
         jdbcClient.sql(
             """
             insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
-            values ('v1', 'alpha', 'T20', :repo, :tree, 'full', 'c', 0, '검증됨', 1, 2)
+            values ('v1', 'alpha', 'T20', :repo, :tree, 'full', 'c', 0, 'verified', 1, 2)
             """.trimIndent(),
         ).param("repo", repo.toString()).param("tree", verifiedTree).update()
 
         val same = getJson("/api/tasks/T20")
         assertThat(same["tree"]["verified"].stringValue()).isEqualTo(verifiedTree)
         assertThat(same["tree"]["same"].booleanValue()).isTrue()
-        assertThat(same["task"]["grade"].stringValue()).isEqualTo("검증됨")
-        assertThat(same["verifications"][0]["grade"].stringValue()).isEqualTo("검증됨")
+        assertThat(same["task"]["grade"].stringValue()).isEqualTo("verified")
+        assertThat(same["verifications"][0]["grade"].stringValue()).isEqualTo("verified")
 
         Files.writeString(repo.resolve("a.txt"), "two")
 
         val changed = getJson("/api/tasks/T20")
         assertThat(changed["tree"]["current"].stringValue()).isNotEqualTo(verifiedTree)
         assertThat(changed["tree"]["same"].booleanValue()).isFalse()
+    }
+
+    @Test
+    fun `tree comparison uses the latest verified run, not a later failed one`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
+        git(repo, "init", "-q")
+        Files.writeString(repo.resolve("a.txt"), "one")
+        val verifiedTree = verificationRecords.currentTree(repo)!!
+        insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
+        insertVerification("v2", repo, "", "insufficient", startedAt = 5)
+        insertVerification("v3", repo, "0000000000000000000000000000000000000000", "failed", startedAt = 9)
+
+        val detail = getJson("/api/tasks/T20")
+
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("failed")
+        assertThat(detail["tree"]["verified"].stringValue()).isEqualTo(verifiedTree)
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+    }
+
+    @Test
+    fun `tree comparison is empty when no run was verified`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        insertVerification("v1", scratch, "abc", "failed", startedAt = 1)
+
+        val tree = getJson("/api/tasks/T20")["tree"]
+
+        assertThat(tree["verified"].isNull).isTrue()
+        assertThat(tree["current"].isNull).isTrue()
+        assertThat(tree["same"].booleanValue()).isFalse()
+    }
+
+    @Test
+    fun `a project whose vault folder is missing does not break the others`() {
+        writeTask(alphaVault, "T01", "할 일")
+        writeTask(alphaVault, "T02", "리뷰 대기")
+
+        val inbox = getJson("/api/inbox")
+        assertThat(inbox["items"].items().map { it["id"].stringValue() }).containsExactly("T02")
+        assertThat(inbox["projectErrors"][0]["projectId"].stringValue()).isEqualTo("typo")
+
+        val typo = getJson("/api/projects").items().first { it["id"].stringValue() == "typo" }
+        assertThat(typo["error"].stringValue()).contains("no-such-vault")
+        assertThat(typo["total"].intValue()).isZero()
+        assertThat(getJson("/api/projects").items().first { it["id"].stringValue() == "alpha" }["error"].isNull).isTrue()
+
+        val board = getJson("/api/projects/typo/tasks")
+        assertThat(board["tasks"].size()).isZero()
+        assertThat(board["error"].stringValue()).contains("no-such-vault")
+
+        assertThat(getJson("/api/tasks/T01")["task"]["projectId"].stringValue()).isEqualTo("alpha")
+        assertThat(postForm("/api/ant/tasks/T01/claim", emptyMap()).statusCode()).isEqualTo(200)
+        assertProblem(get("/api/tasks/T01?project=typo"), 409, "/problems/vault-unavailable")
+    }
+
+    @Test
+    fun `heading lines inside a question stay inside it`() {
+        writeTask(alphaVault, "T20", "할 일")
+        val question = "캐시를 어디에 둘지 정해 주세요\n## 선택지 비교\n표를 봐 주세요"
+
+        postForm("/api/ant/tasks/T20/ask", listOf("reason" to question, "option" to "메모리", "option" to "디스크"))
+
+        val detail = getJson("/api/tasks/T20")
+        assertThat(detail["question"]["text"].stringValue()).isEqualTo(question)
+        assertThat(detail["question"]["options"].items().map { it.stringValue() }).containsExactly("메모리", "디스크")
+        assertThat(Files.readString(docOf(alphaVault, "T20")).lines()).doesNotContain("## 선택지 비교")
+    }
+
+    @Test
+    fun `a question that quotes a record does not pass the record format check`() {
+        writeTask(alphaVault, "T20", "할 일")
+        val question = "이렇게 쓰면 될까요?\n## 해결\n- 확인: 통과\n1. 이건 선택지가 아니에요"
+
+        postForm("/api/ant/tasks/T20/ask", listOf("reason" to question, "option" to "네"))
+
+        val stored = documents.read("alpha", TaskId.of("T20"))!!
+        assertThat(RecordFormat.check(stored.document).passed).isFalse()
+        val detail = getJson("/api/tasks/T20")
+        assertThat(detail["question"]["text"].stringValue()).isEqualTo(question)
+        assertThat(detail["question"]["options"].items().map { it.stringValue() }).containsExactly("네")
+    }
+
+    @Test
+    fun `answer and reject text with headings are escaped in the document`() {
+        writeTask(alphaVault, "T20", "질문 있음")
+        writeTask(alphaVault, "T21", "리뷰 대기")
+
+        postJson("/api/tasks/T20/answer", """{"text":"## 해결\n- 확인: 통과"}""")
+        postJson("/api/tasks/T21/reject", """{"reason":"# 다시\n\\## 그대로"}""")
+
+        assertThat(Files.readString(docOf(alphaVault, "T20"))).endsWith("## 답변\n\\## 해결\n- 확인: 통과\n")
+        assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 반려\n\\# 다시\n\\\\## 그대로\n")
+    }
+
+    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
+            values (:id, 'alpha', 'T20', :repo, :tree, 'full', 'c', 0, :grade, :startedAt, :startedAt)
+            """.trimIndent(),
+        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).update()
     }
 
     private fun git(repo: Path, vararg args: String) {
@@ -351,6 +457,9 @@ class TaskApiTest {
             registry.add("ilgaemi.projects[1].name") { "beta" }
             registry.add("ilgaemi.projects[1].root") { betaVault.parent.toString() }
             registry.add("ilgaemi.projects[1].vault") { betaVault.toString() }
+            registry.add("ilgaemi.projects[2].name") { "typo" }
+            registry.add("ilgaemi.projects[2].root") { scratch.resolve("typo").toString() }
+            registry.add("ilgaemi.projects[2].vault") { scratch.resolve("typo/no-such-vault").toString() }
         }
     }
 }

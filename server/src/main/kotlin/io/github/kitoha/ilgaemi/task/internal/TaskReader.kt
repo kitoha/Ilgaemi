@@ -5,6 +5,7 @@ import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
 import io.github.kitoha.ilgaemi.task.Board
 import io.github.kitoha.ilgaemi.task.DocumentError
 import io.github.kitoha.ilgaemi.task.Inbox
+import io.github.kitoha.ilgaemi.task.ProjectError
 import io.github.kitoha.ilgaemi.task.ProjectSummary
 import io.github.kitoha.ilgaemi.task.TaskDetail
 import io.github.kitoha.ilgaemi.task.TaskLink
@@ -18,6 +19,8 @@ import io.github.kitoha.ilgaemi.task.VerificationView
 import io.github.kitoha.ilgaemi.vault.StoredTaskDocument
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
+import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
+import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -33,7 +36,11 @@ class TaskReader(
 ) : TaskQuery {
 
     override fun projects(): List<ProjectSummary> = projectIds().map { projectId ->
-        val tasks = documents.scan(projectId).tasks
+        val tasks = try {
+            documents.scan(projectId).tasks
+        } catch (unavailable: VaultUnavailableException) {
+            return@map ProjectSummary(projectId, 0, emptyMap(), null, unavailable.message)
+        }
         ProjectSummary(
             id = projectId,
             total = tasks.size,
@@ -44,7 +51,11 @@ class TaskReader(
 
     override fun board(projectId: String): Board? {
         if (projectId !in projectIds()) return null
-        val scan = documents.scan(projectId)
+        val scan = try {
+            documents.scan(projectId)
+        } catch (unavailable: VaultUnavailableException) {
+            return Board(projectId, emptyList(), emptyList(), unavailable.message)
+        }
         val snapshot = Snapshot(projectId, scan.tasks)
         return Board(
             projectId = projectId,
@@ -54,8 +65,15 @@ class TaskReader(
     }
 
     override fun inbox(): Inbox {
+        val projectErrors = mutableListOf<ProjectError>()
         val items = projectIds().flatMap { projectId ->
-            val snapshot = Snapshot(projectId, documents.scan(projectId).tasks)
+            val tasks = try {
+                documents.scan(projectId).tasks
+            } catch (unavailable: VaultUnavailableException) {
+                projectErrors += ProjectError(projectId, unavailable.message.orEmpty())
+                return@flatMap emptyList()
+            }
+            val snapshot = Snapshot(projectId, tasks)
             snapshot.tasks
                 .filter { TaskState.fromLabel(it.document.state) in INBOX_STATES }
                 .map { snapshot.summarize(it) }
@@ -63,6 +81,7 @@ class TaskReader(
         return Inbox(
             items = items,
             counts = INBOX_STATES.associate { state -> state.label to items.count { it.state == state.label } },
+            projectErrors = projectErrors,
         )
     }
 
@@ -71,7 +90,13 @@ class TaskReader(
             if (projectId !in projectIds() || documents.read(projectId, id) == null) throw TaskNotFoundException(id, projectId)
             return projectId
         }
-        val found = projectIds().filter { documents.read(it, id) != null }
+        val found = projectIds().filter { projectId ->
+            try {
+                documents.read(projectId, id) != null
+            } catch (unavailable: VaultUnavailableException) {
+                false
+            }
+        }
         return when (found.size) {
             0 -> throw TaskNotFoundException(id, null)
             1 -> found.single()
@@ -88,8 +113,8 @@ class TaskReader(
         val snapshot = Snapshot(projectId, documents.scan(projectId).tasks)
         val stored = snapshot.find(id) ?: throw TaskNotFoundException(id, projectId)
         val records = verifications.forTask(projectId, id.value)
-        val latest = records.firstOrNull()
-        val current = latest?.let { verifications.currentTree(Path.of(it.repoPath)) }
+        val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }
+        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
         return TaskDetail(
             task = snapshot.summarize(stored),
             body = stored.document.body,
@@ -100,7 +125,7 @@ class TaskReader(
             verifications = records.map {
                 VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
             },
-            tree = TreeComparison(verified = latest?.treeHash, current = current),
+            tree = TreeComparison(verified = lastVerified?.treeHash, current = current),
         )
     }
 

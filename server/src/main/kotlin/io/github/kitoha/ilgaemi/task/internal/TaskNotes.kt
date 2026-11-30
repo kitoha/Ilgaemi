@@ -13,6 +13,10 @@ object TaskNotes {
     const val REJECT_HEADING = "## 반려"
 
     private val NUMBERED_ITEM = Regex("^\\s*\\d+[.)]\\s+(.*)$")
+    private val HEADING_LIKE = Regex("^(\\s*)(\\\\*)(#)")
+    private val ESCAPED_HEADING = Regex("^(\\s*)\\\\(\\\\*#)")
+    private val NUMBER_LIKE = Regex("^(\\s*\\d+)(\\\\*)([.)])")
+    private val ESCAPED_NUMBER = Regex("^(\\s*\\d+)\\\\(\\\\*[.)])")
 
     fun annotate(document: TaskDocument, event: TaskEvent): TaskDocument = when (event) {
         is TaskEvent.Ask -> document.withSection(QUESTION_HEADING, questionLines(event))
@@ -29,6 +33,7 @@ object TaskNotes {
         val options = lines.mapNotNull { NUMBERED_ITEM.find(it)?.groupValues?.get(1)?.trim() }
         val text = lines
             .takeWhile { !NUMBERED_ITEM.matches(it) }
+            .map(::unescape)
             .joinToString("\n")
             .trim()
         if (text.isEmpty() && options.isEmpty()) return null
@@ -52,7 +57,15 @@ object TaskNotes {
         RejectCategory.DESIGN_MISMATCH -> "설계와 다름"
     }
 
-    private fun paragraph(text: String): List<String> = text.trim().lines().map { it.trimEnd() }
+    private fun paragraph(text: String): List<String> = text.trim().lines().map { escape(it.trimEnd()) }
+
+    private fun escape(line: String): String = line
+        .replace(HEADING_LIKE, "$1\\\\$2$3")
+        .replace(NUMBER_LIKE, "$1\\\\$2$3")
+
+    private fun unescape(line: String): String = line
+        .replace(ESCAPED_HEADING, "$1$2")
+        .replace(ESCAPED_NUMBER, "$1$2")
 
     private fun TaskDocument.withSection(heading: String, lines: List<String>): TaskDocument {
         val newline = if ("\r\n" in body) "\r\n" else "\n"

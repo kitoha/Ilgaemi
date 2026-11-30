@@ -22,12 +22,14 @@ data class ProjectSummary(
     val total: Int,
     val counts: Map<String, Int>,
     val nextTodo: TaskLink?,
+    val error: String? = null,
 )
 
 data class Board(
     val projectId: String,
     val tasks: List<TaskSummary>,
     val invalidDocuments: List<DocumentError>,
+    val error: String? = null,
 )
 
 data class DocumentError(val docPath: String, val reason: String)
@@ -35,7 +37,10 @@ data class DocumentError(val docPath: String, val reason: String)
 data class Inbox(
     val items: List<TaskSummary>,
     val counts: Map<String, Int>,
+    val projectErrors: List<ProjectError>,
 )
+
+data class ProjectError(val projectId: String, val reason: String)
 
 data class TaskLink(val id: String, val title: String?, val state: String?)
 
