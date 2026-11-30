@@ -1,5 +1,7 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.DirectorLogin
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.IlgaemiApplication
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
 import org.assertj.core.api.Assertions.assertThat
@@ -189,7 +191,7 @@ class StreamTest {
 
             Socket("127.0.0.1", port).use { socket ->
                 socket.getOutputStream().write(
-                    "GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nAccept: text/event-stream\r\n\r\n"
+                    "GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nCookie: ${DirectorLogin.cookie(port, userHome.resolve(".ilgaemi"))}\r\nAccept: text/event-stream\r\n\r\n"
                         .toByteArray(StandardCharsets.US_ASCII),
                 )
                 socket.getOutputStream().flush()
@@ -210,7 +212,7 @@ class StreamTest {
         val port = (context as WebServerApplicationContext).webServer!!.port
         Socket("127.0.0.1", port).use { socket ->
             socket.getOutputStream().write(
-                "GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nAccept: text/event-stream\r\n\r\n"
+                "GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nCookie: ${DirectorLogin.cookie(port, userHome.resolve(".ilgaemi"))}\r\nAccept: text/event-stream\r\n\r\n"
                     .toByteArray(StandardCharsets.US_ASCII),
             )
             socket.getOutputStream().flush()
@@ -249,6 +251,7 @@ class StreamTest {
     private fun openStream(context: ConfigurableApplicationContext): SseStream {
         val port = (context as WebServerApplicationContext).webServer!!.port
         val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/stream"))
+            .asDirector(port, userHome.resolve(".ilgaemi"))
             .header("Accept", "text/event-stream")
             .GET()
             .build()

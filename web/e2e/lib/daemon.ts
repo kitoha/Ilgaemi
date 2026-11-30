@@ -13,10 +13,34 @@ const repoRoot = resolve(here, '..', '..', '..')
 export interface RunningDaemon {
   baseUrl: string
   token: string
+  directorToken: string
   projectRoot: string
   home: string
   logFile: string
+  openUrl(next?: string): Promise<string>
+  directorCookie(): Promise<string>
   stop(): Promise<void>
+}
+
+export async function requestOpenUrl(baseUrl: string, directorToken: string, next?: string): Promise<string> {
+  const query = next === undefined ? '' : `?next=${encodeURIComponent(next)}`
+  const response = await fetch(`${baseUrl}/api/auth/open-url${query}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${directorToken}` },
+  })
+  if (!response.ok) {
+    throw new Error(`일회용 URL을 받지 못했어요 (${response.status}): ${await response.text()}`)
+  }
+  return ((await response.json()) as { url: string }).url
+}
+
+export async function loginAsDirector(baseUrl: string, directorToken: string): Promise<string> {
+  const opened = await fetch(await requestOpenUrl(baseUrl, directorToken), { redirect: 'manual' })
+  const cookie = opened.headers.get('set-cookie')
+  if (cookie === null) {
+    throw new Error(`화면 쿠키를 받지 못했어요 (${opened.status})`)
+  }
+  return cookie.split(';')[0] as string
 }
 
 export function findJar(): string {
@@ -137,12 +161,16 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
     throw failure
   }
 
+  const directorToken = readFileSync(join(home, '.ilgaemi', 'director-token'), 'utf8').trim()
   return {
     baseUrl,
     token: readFileSync(join(home, '.ilgaemi', 'hook-token'), 'utf8').trim(),
+    directorToken,
     projectRoot,
     home,
     logFile,
+    openUrl: (next) => requestOpenUrl(baseUrl, directorToken, next),
+    directorCookie: () => loginAsDirector(baseUrl, directorToken),
     async stop() {
       if (child.exitCode === null) {
         child.kill('SIGTERM')

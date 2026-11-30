@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -201,7 +202,7 @@ class SessionListTest {
 
     private fun sessions(): List<JsonNode> {
         val response = httpClient.send(
-            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/sessions")).GET().build(),
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/sessions")).asDirector(port, ilgaemiHome).GET().build(),
             HttpResponse.BodyHandlers.ofString(),
         )
         assertThat(response.statusCode()).isEqualTo(200)
@@ -228,6 +229,7 @@ class SessionListTest {
 
     private fun openStream(): EventStream {
         val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/stream"))
+            .asDirector(port, ilgaemiHome)
             .header("Accept", "text/event-stream")
             .GET()
             .build()

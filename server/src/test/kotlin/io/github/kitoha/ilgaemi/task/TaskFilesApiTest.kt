@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -181,7 +182,7 @@ class TaskFilesApiTest {
     }
 
     private fun get(path: String): HttpResponse<String> =
-        httpClient.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port$path")).GET().build(), HttpResponse.BodyHandlers.ofString())
+        httpClient.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port$path")).asDirector(port, ilgaemiHome).GET().build(), HttpResponse.BodyHandlers.ofString())
 
     companion object {
         private val scratch: Path = Files.createTempDirectory("ilgaemi-task-files-test").toRealPath()

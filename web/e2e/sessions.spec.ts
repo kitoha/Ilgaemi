@@ -51,13 +51,13 @@ async function settle(page: Page, stepIndex: number): Promise<void> {
 }
 
 async function sessionCount(): Promise<number> {
-  const response = await fetch(`${daemon.baseUrl}/api/sessions`)
+  const response = await fetch(`${daemon.baseUrl}/api/sessions`, { headers: { Cookie: await daemon.directorCookie() } })
   return ((await response.json()) as { sessions: unknown[] }).sessions.length
 }
 
 test('두 세션이 새로고침 없이 나타나고 퇴근하면 오늘 끝남으로 옮겨 간다', async ({ page }) => {
   test.info().annotations.push({ type: 'gif', description: scenario.name })
-  await page.goto(`${daemon.baseUrl}/sessions`)
+  await page.goto(await daemon.openUrl('/sessions'))
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })
@@ -99,7 +99,7 @@ test('두 세션이 새로고침 없이 나타나고 퇴근하면 오늘 끝남�
 })
 
 test('토큰이 틀린 훅은 화면에 아무것도 남기지 않는다', async ({ page }) => {
-  await page.goto(`${daemon.baseUrl}/sessions`)
+  await page.goto(await daemon.openUrl('/sessions'))
   const before = await sessionCount()
   await expect(page.getByText('연결됨')).toBeVisible()
   const rows = page.getByRole('listitem')
@@ -116,4 +116,24 @@ test('토큰이 틀린 훅은 화면에 아무것도 남기지 않는다', async
   expect(await sessionCount()).toBe(before)
   await expect(rows).toHaveCount(shown)
   await expect(page.getByText('99999999')).toHaveCount(0)
+})
+
+test('일회용 URL 없이 열면 인증이 필요하다고 안내한다', async ({ page }) => {
+  await page.goto(`${daemon.baseUrl}/sessions`)
+
+  await expect(page).toHaveURL(/\/auth-required$/)
+  await expect(page.getByText('인증이 필요해요')).toBeVisible()
+})
+
+test('이미 쓴 일회용 URL로는 다시 들어갈 수 없다', async ({ browser }) => {
+  const url = await daemon.openUrl('/sessions')
+  const first = await browser.newPage()
+  await first.goto(url)
+  await expect(first).toHaveURL(/\/sessions$/)
+  await first.close()
+
+  const second = await browser.newPage()
+  await second.goto(url)
+  await expect(second).toHaveURL(/\/auth-required$/)
+  await second.close()
 })

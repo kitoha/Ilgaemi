@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
 import io.github.kitoha.ilgaemi.vault.RecordFormat
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
@@ -401,7 +402,7 @@ class TaskApiTest {
     }
 
     private fun get(path: String): HttpResponse<String> =
-        httpClient.send(HttpRequest.newBuilder(uri(path)).GET().build(), HttpResponse.BodyHandlers.ofString())
+        httpClient.send(HttpRequest.newBuilder(uri(path)).asDirector(port, ilgaemiHome).GET().build(), HttpResponse.BodyHandlers.ofString())
 
     private fun postForm(path: String, fields: Map<String, String>, authorization: String? = "Bearer $token") =
         postForm(path, fields.toList(), authorization)
@@ -420,6 +421,7 @@ class TaskApiTest {
 
     private fun postJson(path: String, body: String): HttpResponse<String> {
         val request = HttpRequest.newBuilder(uri(path))
+            .asDirector(port, ilgaemiHome)
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build()
