@@ -223,4 +223,23 @@ class HookSettingsInstallerTest {
         assertThat(settings()["hooks"]["Stop"][0]["hooks"][0]["timeout"].asInt()).isEqualTo(5)
         assertThat(installer(token = "new").inspect().installed).isTrue()
     }
+
+    @Test
+    fun `a symlinked settings file stays a symlink and its target is updated`() {
+        val dotfiles = Files.createDirectories(claudeHome.resolve("dotfiles"))
+        val target = dotfiles.resolve("claude-settings.json")
+        val original = """{"model":"opus"}"""
+        Files.writeString(target, original)
+        Files.createSymbolicLink(settingsFile, target)
+
+        val result = installer().install()
+
+        assertThat(Files.isSymbolicLink(settingsFile)).isTrue()
+        assertThat(Files.readSymbolicLink(settingsFile)).isEqualTo(target)
+        assertThat(mapper.readTree(Files.readString(target))["hooks"]["Stop"]).isNotEmpty()
+        assertThat(mapper.readTree(Files.readString(target))["model"].asString()).isEqualTo("opus")
+        assertThat(Files.readString(checkNotNull(result.backupPath))).isEqualTo(original)
+        assertThat(Files.isSymbolicLink(checkNotNull(result.backupPath))).isFalse()
+        assertThat(Files.list(dotfiles).use { it.count() }).isEqualTo(1)
+    }
 }
