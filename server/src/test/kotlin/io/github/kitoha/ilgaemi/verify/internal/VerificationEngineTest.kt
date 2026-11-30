@@ -8,6 +8,7 @@ import io.github.kitoha.ilgaemi.verify.VerificationFinished
 import io.github.kitoha.ilgaemi.verify.VerificationKind
 import io.github.kitoha.ilgaemi.verify.VerificationRequest
 import io.github.kitoha.ilgaemi.verify.VerificationStarted
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
@@ -39,6 +40,7 @@ class VerificationEngineTest {
     private val events: MutableList<Any> = Collections.synchronizedList(mutableListOf())
     private val git = GitCli()
     private val runner = ProcessRunner()
+    private val meterRegistry = SimpleMeterRegistry()
 
     @BeforeEach
     fun setUp() {
@@ -96,6 +98,7 @@ class VerificationEngineTest {
             transactionManager,
             { event -> events += event },
             Clock.systemUTC(),
+            VerificationMetrics(meterRegistry),
         )
     }
 
