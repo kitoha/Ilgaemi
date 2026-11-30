@@ -14,9 +14,11 @@ class HomePathEnvironmentPostProcessor : EnvironmentPostProcessor, Ordered {
         val expanded = PATH_KEYS.mapNotNull { key ->
             environment.getProperty(key)?.let { raw -> key to HomePaths.expand(raw, userHome) }
         }.toMap()
-        if (expanded.isEmpty()) return
         environment.propertySources.addFirst(
-            MapPropertySource(PROPERTY_SOURCE_NAME, expanded.mapValues { (_, path) -> path.toString() }),
+            MapPropertySource(
+                PROPERTY_SOURCE_NAME,
+                expanded.mapValues { (_, path) -> path.toString() } + (USER_HOME_KEY to userHome),
+            ),
         )
         expanded[DB_KEY]?.parent?.let(Files::createDirectories)
     }
@@ -26,6 +28,7 @@ class HomePathEnvironmentPostProcessor : EnvironmentPostProcessor, Ordered {
     companion object {
         const val PROPERTY_SOURCE_NAME = "ilgaemiExpandedHomePaths"
         private const val DB_KEY = "ilgaemi.db"
+        private const val USER_HOME_KEY = "ilgaemi.user-home"
         private val PATH_KEYS = listOf("ilgaemi.home", DB_KEY)
     }
 }
