@@ -1,6 +1,5 @@
 @import './tokens.css';
-@import './fonts/pretendard/pretendard.css';
-@import './fonts/galmuri/galmuri.css';
+@import 'pretendard/dist/web/variable/pretendardvariable.css';
 
 *,
 *::before,
