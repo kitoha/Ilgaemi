@@ -1,5 +1,7 @@
 package io.github.kitoha.ilgaemi.vault
 
+import java.nio.file.Path
+
 interface TaskDocuments {
 
     fun scan(projectId: String): VaultScan
@@ -27,6 +29,9 @@ data class VaultScan(
 
 class UnknownProjectException(projectId: String) :
     RuntimeException("등록되지 않은 프로젝트예요: '$projectId'")
+
+class VaultUnavailableException(val projectId: String, val vault: Path) :
+    RuntimeException("프로젝트 '$projectId'의 볼트 폴더를 열 수 없어요: $vault")
 
 class TaskDocumentNotFoundException(projectId: String, id: TaskId) :
     RuntimeException("프로젝트 '$projectId'의 볼트에 업무 문서 $id 가 없어요")
