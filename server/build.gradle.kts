@@ -6,6 +6,56 @@ plugins {
 
 group = "io.github.kitoha"
 
+val buildId = providers
+    .exec {
+        workingDir = rootDir
+        commandLine("git", "rev-parse", "--short=12", "HEAD")
+        isIgnoreExitValue = true
+    }
+    .standardOutput.asText
+    .map { it.trim().ifEmpty { "dev" } }
+
+springBoot {
+    buildInfo {
+        properties {
+            time = null
+            additional = mapOf("buildId" to buildId.get())
+        }
+    }
+}
+
+val webDir = rootProject.layout.projectDirectory.dir("web")
+
+val webInstall = tasks.register<Exec>("webInstall") {
+    workingDir = webDir.asFile
+    commandLine("pnpm", "install", "--frozen-lockfile")
+    inputs.files(webDir.file("package.json"), webDir.file("pnpm-lock.yaml"))
+    outputs.dir(webDir.dir("node_modules"))
+}
+
+val webBuild = tasks.register<Exec>("webBuild") {
+    dependsOn(webInstall)
+    workingDir = webDir.asFile
+    commandLine("pnpm", "build")
+    environment("ILGAEMI_BUILD_ID", buildId.get())
+    inputs.property("buildId", buildId)
+    inputs.dir(webDir.dir("src"))
+    inputs.files(
+        webDir.file("index.html"),
+        webDir.file("package.json"),
+        webDir.file("pnpm-lock.yaml"),
+        webDir.file("tsconfig.json"),
+        webDir.file("vite.config.ts"),
+    )
+    outputs.dir(webDir.dir("dist"))
+}
+
+tasks.processResources {
+    from(webBuild) {
+        into("static")
+    }
+}
+
 kotlin {
     jvmToolchain(libs.versions.java.get().toInt())
     compilerOptions {
