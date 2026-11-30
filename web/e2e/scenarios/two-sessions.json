@@ -1,0 +1,19 @@
+{
+  "name": "two-sessions",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T31", "title": "ProcessRunner", "role": "백엔드", "state": "진행 중" },
+    { "id": "T14", "title": "Vite·React·TS 뼈대", "role": "프런트", "state": "진행 중" }
+  ],
+  "sessions": {
+    "backend": { "id": "11111111-aaaa-4aaa-8aaa-000000000001", "dir": "backend", "branch": "ilgaemi/T31", "task": "T31" },
+    "frontend": { "id": "22222222-bbbb-4bbb-8bbb-000000000002", "dir": "frontend", "branch": "ilgaemi/T14", "task": "T14" }
+  },
+  "steps": [
+    { "label": "백엔드 개미 출근", "session": "backend", "fixture": "session-start", "pauseMs": 1500 },
+    { "label": "프런트 개미 출근", "session": "frontend", "fixture": "session-start", "pauseMs": 1500 },
+    { "label": "백엔드 개미가 테스트를 돌림", "session": "backend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "./gradlew test --offline" }, "pauseMs": 1500 },
+    { "label": "프런트 개미가 빌드를 돌림", "session": "frontend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "pnpm build" }, "pauseMs": 1500 },
+    { "label": "백엔드 개미 퇴근", "session": "backend", "fixture": "session-end", "pauseMs": 2000 }
+  ]
+}
