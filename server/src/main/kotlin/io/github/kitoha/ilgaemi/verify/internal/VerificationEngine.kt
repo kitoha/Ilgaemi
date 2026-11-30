@@ -33,6 +33,7 @@ class VerificationEngine(
     transactionManager: PlatformTransactionManager,
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
+    private val metrics: VerificationMetrics,
 ) : Verifier {
 
     private val transactions = TransactionTemplate(transactionManager)
@@ -40,6 +41,15 @@ class VerificationEngine(
     private val repositoryLocks = ConcurrentHashMap<String, ReentrantLock>()
 
     override fun verify(request: VerificationRequest): Verification {
+        val startedNanos = System.nanoTime()
+        try {
+            return verifyAndRecord(request)
+        } finally {
+            metrics.recordDuration(request.kind, Duration.ofNanos(System.nanoTime() - startedNanos))
+        }
+    }
+
+    private fun verifyAndRecord(request: VerificationRequest): Verification {
         val owner = VerificationOwner(request.projectId, request.taskId, request.sessionId)
         val command = commands.commandFor(request.projectId, request.kind)
         val repository = try {
@@ -58,11 +68,17 @@ class VerificationEngine(
         if (command.argv.isEmpty()) {
             return recordInsufficient(key, owner, "검증 명령이 설정되지 않음: ${request.projectId} ${request.kind.code}")
         }
-        store.findPassed(key)?.let { return it }
+        store.findPassed(key)?.let { passed ->
+            metrics.recordCache(CacheResult.HIT)
+            return passed
+        }
 
         val mine = CompletableFuture<Verification>()
         val shared = inFlight.putIfAbsent(key, mine)
-        if (shared != null) return awaitShared(shared, key, owner, request.deadline)
+        if (shared != null) {
+            metrics.recordCache(CacheResult.SHARED)
+            return awaitShared(shared, key, owner, request.deadline)
+        }
         try {
             val result = runHoldingRepositoryLock(key, owner, command, repository, request.deadline)
             mine.complete(result)
@@ -106,10 +122,15 @@ class VerificationEngine(
     ): Verification {
         val lock = repositoryLocks.computeIfAbsent(key.repositoryPath) { ReentrantLock() }
         if (!lock.tryLock(remainingUntil(deadline).toNanos(), TimeUnit.NANOSECONDS)) {
+            metrics.recordCache(CacheResult.MISS)
             return recordInsufficient(key, owner, "저장소 잠금을 마감 시각($deadline)까지 얻지 못함")
         }
         try {
-            store.findPassed(key)?.let { return it }
+            store.findPassed(key)?.let { passed ->
+                metrics.recordCache(CacheResult.HIT)
+                return passed
+            }
+            metrics.recordCache(CacheResult.MISS)
             return run(key, owner, command, repository, deadline)
         } finally {
             lock.unlock()
