@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -25,6 +26,7 @@ class InstallHooksEndpointTest {
 
     private fun post(): HttpResponse<String> = httpClient.send(
         HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/admin/install-hooks"))
+            .asDirector(port, ilgaemiHome)
             .POST(HttpRequest.BodyPublishers.noBody())
             .build(),
         HttpResponse.BodyHandlers.ofString(),

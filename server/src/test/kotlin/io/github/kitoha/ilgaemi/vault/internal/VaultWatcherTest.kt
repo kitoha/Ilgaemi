@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.vault.TaskDocumentChanged
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
@@ -153,7 +154,7 @@ class VaultWatcherTest {
         ).param("p", PROJECT).update()
 
         val response = HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/admin/rebuild")).POST(HttpRequest.BodyPublishers.noBody()).build(),
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/admin/rebuild")).asDirector(port, base.resolve(".ilgaemi")).POST(HttpRequest.BodyPublishers.noBody()).build(),
             HttpResponse.BodyHandlers.ofString(),
         )
 
