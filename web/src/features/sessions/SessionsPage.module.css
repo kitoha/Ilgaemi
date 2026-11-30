@@ -1,0 +1,212 @@
+.header {
+  margin-bottom: var(--space-lg);
+}
+
+.title {
+  font-size: var(--text-headline-lg-size);
+  font-weight: var(--text-headline-lg-weight);
+  line-height: var(--text-headline-lg-line);
+  letter-spacing: var(--text-headline-lg-tracking);
+}
+
+.summary {
+  color: var(--color-ink-2);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+}
+
+.group {
+  margin-bottom: var(--space-section);
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+.groupTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+  line-height: var(--text-title-md-line);
+  letter-spacing: var(--text-title-md-tracking);
+}
+
+.groupCount {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+  line-height: var(--text-label-md-line);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.item {
+  position: relative;
+}
+
+.item + .item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--space-md);
+  right: 0;
+  border-top: 0.5px solid var(--color-line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 72px;
+  padding: var(--space-md);
+  color: inherit;
+}
+
+.rowLink {
+  transition: background var(--motion-state-change-duration) var(--motion-state-change-easing);
+}
+
+.rowLink:hover {
+  background: var(--color-sunken);
+}
+
+.avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.headline {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.ant {
+  font-size: var(--text-label-lg-size);
+  font-weight: 600;
+  line-height: var(--text-label-lg-line);
+  white-space: nowrap;
+}
+
+.taskId {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+  line-height: var(--text-label-md-line);
+}
+
+.taskTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+}
+
+.noTask {
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+}
+
+.meta {
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-sm-size);
+}
+
+.side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.sideStrong {
+  font-size: var(--text-label-lg-size);
+  font-weight: 600;
+  line-height: var(--text-label-lg-line);
+}
+
+.sideTime {
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-ink-3);
+}
+
+.badgeCell {
+  flex: none;
+  width: 120px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-size: var(--text-label-md-size);
+  font-weight: var(--text-label-md-weight);
+  line-height: var(--text-label-md-line);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.attentionTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+  line-height: var(--text-title-md-line);
+  letter-spacing: var(--text-title-md-tracking);
+}
+
+.notice,
+.empty {
+  color: var(--color-ink-3);
+}
+
+.empty code {
+  font-size: var(--text-mono-sm-size);
+  background: var(--color-sunken);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-xs);
+}
