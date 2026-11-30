@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: ilgaemi
+  config:
+    import: optional:file:${user.home}/.ilgaemi/config.yml
+  threads:
+    virtual:
+      enabled: true
+  flyway:
+    url: jdbc:sqlite:${ilgaemi.db}
+
+server:
+  address: 127.0.0.1
+  port: ${ilgaemi.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+
+ilgaemi:
+  schema: 1
+  port: 7420
+  home: ${user.home}/.ilgaemi
+  db: ${ilgaemi.home}/ilgaemi.db

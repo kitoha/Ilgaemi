@@ -15,8 +15,14 @@ kotlin {
 
 dependencies {
     implementation(platform(libs.spring.boot.bom))
-    implementation(libs.spring.boot.starter)
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.jackson.module.kotlin)
     implementation(libs.kotlin.reflect)
+    implementation(libs.sqlite.jdbc)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.spring.boot.starter.test)
@@ -25,4 +31,9 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    val isolatedUserHome = layout.buildDirectory.dir("test-user-home")
+    doFirst {
+        isolatedUserHome.get().asFile.mkdirs()
+    }
+    systemProperty("user.home", isolatedUserHome.get().asFile.absolutePath)
 }
