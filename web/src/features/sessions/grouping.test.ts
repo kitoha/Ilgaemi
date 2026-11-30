@@ -1,7 +1,9 @@
 import { groupSessions, readSessions } from './grouping'
 import type { SessionSummary } from './types'
 
-const now = new Date('2026-11-30T12:00:00+09:00')
+const localTime = (day: number, hour: number, minute = 0): string => new Date(2026, 10, day, hour, minute).toISOString()
+
+const now = new Date(2026, 10, 30, 12)
 
 function session(overrides: Partial<SessionSummary>): SessionSummary {
   return {
@@ -12,8 +14,8 @@ function session(overrides: Partial<SessionSummary>): SessionSummary {
     taskTitle: 'ProcessRunner',
     role: '백엔드',
     branch: 'ilgaemi/T31',
-    startedAt: '2026-11-30T10:00:00+09:00',
-    lastEventAt: '2026-11-30T11:59:00+09:00',
+    startedAt: localTime(30, 10),
+    lastEventAt: localTime(30, 11, 59),
     endedAt: null,
     elapsedMillis: 0,
     lastTool: null,
@@ -28,7 +30,7 @@ describe('groupSessions', () => {
       [
         session({ id: 'working' }),
         session({ id: 'orphan', taskId: null, role: null, filesEditedWithoutTask: 4 }),
-        session({ id: 'done', state: 'ended', endedAt: '2026-11-30T08:40:00+09:00' }),
+        session({ id: 'done', state: 'ended', endedAt: localTime(30, 8, 40) }),
       ],
       now,
     )
@@ -40,7 +42,7 @@ describe('groupSessions', () => {
 
   it('업무 없이 파일을 고친 세션은 끝났어도 확인이 필요한 세션에만 들어간다', () => {
     const groups = groupSessions(
-      [session({ id: 'orphan', state: 'ended', endedAt: '2026-11-30T11:15:00+09:00', taskId: null, filesEditedWithoutTask: 2 })],
+      [session({ id: 'orphan', state: 'ended', endedAt: localTime(30, 11, 15), taskId: null, filesEditedWithoutTask: 2 })],
       now,
     )
 
@@ -56,7 +58,7 @@ describe('groupSessions', () => {
   })
 
   it('어제 끝난 세션은 오늘 끝남에 넣지 않는다', () => {
-    const groups = groupSessions([session({ state: 'ended', endedAt: '2026-11-29T23:30:00+09:00' })], now)
+    const groups = groupSessions([session({ state: 'ended', endedAt: localTime(29, 23, 30) })], now)
 
     expect(groups.endedToday).toEqual([])
   })
