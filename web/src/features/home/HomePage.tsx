@@ -1,10 +1,11 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { isApiError } from '../../api/client'
-import { useInbox, useProjects, useSessions } from '../../api/queries'
+import { useInbox, useProjects, useSessions, useSetup } from '../../api/queries'
 import { formatAgo } from '../sessions/format'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
+import { isSetupComplete, readSetup } from '../setup/steps'
 import {
   doneCount,
   gradeBadge,
@@ -136,10 +137,15 @@ export function HomePage() {
   const inbox = useInbox()
   const projects = useProjects()
   const sessions = useSessions()
+  const setup = readSetup(useSetup().data)
 
   const tasks = oldestFirst(readInbox(inbox.data))
   const working = readSessions(sessions.data).filter((session) => session.state === 'active' && session.filesEditedWithoutTask === 0)
   const projectList = readProjects(projects.data)
+
+  if (setup !== null && !isSetupComplete(setup)) {
+    return <Navigate to="/setup" replace />
+  }
 
   if (inbox.isError) {
     return (

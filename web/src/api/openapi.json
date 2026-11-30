@@ -160,6 +160,19 @@
         "required" : [ "added", "settingsPath", "updated" ],
         "type" : "object"
       },
+      "OpenUrlResponse" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresAt", "url" ],
+        "type" : "object"
+      },
       "Project" : {
         "properties" : {
           "name" : {
@@ -804,6 +817,58 @@
           }
         },
         "tags" : [ "ant-controller" ]
+      }
+    },
+    "/api/auth/open" : {
+      "get" : {
+        "operationId" : "open",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "next",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/open-url" : {
+      "post" : {
+        "operationId" : "openUrl",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "next",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpenUrlResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
       }
     },
     "/api/inbox" : {
