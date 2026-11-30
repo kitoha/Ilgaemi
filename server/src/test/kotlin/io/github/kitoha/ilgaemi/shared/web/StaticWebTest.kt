@@ -40,7 +40,7 @@ class StaticWebTest {
 
         assertThat(response.statusCode()).isEqualTo(200)
         assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("text/html")
-        assertThat(response.body()).contains("""<div id="root">""")
+        assertThat(response.body()).contains(WEB_APP_ROOT)
     }
 
     @Test
@@ -54,10 +54,11 @@ class StaticWebTest {
 
     @Test
     fun `api, hooks and actuator paths are never answered with the web app`() {
-        assertThat(get("/api/unknown").statusCode()).isEqualTo(404)
-        assertThat(get("/api").statusCode()).isEqualTo(404)
-        assertThat(get("/hooks/stop").statusCode()).isEqualTo(404)
-        assertThat(get("/actuator/unknown").statusCode()).isEqualTo(404)
+        listOf("/api/unknown", "/api", "/hooks/stop", "/actuator/unknown").forEach { path ->
+            val response = get(path)
+            assertThat(response.statusCode()).`as`(path).isBetween(400, 499)
+            assertThat(response.body()).`as`(path).doesNotContain(WEB_APP_ROOT)
+        }
         assertThat(get("/actuator/health").statusCode()).isEqualTo(200)
     }
 
@@ -83,5 +84,9 @@ class StaticWebTest {
         val port = (context as WebServerApplicationContext).webServer!!.port
         val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port$path")).GET().build()
         return client.send(request, HttpResponse.BodyHandlers.ofString())
+    }
+
+    private companion object {
+        const val WEB_APP_ROOT = """<div id="root">"""
     }
 }
