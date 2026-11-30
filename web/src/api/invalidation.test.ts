@@ -1,0 +1,85 @@
+import { createInvalidationBatcher, invalidationWindowMs, keysToInvalidate } from './invalidation'
+import { queryKeys } from './queries'
+
+describe('keysToInvalidate', () => {
+  it('task.updated는 업무, 보드, 인박스를 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'task.updated', data: { taskId: 'T1', projectId: 'P1' } })).toEqual([
+      ['task', 'T1'],
+      ['board', 'P1'],
+      ['inbox'],
+    ])
+  })
+
+  it('session.updated는 세션과 인박스를 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'session.updated', data: { sessionId: 'S1' } })).toEqual([
+      ['sessions'],
+      ['inbox'],
+    ])
+  })
+
+  it('verification.started는 업무만 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'verification.started', data: { taskId: 'T1' } })).toEqual([['task', 'T1']])
+  })
+
+  it('verification.finished는 업무, 변경 파일, 인박스를 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'verification.finished', data: { taskId: 'T1' } })).toEqual([
+      ['task', 'T1'],
+      ['task-files', 'T1'],
+      ['inbox'],
+    ])
+  })
+
+  it('hello와 ping은 아무것도 무효화하지 않는다', () => {
+    expect(keysToInvalidate({ name: 'hello', data: { buildId: 'b' } })).toEqual([])
+    expect(keysToInvalidate({ name: 'ping', data: null })).toEqual([])
+  })
+})
+
+describe('createInvalidationBatcher', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('같은 키는 250ms 동안 모아 한 번만 다시 읽는다', () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined)
+    const batcher = createInvalidationBatcher({ invalidateQueries })
+
+    batcher.enqueue([queryKeys.inbox(), queryKeys.task('T1')])
+    vi.advanceTimersByTime(100)
+    batcher.enqueue([queryKeys.inbox(), queryKeys.task('T2')])
+    expect(invalidateQueries).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(invalidationWindowMs - 100)
+
+    expect(invalidateQueries).toHaveBeenCalledTimes(3)
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['inbox'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['task', 'T1'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['task', 'T2'] })
+  })
+
+  it('창이 끝난 뒤의 이벤트는 새 묶음이 된다', () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined)
+    const batcher = createInvalidationBatcher({ invalidateQueries })
+
+    batcher.enqueue([queryKeys.inbox()])
+    vi.advanceTimersByTime(invalidationWindowMs)
+    batcher.enqueue([queryKeys.inbox()])
+    vi.advanceTimersByTime(invalidationWindowMs)
+
+    expect(invalidateQueries).toHaveBeenCalledTimes(2)
+  })
+
+  it('dispose하면 대기 중인 무효화를 버린다', () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined)
+    const batcher = createInvalidationBatcher({ invalidateQueries })
+
+    batcher.enqueue([queryKeys.inbox()])
+    batcher.dispose()
+    vi.advanceTimersByTime(1000)
+
+    expect(invalidateQueries).not.toHaveBeenCalled()
+  })
+})
