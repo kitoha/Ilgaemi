@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.kotlin.reflect)
     implementation(libs.sqlite.jdbc)
     implementation(libs.spring.modulith.api)
+    implementation(libs.ulid.creator)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(platform(libs.spring.modulith.bom))

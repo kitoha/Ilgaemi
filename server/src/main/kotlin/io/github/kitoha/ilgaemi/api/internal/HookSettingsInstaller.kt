@@ -21,6 +21,14 @@ data class HookInstallResult(
     val updated: List<String>,
 )
 
+data class HookInstallStatus(
+    val settingsPath: Path,
+    val missingEvents: List<String>,
+    val error: String?,
+) {
+    val installed: Boolean get() = missingEvents.isEmpty() && error == null
+}
+
 class HookSettingsInstaller(
     private val settingsPath: Path,
     private val port: Int,
@@ -28,6 +36,25 @@ class HookSettingsInstaller(
     private val clock: Clock,
     private val mapper: ObjectMapper,
 ) {
+
+    fun inspect(): HookInstallStatus {
+        val original = try {
+            settingsPath.takeIf(Files::exists)?.let(Files::readString)
+        } catch (failure: java.io.IOException) {
+            return HookInstallStatus(settingsPath, EVENTS, "$settingsPath cannot be read: ${failure.message}")
+        }
+        val root = try {
+            parseRoot(original)
+        } catch (failure: UnreadableSettingsException) {
+            return HookInstallStatus(settingsPath, EVENTS, failure.message ?: "settings file cannot be read")
+        }
+        val hooks = root.get("hooks") as? ObjectNode
+        val missing = EVENTS.filter { event ->
+            val groups = hooks?.get(event) as? ArrayNode
+            groups == null || groups.none { group -> ownHooks(group, event).any { isCurrent(it, event) } }
+        }
+        return HookInstallStatus(settingsPath, missing, null)
+    }
 
     fun install(): HookInstallResult {
         val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
@@ -74,14 +101,9 @@ class HookSettingsInstaller(
             groups.addObject().putArray("hooks").add(desired)
             return Merge.ADDED
         }
-        var changed = false
-        ours.forEach { hook ->
-            if (hook != desired) {
-                hook.removeAllAndSet(desired)
-                changed = true
-            }
-        }
-        return if (changed) Merge.UPDATED else Merge.UNCHANGED
+        val stale = ours.filterNot { isCurrent(it, event) }
+        stale.forEach { refresh(it, desired) }
+        return if (stale.isNotEmpty()) Merge.UPDATED else Merge.UNCHANGED
     }
 
     private fun ownHooks(group: JsonNode, event: String): List<ObjectNode> {
@@ -93,17 +115,32 @@ class HookSettingsInstaller(
         get("type")?.asString() == "http" &&
             get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
 
-    private fun ObjectNode.removeAllAndSet(desired: ObjectNode) {
-        removeAll()
-        setAll(desired)
+    private fun isCurrent(hook: ObjectNode, event: String): Boolean =
+        hook.get("url")?.asString() == hookUrl(event) &&
+            hook.get("headers")?.get("Authorization")?.asString() == bearer() &&
+            hook.get("headers")?.get(TASK_HEADER)?.asString() == TASK_HEADER_VALUE &&
+            hook.get("allowedEnvVars")?.any { it.asString() == TASK_ENV_VAR } == true
+
+    private fun refresh(hook: ObjectNode, desired: ObjectNode) {
+        hook.put("type", "http")
+        hook.put("url", desired.get("url").asString())
+        val headers = hook.get("headers") as? ObjectNode ?: hook.putObject("headers")
+        headers.put("Authorization", bearer())
+        headers.put(TASK_HEADER, TASK_HEADER_VALUE)
+        val allowed = hook.get("allowedEnvVars") as? ArrayNode ?: hook.putArray("allowedEnvVars")
+        if (allowed.none { it.asString() == TASK_ENV_VAR }) allowed.add(TASK_ENV_VAR)
     }
+
+    private fun hookUrl(event: String) = "http://127.0.0.1:$port/hooks/$event"
+
+    private fun bearer() = "Bearer $token"
 
     private fun desiredHook(event: String): ObjectNode = mapper.createObjectNode().apply {
         put("type", "http")
-        put("url", "http://127.0.0.1:$port/hooks/$event")
+        put("url", hookUrl(event))
         putObject("headers")
-            .put("Authorization", "Bearer $token")
-            .put(TASK_HEADER, "\$$TASK_ENV_VAR")
+            .put("Authorization", bearer())
+            .put(TASK_HEADER, TASK_HEADER_VALUE)
         putArray("allowedEnvVars").add(TASK_ENV_VAR)
     }
 
@@ -144,6 +181,7 @@ class HookSettingsInstaller(
         )
         private const val TASK_HEADER = "X-Ilgaemi-Task"
         private const val TASK_ENV_VAR = "ILGAEMI_TASK"
+        private const val TASK_HEADER_VALUE = "\$$TASK_ENV_VAR"
         private const val LOCAL_HOOK_PREFIX = "http://127.0.0.1:"
         private val BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
     }
