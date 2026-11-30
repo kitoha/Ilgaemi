@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
+import { showCaption } from './lib/caption.ts'
+import { paced, recordsVideo } from './lib/pace.ts'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { buildHookBody, replayStep, sendHook, type ReplayTarget } from './lib/replay.ts'
 import { loadScenario } from './lib/scenario.ts'
@@ -21,15 +23,31 @@ test.afterAll(async () => {
   }
 })
 
-test.afterEach(async ({}, testInfo) => {
+test.afterEach(async ({ page }, testInfo) => {
+  const gifName = testInfo.annotations.find((annotation) => annotation.type === 'gif')?.description
+  if (recordsVideo && gifName !== undefined) {
+    const video = page.video()
+    await page.close()
+    await video?.saveAs(join(import.meta.dirname, '..', 'e2e-results', 'videos', `${gifName}.webm`))
+  }
   if (testInfo.status !== testInfo.expectedStatus) {
     await testInfo.attach('server.log', { path: daemon.logFile })
   }
 })
 
-async function send(stepIndex: number): Promise<void> {
+async function send(page: Page, stepIndex: number): Promise<void> {
+  const step = scenario.steps[stepIndex]
+  if (paced && step !== undefined) {
+    await showCaption(page, step.label)
+  }
   const result = await replayStep(scenario, stepIndex, target)
-  expect(result.status, scenario.steps[stepIndex]?.label).toBe(200)
+  expect(result.status, step?.label).toBe(200)
+}
+
+async function settle(page: Page, stepIndex: number): Promise<void> {
+  if (paced) {
+    await page.waitForTimeout(scenario.steps[stepIndex]?.pauseMs ?? 0)
+  }
 }
 
 async function sessionCount(): Promise<number> {
@@ -38,6 +56,7 @@ async function sessionCount(): Promise<number> {
 }
 
 test('두 세션이 새로고침 없이 나타나고 퇴근하면 오늘 끝남으로 옮겨 간다', async ({ page }) => {
+  test.info().annotations.push({ type: 'gif', description: scenario.name })
   await page.goto(`${daemon.baseUrl}/sessions`)
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
@@ -45,30 +64,36 @@ test('두 세션이 새로고침 없이 나타나고 퇴근하면 오늘 끝남�
   await expect(page.getByText('연결된 세션이 없어요')).toBeVisible()
   await expect(page.getByText('연결됨')).toBeVisible()
 
-  await send(0)
+  await page.waitForTimeout(paced ? 1500 : 0)
+  await send(page, 0)
   const working = page.getByRole('region', { name: '일하는 중' })
   await expect(working.getByRole('listitem')).toHaveCount(1)
   await expect(working).toContainText('백엔드 개미')
   await expect(working).toContainText('T31')
   await expect(working).toContainText('ilgaemi/T31')
+  await settle(page, 0)
 
-  await send(1)
+  await send(page, 1)
   await expect(working.getByRole('listitem')).toHaveCount(2)
   await expect(working).toContainText('프런트 개미')
   await expect(page.getByRole('link', { name: /^세션\s*2$/ })).toBeVisible()
+  await settle(page, 1)
 
-  await send(2)
+  await send(page, 2)
   await expect(working.getByRole('listitem').filter({ hasText: '백엔드 개미' })).toContainText('Bash · ./gradlew test --offline')
-  await send(3)
+  await settle(page, 2)
+  await send(page, 3)
   await expect(working.getByRole('listitem').filter({ hasText: '프런트 개미' })).toContainText('Bash · pnpm build')
+  await settle(page, 3)
 
-  await send(4)
+  await send(page, 4)
   const ended = page.getByRole('region', { name: '오늘 끝남' })
   await expect(ended.getByRole('listitem')).toHaveCount(1)
   await expect(ended).toContainText('백엔드 개미')
   await expect(working.getByRole('listitem')).toHaveCount(1)
   await expect(working).toContainText('프런트 개미')
   await expect(page.getByText('일하는 중 1 · 확인이 필요한 세션 0 · 오늘 끝남 1')).toBeVisible()
+  await settle(page, 4)
 
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
 })
