@@ -1,0 +1,401 @@
+package io.github.kitoha.ilgaemi.verify.internal
+
+import io.github.kitoha.ilgaemi.git.internal.GitCli
+import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
+import io.github.kitoha.ilgaemi.verify.Grade
+import io.github.kitoha.ilgaemi.verify.Verification
+import io.github.kitoha.ilgaemi.verify.VerificationFinished
+import io.github.kitoha.ilgaemi.verify.VerificationKind
+import io.github.kitoha.ilgaemi.verify.VerificationRequest
+import io.github.kitoha.ilgaemi.verify.VerificationStarted
+import org.assertj.core.api.Assertions.assertThat
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.DataSourceTransactionManager
+import org.sqlite.SQLiteConfig
+import org.sqlite.SQLiteDataSource
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.Collections
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class VerificationEngineTest {
+
+    @TempDir
+    lateinit var scratch: Path
+
+    private lateinit var repository: Path
+    private lateinit var runLog: Path
+    private lateinit var jdbcClient: JdbcClient
+    private lateinit var transactionManager: DataSourceTransactionManager
+    private val events: MutableList<Any> = Collections.synchronizedList(mutableListOf())
+    private val git = GitCli()
+    private val runner = ProcessRunner()
+
+    @BeforeEach
+    fun setUp() {
+        repository = Files.createDirectory(scratch.resolve("repository")).toRealPath()
+        runLog = scratch.resolve("runs.log")
+        git.run(repository, listOf("init", "-q"))
+        Files.writeString(repository.resolve(".gitignore"), "build/\n")
+        Files.writeString(repository.resolve("a.txt"), "first\n")
+        git.run(repository, listOf("add", "-A"))
+        git.run(
+            repository,
+            listOf("-c", "user.name=ant", "-c", "user.email=ant@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"),
+        )
+
+        val dataSource = SQLiteDataSource(SQLiteConfig().apply { setBusyTimeout(5000) }).apply {
+            url = "jdbc:sqlite:${scratch.resolve("ilgaemi.db")}"
+        }
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate()
+        jdbcClient = JdbcClient.create(dataSource)
+        transactionManager = DataSourceTransactionManager(dataSource)
+    }
+
+    private fun sh(script: String) = listOf("sh", "-c", script)
+
+    private fun logRun(marker: String = "run") = "echo $marker >> '$runLog'"
+
+    private fun runCount(marker: String = "run"): Int =
+        if (Files.exists(runLog)) Files.readAllLines(runLog).count { it == marker } else 0
+
+    private fun engine(
+        fast: List<String> = sh(logRun()),
+        full: List<String> = emptyList(),
+        env: Map<String, String> = emptyMap(),
+        processRunner: ProcessRunner = runner,
+    ): VerificationEngine {
+        val properties = IlgaemiProperties(
+            home = scratch.resolve(".ilgaemi"),
+            db = scratch.resolve("ilgaemi.db"),
+            env = env,
+            userHome = scratch,
+            projects = listOf(
+                IlgaemiProperties.Project(
+                    name = PROJECT,
+                    root = repository,
+                    vault = repository.resolve("vault"),
+                    verify = IlgaemiProperties.Verify(fast = fast, full = full),
+                ),
+            ),
+        )
+        return VerificationEngine(
+            VerificationCommands(properties),
+            TreeHasher(git),
+            processRunner,
+            VerificationStore(jdbcClient, jdbcClient),
+            transactionManager,
+            { event -> events += event },
+            Clock.systemUTC(),
+        )
+    }
+
+    private fun request(
+        kind: VerificationKind = VerificationKind.FAST,
+        deadline: Instant = Instant.now().plusSeconds(30),
+        repositoryPath: Path = repository,
+        projectId: String = PROJECT,
+    ) = VerificationRequest(projectId, repositoryPath, kind, deadline, taskId = "T32", sessionId = "session-1")
+
+    private fun storedRow(id: String): Map<String, Any?> =
+        jdbcClient.sql("select * from verifications where id = :id").param("id", id).query().singleRow()
+
+    private fun unfinishedRows(): Int =
+        jdbcClient.sql("select count(*) from verifications where finished_at is null").query(Int::class.java).single()
+
+    private fun rowCount(): Int = jdbcClient.sql("select count(*) from verifications").query(Int::class.java).single()
+
+    @Test
+    fun `a passing command is verified and stored under its cache key`() {
+        val result = engine().verify(request())
+
+        assertThat(result.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(result.exitCode).isZero()
+        assertThat(result.reused).isFalse()
+        assertThat(result.treeHash).isEqualTo(TreeHasher(git).hash(repository))
+        val row = storedRow(result.id)
+        assertThat(row["repo_path"]).isEqualTo(repository.toString())
+        assertThat(row["tree_hash"]).isEqualTo(result.treeHash)
+        assertThat(row["kind"]).isEqualTo("fast")
+        assertThat(row["command_hash"]).isEqualTo(CommandHash.of(sh(logRun())))
+        assertThat(row["grade"]).isEqualTo("verified")
+        assertThat(row["exit_code"]).isEqualTo(0)
+        assertThat(row["project_id"]).isEqualTo(PROJECT)
+        assertThat(row["task_id"]).isEqualTo("T32")
+        assertThat(row["session_id"]).isEqualTo("session-1")
+        assertThat(row["finished_at"]).isNotNull()
+        assertThat(result.id).hasSize(26)
+    }
+
+    @Test
+    fun `started and finished events are published`() {
+        val result = engine().verify(request())
+
+        assertThat(events).hasSize(2)
+        assertThat(events[0]).isEqualTo(VerificationStarted(result.id, PROJECT, "T32", "session-1", VerificationKind.FAST))
+        assertThat(events[1]).isEqualTo(VerificationFinished(result, PROJECT, "T32", "session-1"))
+    }
+
+    @Test
+    fun `a non-zero exit is a failure and keeps the output`() {
+        val result = engine(fast = sh("echo compiling; echo broken test >&2; exit 2")).verify(request())
+
+        assertThat(result.grade).isEqualTo(Grade.FAILED)
+        assertThat(result.exitCode).isEqualTo(2)
+        val outputTail = storedRow(result.id)["output_tail"] as String
+        assertThat(outputTail).contains("compiling").contains("broken test")
+    }
+
+    @Test
+    fun `a run past the deadline is insufficient evidence with a reason`() {
+        val started = System.nanoTime()
+        val result = engine(fast = listOf("sleep", "30")).verify(request(deadline = Instant.now().plusMillis(700)))
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10))
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.exitCode).isNull()
+        assertThat(result.reason).contains("마감")
+        assertThat(storedRow(result.id)["grade"]).isEqualTo("insufficient")
+        assertThat(storedRow(result.id)["output_tail"] as String).contains("마감")
+        assertThat(unfinishedRows()).isZero()
+    }
+
+    @Test
+    fun `a command that cannot start is insufficient evidence with a reason`() {
+        val result = engine(fast = listOf("/nonexistent/ilgaemi-command")).verify(request())
+
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.reason).contains("실행하지 못함").contains("/nonexistent/ilgaemi-command")
+        assertThat(storedRow(result.id)["output_tail"] as String).contains("실행하지 못함")
+        assertThat(unfinishedRows()).isZero()
+    }
+
+    @Test
+    fun `a missing repository folder is insufficient evidence with a reason`() {
+        val result = engine().verify(request(repositoryPath = scratch.resolve("gone")))
+
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.reason).contains("저장소").contains("gone")
+        assertThat(storedRow(result.id)["grade"]).isEqualTo("insufficient")
+        assertThat(runCount()).isZero()
+    }
+
+    @Test
+    fun `a project without a command for the kind is insufficient evidence`() {
+        val result = engine(full = emptyList()).verify(request(kind = VerificationKind.FULL))
+
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.reason).contains("검증 명령")
+        assertThat(runCount()).isZero()
+    }
+
+    @Test
+    fun `an unknown project is insufficient evidence`() {
+        val result = engine().verify(request(projectId = "elsewhere"))
+
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.reason).contains("elsewhere")
+        assertThat(runCount()).isZero()
+    }
+
+    @Test
+    fun `a passing record for the same tree, kind and command is reused without running again`() {
+        val engine = engine()
+        val first = engine.verify(request())
+
+        val second = engine.verify(request())
+
+        assertThat(runCount()).isEqualTo(1)
+        assertThat(second.reused).isTrue()
+        assertThat(second.id).isEqualTo(first.id)
+        assertThat(second.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(rowCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a changed tree, another kind or another command runs again`() {
+        engine(full = sh(logRun("full"))).verify(request())
+        Files.writeString(repository.resolve("a.txt"), "changed\n")
+        engine(full = sh(logRun("full"))).verify(request())
+        engine(full = sh(logRun("full"))).verify(request(kind = VerificationKind.FULL))
+        engine(fast = sh(logRun() + "; true")).verify(request())
+
+        assertThat(runCount()).isEqualTo(3)
+        assertThat(runCount("full")).isEqualTo(1)
+    }
+
+    @Test
+    fun `a failed record is not reused`() {
+        val engine = engine(fast = sh(logRun() + "; exit 1"))
+
+        engine.verify(request())
+        val second = engine.verify(request())
+
+        assertThat(runCount()).isEqualTo(2)
+        assertThat(second.grade).isEqualTo(Grade.FAILED)
+    }
+
+    @Test
+    fun `junit reports written by the run give the test count`() {
+        val writeReports = "mkdir -p build/test-results/test && " +
+            "echo '<testsuite tests=\"3\"/>' > build/test-results/test/TEST-a.xml && " +
+            "echo '<testsuite tests=\"2\"/>' > build/test-results/test/TEST-b.xml"
+
+        val result = engine(fast = sh(writeReports)).verify(request())
+
+        assertThat(result.testCount).isEqualTo(5)
+        assertThat(storedRow(result.id)["test_count"]).isEqualTo(5)
+    }
+
+    @Test
+    fun `without junit reports the test count is unknown`() {
+        val result = engine().verify(request())
+
+        assertThat(result.testCount).isNull()
+        assertThat(storedRow(result.id)["test_count"]).isNull()
+    }
+
+    @Test
+    fun `configured environment variables reach the command`() {
+        val result = engine(fast = sh("echo probe=\$ILGAEMI_PROBE"), env = mapOf("ILGAEMI_PROBE" to "ant"))
+            .verify(request())
+
+        assertThat(storedRow(result.id)["output_tail"] as String).contains("probe=ant")
+    }
+
+    @Test
+    fun `concurrent requests for the same key share one run`() {
+        val engine = engine(fast = sh(logRun() + "; sleep 1"))
+        val pool = Executors.newVirtualThreadPerTaskExecutor()
+
+        val results = (1..5).map { CompletableFuture.supplyAsync({ engine.verify(request()) }, pool) }
+            .map { it.get(30, TimeUnit.SECONDS) }
+
+        assertThat(runCount()).isEqualTo(1)
+        assertThat(results.map(Verification::id).toSet()).hasSize(1)
+        assertThat(results).noneMatch(Verification::reused)
+        assertThat(results).allSatisfy { assertThat(it.grade).isEqualTo(Grade.VERIFIED) }
+        assertThat(rowCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `different runs on the same repository never overlap`() {
+        val busyMarker = scratch.resolve("busy")
+        val exclusive = { marker: String -> sh("mkdir '$busyMarker' || exit 9; ${logRun(marker)}; sleep 1; rmdir '$busyMarker'") }
+        val engine = engine(fast = exclusive("fast"), full = exclusive("full"))
+        val pool = Executors.newVirtualThreadPerTaskExecutor()
+
+        val fast = CompletableFuture.supplyAsync({ engine.verify(request()) }, pool)
+        val full = CompletableFuture.supplyAsync({ engine.verify(request(kind = VerificationKind.FULL)) }, pool)
+
+        assertThat(fast.get(30, TimeUnit.SECONDS).grade).isEqualTo(Grade.VERIFIED)
+        assertThat(full.get(30, TimeUnit.SECONDS).grade).isEqualTo(Grade.VERIFIED)
+        assertThat(runCount("fast") + runCount("full")).isEqualTo(2)
+    }
+
+    @Test
+    fun `waiting for the repository lock past the deadline is insufficient evidence`() {
+        val engine = engine(fast = sh(logRun("fast") + "; sleep 3"), full = sh(logRun("full")))
+        val pool = Executors.newVirtualThreadPerTaskExecutor()
+        val holder = CompletableFuture.supplyAsync({ engine.verify(request()) }, pool)
+        waitUntil { runCount("fast") == 1 }
+
+        val started = System.nanoTime()
+        val blocked = engine.verify(request(kind = VerificationKind.FULL, deadline = Instant.now().plusMillis(500)))
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2))
+        assertThat(blocked.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(blocked.reason).contains("잠금")
+        assertThat(runCount("full")).isZero()
+        assertThat(holder.get(30, TimeUnit.SECONDS).grade).isEqualTo(Grade.VERIFIED)
+    }
+
+    @Test
+    fun `waiting for a shared run past the deadline is insufficient evidence while the run goes on`() {
+        val engine = engine(fast = sh(logRun() + "; sleep 3"))
+        val pool = Executors.newVirtualThreadPerTaskExecutor()
+        val leader = CompletableFuture.supplyAsync({ engine.verify(request()) }, pool)
+        waitUntil { runCount() == 1 }
+
+        val follower = engine.verify(request(deadline = Instant.now().plusMillis(500)))
+
+        assertThat(follower.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(follower.reason).contains("같은 검증").contains("마감")
+        assertThat(storedRow(follower.id)["grade"]).isEqualTo("insufficient")
+        assertThat(leader.get(30, TimeUnit.SECONDS).grade).isEqualTo(Grade.VERIFIED)
+        assertThat(runCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a daemon shutdown during a run is insufficient evidence, not a failure`() {
+        val stoppingRunner = ProcessRunner()
+        val engine = engine(fast = listOf("sleep", "30"), processRunner = stoppingRunner)
+        val running = CompletableFuture.supplyAsync { engine.verify(request()) }
+        waitUntil { stoppingRunner.runningCount() == 1 }
+
+        stoppingRunner.stopAll()
+
+        val result = running.get(10, TimeUnit.SECONDS)
+        assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(result.reason).contains("종료")
+    }
+
+    @Test
+    fun `verifications left unfinished by a previous daemon are closed as insufficient evidence`() {
+        jdbcClient.sql(
+            "insert into verifications (id, repo_path, tree_hash, kind, command_hash, grade, started_at) " +
+                "values ('stale', '/repo', 'tree', 'fast', 'cmd', 'none', 1)",
+        ).update()
+
+        VerificationStore(jdbcClient, jdbcClient).closeUnfinished(Instant.ofEpochMilli(5000))
+
+        val row = storedRow("stale")
+        assertThat(row["grade"]).isEqualTo("insufficient")
+        assertThat((row["finished_at"] as Number).toLong()).isEqualTo(5000L)
+        assertThat(row["output_tail"] as String).contains("중단")
+    }
+
+    @Test
+    fun `current grade follows the latest record for the current tree`() {
+        val passing = engine()
+        assertThat(passing.currentGrade(PROJECT, repository, VerificationKind.FAST)).isEqualTo(Grade.NONE)
+
+        passing.verify(request())
+        assertThat(passing.currentGrade(PROJECT, repository, VerificationKind.FAST)).isEqualTo(Grade.VERIFIED)
+
+        Files.writeString(repository.resolve("a.txt"), "changed\n")
+        assertThat(passing.currentGrade(PROJECT, repository, VerificationKind.FAST)).isEqualTo(Grade.NONE)
+
+        val failing = engine(fast = sh("exit 1"))
+        failing.verify(request())
+        assertThat(failing.currentGrade(PROJECT, repository, VerificationKind.FAST)).isEqualTo(Grade.FAILED)
+    }
+
+    @Test
+    fun `the stop hook deadline is an absolute 540 seconds after the hook arrived`() {
+        val receivedAt = Instant.parse("2026-11-30T05:00:00Z")
+
+        assertThat(VerificationRequest.stopHookDeadline(receivedAt)).isEqualTo(Instant.parse("2026-11-30T05:09:00Z"))
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val giveUpAt = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (!condition()) {
+            check(System.nanoTime() < giveUpAt) { "condition not met in time" }
+            Thread.sleep(20)
+        }
+    }
+
+    private companion object {
+        const val PROJECT = "sample"
+    }
+}

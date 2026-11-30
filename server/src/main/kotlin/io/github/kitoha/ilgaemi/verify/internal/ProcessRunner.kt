@@ -1,5 +1,9 @@
 package io.github.kitoha.ilgaemi.verify.internal
 
+import io.github.kitoha.ilgaemi.git.GitEnvironment
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -8,6 +12,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -17,10 +22,24 @@ data class ProcessResult(
     val elapsed: Duration,
     val standardOutputTail: String,
     val standardErrorTail: String,
+    val cancelled: Boolean = false,
 )
 
 @Component
-class ProcessRunner(private val clock: Clock = Clock.systemUTC()) {
+class ProcessRunner internal constructor(
+    private val clock: Clock,
+    private val inheritedEnvironment: Map<String, String>,
+) {
+
+    @Autowired
+    constructor(clock: Clock) : this(clock, System.getenv())
+
+    constructor() : this(Clock.systemUTC())
+
+    private val running = ConcurrentHashMap.newKeySet<Process>()
+
+    @Volatile
+    private var stopping = false
 
     fun run(
         command: List<String>,
@@ -28,30 +47,52 @@ class ProcessRunner(private val clock: Clock = Clock.systemUTC()) {
         deadline: Instant,
         environment: Map<String, String> = emptyMap(),
     ): ProcessResult {
+        check(!stopping) { "the daemon is shutting down" }
         val startedAt = clock.instant()
         val process = ProcessBuilder(command)
             .directory(workingDirectory.toRealPath().toFile())
-            .apply { environment().putAll(environment) }
+            .apply {
+                environment().clear()
+                environment().putAll(inheritedEnvironment)
+                GitEnvironment.clearRepositoryLocal(environment())
+                environment().putAll(environment)
+            }
             .start()
-        process.outputStream.close()
-        val standardOutput = drainTail(process.inputStream)
-        val standardError = drainTail(process.errorStream)
+        running += process
+        try {
+            process.outputStream.close()
+            val standardOutput = drainTail(process.inputStream)
+            val standardError = drainTail(process.errorStream)
 
-        val remaining = Duration.between(clock.instant(), deadline)
-        val finished = !remaining.isNegative && !remaining.isZero &&
-            process.waitFor(remaining.toNanos(), TimeUnit.NANOSECONDS)
-        if (!finished && !process.waitFor(0, TimeUnit.NANOSECONDS)) {
-            terminateTree(process)
+            val finished = waitUntil(process, deadline) || process.waitFor(0, TimeUnit.NANOSECONDS)
+            val endedAt = clock.instant()
+            if (!finished) terminateTree(process)
+
+            return ProcessResult(
+                exitCode = if (finished) process.exitValue() else null,
+                timedOut = !finished,
+                elapsed = Duration.between(startedAt, endedAt),
+                standardOutputTail = collect(standardOutput, process.inputStream),
+                standardErrorTail = collect(standardError, process.errorStream),
+                cancelled = stopping,
+            )
+        } finally {
+            running -= process
         }
+    }
 
-        val exitCode = if (finished) process.exitValue() else null
-        return ProcessResult(
-            exitCode = exitCode,
-            timedOut = !finished,
-            elapsed = Duration.between(startedAt, clock.instant()),
-            standardOutputTail = collect(standardOutput, process.inputStream),
-            standardErrorTail = collect(standardError, process.errorStream),
-        )
+    fun runningCount(): Int = running.size
+
+    @EventListener(ContextClosedEvent::class)
+    fun stopAll() {
+        stopping = true
+        running.toList().forEach(::terminateTree)
+    }
+
+    private fun waitUntil(process: Process, deadline: Instant): Boolean {
+        val remaining = Duration.between(clock.instant(), deadline)
+        if (remaining.isNegative || remaining.isZero) return false
+        return process.waitFor(remaining.toNanos(), TimeUnit.NANOSECONDS)
     }
 
     private fun terminateTree(process: Process) {
