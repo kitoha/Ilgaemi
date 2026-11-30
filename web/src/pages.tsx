@@ -1,7 +1,13 @@
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
+import { useSetup } from './api/queries'
+import { isSetupComplete, readSetup } from './features/setup/steps'
 import styles from './pages.module.css'
 
 export function HomePage() {
+  const report = readSetup(useSetup().data)
+  if (report !== null && !isSetupComplete(report)) {
+    return <Navigate to="/setup" replace />
+  }
   return (
     <section>
       <h1 className={styles.title}>오늘 볼 것</h1>

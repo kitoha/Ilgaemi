@@ -92,7 +92,16 @@ async function waitUntilHealthy(baseUrl: string, child: ChildProcess, logFile: s
   throw new Error(`서버가 90초 안에 뜨지 않았어요. 로그: ${logFile}`)
 }
 
-export async function startDaemon(scenario: Scenario, options: { logDirectory?: string } = {}): Promise<RunningDaemon> {
+export function projectEntry(scenario: Scenario, projectRoot: string): string[] {
+  return ['  projects:', `    - name: ${scenario.project.name}`, `      root: ${projectRoot}`, `      vault: ${join(projectRoot, 'vault')}`]
+}
+
+export function configText(port: number, projectLines: string[]): string {
+  return ['ilgaemi:', '  schema: 1', `  port: ${port}`, ...projectLines, ''].join('\n')
+}
+
+export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean } = {}): Promise<RunningDaemon> {
+  const registerProject = options.registerProject ?? true
   const java = findJava()
   const jar = findJar()
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ilgaemi-e2e-')))
@@ -105,16 +114,7 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   const port = await freePort()
   writeFileSync(
     join(home, '.ilgaemi', 'config.yml'),
-    [
-      'ilgaemi:',
-      '  schema: 1',
-      `  port: ${port}`,
-      '  projects:',
-      `    - name: ${scenario.project.name}`,
-      `      root: ${projectRoot}`,
-      `      vault: ${join(projectRoot, 'vault')}`,
-      '',
-    ].join('\n'),
+    configText(port, registerProject ? projectEntry(scenario, projectRoot) : []),
   )
 
   const logDirectory = options.logDirectory ?? base
