@@ -9,6 +9,8 @@ import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
+import io.github.kitoha.ilgaemi.verify.RepositoryUnavailableException
+import io.github.kitoha.ilgaemi.verify.UnknownChangedPathException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
@@ -16,7 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.net.URI
 
-@RestControllerAdvice(assignableTypes = [AntController::class, TaskController::class])
+@RestControllerAdvice(assignableTypes = [AntController::class, TaskController::class, TaskFilesController::class])
 class TaskProblems {
 
     @ExceptionHandler
@@ -50,6 +52,13 @@ class TaskProblems {
     @ExceptionHandler
     fun invalidDocument(exception: UnknownTaskStateException) =
         problem(HttpStatus.CONFLICT, "invalid-document", exception)
+
+    @ExceptionHandler
+    fun unknownPath(exception: UnknownChangedPathException) = problem(HttpStatus.BAD_REQUEST, "unknown-path", exception)
+
+    @ExceptionHandler
+    fun repositoryUnavailable(exception: RepositoryUnavailableException) =
+        problem(HttpStatus.CONFLICT, "repository-unavailable", exception)
 
     @ExceptionHandler
     fun unauthorized(exception: AntUnauthorizedException) = problem(HttpStatus.UNAUTHORIZED, "unauthorized", exception)
