@@ -51,4 +51,16 @@ class HookTokenTest {
         assertThat(second).isEqualTo(first)
         assertThat(Files.list(home).use { stream -> stream.map { it.fileName.toString() }.toList() }).containsExactly("hook-token")
     }
+
+    @Test
+    fun `the director token lives in its own file and differs from the hook token`() {
+        val hook = HookToken(properties()).value()
+
+        val director = DirectorToken(properties()).value()
+
+        assertThat(director).isNotEqualTo(hook)
+        assertThat(Files.readString(home.resolve("director-token")).trim()).isEqualTo(director)
+        assertThat(DirectorToken(properties()).matches("Bearer $hook")).isFalse()
+        assertThat(DirectorToken(properties()).matches("Bearer $director")).isTrue()
+    }
 }
