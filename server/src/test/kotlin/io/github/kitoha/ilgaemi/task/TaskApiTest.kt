@@ -281,6 +281,28 @@ class TaskApiTest {
     }
 
     @Test
+    fun `board marks whether the verified tree still matches only for verified review tasks`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "리뷰 대기")
+        writeTask(alphaVault, "T22", "진행 중")
+        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
+        git(repo, "init", "-q")
+        Files.writeString(repo.resolve("a.txt"), "one")
+        val verifiedTree = verificationRecords.currentTree(repo)!!
+        insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
+
+        val before = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+        assertThat(before["T20"]!!["treeSame"].booleanValue()).isTrue()
+        assertThat(before["T21"]!!["treeSame"].isNull).isTrue()
+        assertThat(before["T22"]!!["treeSame"].isNull).isTrue()
+
+        Files.writeString(repo.resolve("a.txt"), "two")
+
+        val after = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+        assertThat(after["T20"]!!["treeSame"].booleanValue()).isFalse()
+    }
+
+    @Test
     fun `tree comparison uses the latest verified run, not a later failed one`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
         val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))

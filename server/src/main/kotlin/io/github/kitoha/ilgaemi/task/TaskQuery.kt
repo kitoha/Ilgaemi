@@ -56,6 +56,7 @@ data class TaskSummary(
     val summary: String?,
     val grade: String?,
     val documentError: String?,
+    val treeSame: Boolean? = null,
 )
 
 data class TaskDetail(
