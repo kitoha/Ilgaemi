@@ -1,8 +1,17 @@
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+const buildId = (process.env.ILGAEMI_BUILD_ID ?? '').replace(/[^\w.-]/g, '')
+
+const buildIdPlugin: Plugin = {
+  name: 'ilgaemi-build-id',
+  transformIndexHtml: (html) =>
+    html.replace('name="ilgaemi-build-id" content=""', `name="ilgaemi-build-id" content="${buildId}"`),
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), buildIdPlugin],
   server: {
     host: '127.0.0.1',
     port: 5173,

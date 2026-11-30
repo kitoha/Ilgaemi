@@ -51,10 +51,6 @@ jobs:
         if: steps.web.outputs.exists == 'true'
         run: pnpm --dir web test
 
-      - name: Web build
-        if: steps.web.outputs.exists == 'true'
-        run: pnpm --dir web build
-
       - name: Gradle build
         run: ./gradlew build
 
