@@ -16,6 +16,8 @@ class HookToken(properties: IlgaemiProperties) {
 
     private val expected: ByteArray = loadOrCreate(properties.home.resolve(FILE_NAME)).toByteArray()
 
+    fun value(): String = String(expected)
+
     fun matches(authorization: String?): Boolean {
         val presented = authorization
             ?.takeIf { it.startsWith(BEARER_PREFIX) }
