@@ -189,6 +189,29 @@ class DirectorAuthTest {
     }
 
     @Test
+    fun `unnormalized paths never reach a director endpoint without credentials`() {
+        writeTask("T20", "리뷰 대기")
+        val disguised = listOf(
+            "//api/tasks/T20/approve",
+            "/api//tasks/T20/approve",
+            "/api/./tasks/T20/approve",
+            "/api/ant/../tasks/T20/approve",
+            "/api/ant/%2e%2e/tasks/T20/approve",
+            "/API/tasks/T20/approve",
+            "/api;x=1/tasks/T20/approve",
+            "/api/tasks;x=1/T20/approve",
+            "/hooks/../api/tasks/T20/approve",
+        )
+
+        disguised.forEach { path ->
+            val response = rawRequest("POST $path", "127.0.0.1:$port", "Origin: $sameOrigin", "Authorization: Bearer $hookToken")
+
+            assertThat(response.substringBefore("\r\n")).describedAs(path).matches("HTTP/1\\.1 (400|401|403|404|405) .*")
+            assertThat(stateOf("T20")).describedAs(path).isEqualTo("리뷰 대기")
+        }
+    }
+
+    @Test
     fun `requests for another host name are refused everywhere`() {
         listOf("localhost:$port", "evil.example", "127.0.0.1:1", "127.0.0.1").forEach { host ->
             assertThat(rawRequest("GET /", host)).describedAs(host).startsWith("HTTP/1.1 403")
