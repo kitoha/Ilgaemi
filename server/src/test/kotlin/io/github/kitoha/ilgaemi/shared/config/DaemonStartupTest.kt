@@ -52,7 +52,7 @@ class DaemonStartupTest {
             assertThat(properties.env).containsEntry("JAVA_HOME", "/jdk")
             assertThat(properties.projects).singleElement().satisfies({ project ->
                 assertThat(project.name).isEqualTo("sample")
-                assertThat(project.rootPath).isEqualTo(Path.of("/work/sample"))
+                assertThat(project.root).isEqualTo(Path.of("/work/sample"))
                 assertThat(project.verify.fast).containsExactly("./gradlew", "test", "--offline", "--no-daemon")
             })
             assertThat(Files.exists(userHome.resolve("data/daemon.db"))).isTrue()
@@ -72,6 +72,35 @@ class DaemonStartupTest {
             assertThat(properties.projects).isEmpty()
             assertThat(Files.exists(properties.db)).isTrue()
             assertThat(Files.exists(userHome.resolve(".ilgaemi/port"))).isTrue()
+        }
+    }
+
+    @Test
+    fun `project root and vault tildes follow the user home passed to spring`() {
+        val ilgaemiHome = Files.createDirectories(userHome.resolve(".ilgaemi"))
+        Files.writeString(
+            ilgaemiHome.resolve("config.yml"),
+            """
+            ilgaemi:
+              port: 0
+              projects:
+                - name: repo
+                  root: ~/repo
+                  vault: ~/repo/vault
+            """.trimIndent(),
+        )
+
+        startDaemon().use { context ->
+            val project = context.getBean(IlgaemiProperties::class.java).projects.single()
+            val storedPaths = context.getBean("readerJdbcClient", JdbcClient::class.java)
+                .sql("select root_path, vault_path from projects where id = 'repo'")
+                .query { rs, _ -> rs.getString("root_path") to rs.getString("vault_path") }
+                .single()
+
+            assertThat(userHome.toString()).isNotEqualTo(System.getProperty("user.home"))
+            assertThat(project.root).isEqualTo(userHome.resolve("repo"))
+            assertThat(project.vault).isEqualTo(userHome.resolve("repo/vault"))
+            assertThat(storedPaths).isEqualTo(userHome.resolve("repo").toString() to userHome.resolve("repo/vault").toString())
         }
     }
 
