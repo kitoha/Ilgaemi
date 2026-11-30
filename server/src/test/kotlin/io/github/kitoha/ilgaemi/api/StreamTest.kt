@@ -154,7 +154,7 @@ class StreamTest {
 
     @Test
     fun `hello always comes first even while events are being broadcast`() {
-        startDaemon().use { context ->
+        startDaemon("--ilgaemi.stream.max-queued-events=$UNBOUNDED_FOR_FLOOD").use { context ->
             val hub = context.getBean(StreamHub::class.java)
             val broadcasting = AtomicBoolean(true)
             val broadcaster = thread {
@@ -164,21 +164,19 @@ class StreamTest {
                     LockSupport.parkNanos(BROADCAST_PAUSE_NANOS)
                 }
             }
-            val streams = mutableListOf<SseStream>()
             try {
                 repeat(CONNECTIONS_WHILE_BROADCASTING) {
-                    val stream = openStream(context).also(streams::add)
-                    val first = stream.next()
-                    val second = stream.next()
+                    openStream(context).use { stream ->
+                        val first = stream.next()
+                        val second = stream.next()
 
-                    assertThat(first.name).isEqualTo("hello")
-                    assertThat(second.id.toLong()).isGreaterThan(first.id.toLong())
+                        assertThat(first.name).isEqualTo("hello")
+                        assertThat(second.id.toLong()).isGreaterThan(first.id.toLong())
+                    }
                 }
             } finally {
                 broadcasting.set(false)
                 broadcaster.join()
-                context.close()
-                streams.forEach(SseStream::close)
             }
         }
     }
@@ -277,6 +275,7 @@ class StreamTest {
         const val CONNECTIONS_WHILE_BROADCASTING = 20
         const val BROADCAST_PAUSE_NANOS = 20_000L
         const val LARGE_EVENT_CHARS = 64 * 1024
+        const val UNBOUNDED_FOR_FLOOD = Int.MAX_VALUE
     }
 
     data class SseFrame(val id: String, val name: String, val data: String)

@@ -106,4 +106,22 @@ class VaultScannerTest {
         Files.createDirectories(file.parent)
         Files.writeString(file, text)
     }
+
+    @Test
+    fun `an unreadable folder or a vanished file does not fail the whole scan`() {
+        val vault = Files.createTempDirectory("ilgaemi-scan-tolerant")
+        val tasks = Files.createDirectories(vault.resolve("업무"))
+        Files.writeString(tasks.resolve("T01-a.md"), "---\nid: T01\nstate: 할 일\n---\n")
+        val locked = Files.createDirectories(tasks.resolve("locked"))
+        Files.writeString(locked.resolve("T02-b.md"), "---\nid: T02\nstate: 할 일\n---\n")
+        Files.setPosixFilePermissions(locked, emptySet())
+        try {
+            val scanner = VaultScanner()
+
+            assertThat(scanner.scan(vault).tasks.map { it.document.id.value }).containsExactly("T01")
+            assertThat(scanner.readTask(vault, tasks.resolve("T09-gone.md"))).isNull()
+        } finally {
+            Files.setPosixFilePermissions(locked, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
+        }
+    }
 }
