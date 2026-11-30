@@ -14,7 +14,7 @@ class TreeHasher(private val git: Git) {
         val scratchIndex = Files.createTempFile("ilgaemi-index-", ".tmp").toAbsolutePath()
         try {
             if (Files.exists(realIndex)) {
-                Files.copy(realIndex, scratchIndex, StandardCopyOption.REPLACE_EXISTING)
+                Files.copy(realIndex, scratchIndex, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
             } else {
                 Files.delete(scratchIndex)
             }

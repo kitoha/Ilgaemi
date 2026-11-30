@@ -81,6 +81,20 @@ class TreeHasherTest {
     }
 
     @Test
+    fun `a same-size edit in the second of a commit is still seen after that second`() {
+        repeat(3) { round ->
+            Files.writeString(repository.resolve("a.txt"), "one-$round\n")
+            git.run(repository, listOf("add", "-A"))
+            git.run(repository, listOf("-c", "commit.gpgsign=false", "commit", "-q", "-m", "round $round"))
+            val committedTree = git.run(repository, listOf("rev-parse", "HEAD^{tree}"))
+            Files.writeString(repository.resolve("a.txt"), "ONE-$round\n")
+            Thread.sleep(1_200)
+
+            assertThat(hasher.hash(repository)).describedAs("round $round").isNotEqualTo(committedTree)
+        }
+    }
+
+    @Test
     fun `ignored files do not affect the hash`() {
         Files.writeString(repository.resolve(".gitignore"), ".env\n")
         val before = hasher.hash(repository)
