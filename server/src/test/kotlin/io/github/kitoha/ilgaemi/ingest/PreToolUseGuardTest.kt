@@ -19,6 +19,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class PreToolUseGuardTest {
@@ -100,6 +101,42 @@ class PreToolUseGuardTest {
     @Test
     fun `fetching a director api url is denied`() {
         assertDenied(preToolUse(ANT, "WebFetch", mapOf("url" to "http://127.0.0.1:7420/api/inbox", "prompt" to "x")))
+    }
+
+    @Test
+    fun `documentation urls that merely contain api are allowed`() {
+        val allowed = objectMapper.readTree("{}")
+        listOf(
+            "https://kotlinlang.org/api/latest/jvm/stdlib/",
+            "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html",
+        ).forEach { url ->
+            assertThat(preToolUse(ANT, "WebFetch", mapOf("url" to url, "prompt" to "x"))).isEqualTo(allowed)
+            assertThat(preToolUse(ANT, "Bash", mapOf("command" to "curl -s $url"))).isEqualTo(allowed)
+        }
+        assertDenied(preToolUse(ANT, "Bash", mapOf("command" to "curl -s https://kotlinlang.org/api/x && curl http://localhost:7420/api/inbox")))
+        assertDenied(preToolUse(ANT, "WebFetch", mapOf("url" to "http://[::1]:7420/api/inbox", "prompt" to "x")))
+        assertDenied(preToolUse(ANT, "Bash", mapOf("command" to "curl \"\$BASE/api/projects\"")))
+    }
+
+    @Test
+    fun `edit tools only look at the path, so text about the token may be written`() {
+        val allowed = objectMapper.readTree("{}")
+        val file = projectRoot.resolve("cli/ilgaemi").toString()
+        assertThat(preToolUse(ANT, "Edit", mapOf("file_path" to file, "old_string" to "a", "new_string" to "token_file=\"director-token\""))).isEqualTo(allowed)
+        assertThat(preToolUse(ANT, "Write", mapOf("file_path" to file, "content" to "cat ~/.ilgaemi/director-token"))).isEqualTo(allowed)
+        assertThat(preToolUse(ANT, "MultiEdit", mapOf("file_path" to file, "edits" to listOf(mapOf("old_string" to "a", "new_string" to "director-token"))))).isEqualTo(allowed)
+        assertDenied(preToolUse(ANT, "Write", mapOf("file_path" to ilgaemiHome.resolve("director-token").toString(), "content" to "x")))
+        assertDenied(preToolUse(ANT, "NotebookEdit", mapOf("notebook_path" to ilgaemiHome.resolve("director-token").toString())))
+        assertDenied(preToolUse(ANT, "Bash", mapOf("command" to "echo director-token")))
+    }
+
+    @Test
+    fun `a very long option chain before push does not stall the guard`() {
+        val command = "git " + "-c a=b ".repeat(2000) + "push origin task/t1"
+        val started = System.nanoTime()
+
+        assertThat(preToolUse(ANT, "Bash", mapOf("command" to command))).isEqualTo(objectMapper.readTree("{}"))
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5))
     }
 
     @Test

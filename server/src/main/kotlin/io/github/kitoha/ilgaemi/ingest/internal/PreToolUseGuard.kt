@@ -35,7 +35,8 @@ class PreToolUseGuard(
 
     private fun secretReason(tool: String, input: JsonNode): String? {
         val texts = strings(input)
-        if (texts.any { DIRECTOR_TOKEN in it }) return "디렉터 토큰은 개미가 읽을 수 없어요"
+        val tokenCandidates = if (tool in EDIT_TOOLS) editPaths(input) else texts
+        if (tokenCandidates.any { DIRECTOR_TOKEN in it }) return "디렉터 토큰은 개미가 읽을 수 없어요"
         val reachesNetwork = tool == "Bash" || tool == "WebFetch"
         if (tool == "Bash" && texts.any { DIRECTOR_COMMAND.containsMatchIn(it) }) {
             return "`ilgaemi open`과 `ilgaemi install-hooks`는 디렉터만 실행해요"
@@ -45,10 +46,20 @@ class PreToolUseGuard(
     }
 
     private fun callsDirectorApi(text: String): Boolean {
-        val paths = API_PATH.findAll(text).map { it.groupValues[1] }.toList()
-        if (paths.none { it != ANT_API }) return false
-        return NETWORK_CLIENT.containsMatchIn(text)
+        val usesNetworkClient = NETWORK_CLIENT.containsMatchIn(text)
+        return API_PATH.findAll(text).any { match ->
+            val token = match.value
+            match.groupValues[1] != ANT_API && !pointsOutsideDaemon(token) && (DAEMON_HOST.containsMatchIn(token) || usesNetworkClient)
+        }
     }
+
+    private fun pointsOutsideDaemon(token: String): Boolean {
+        val host = URL_HOST.find(token)?.groupValues?.get(1) ?: return false
+        return !DAEMON_HOST.matches(host)
+    }
+
+    private fun editPaths(input: JsonNode): List<String> =
+        EDIT_PATH_FIELDS.mapNotNull { input.get(it)?.takeIf(JsonNode::isString)?.stringValue() }
 
     private fun branchReason(tool: String, input: JsonNode, link: SessionTaskLink): String? {
         if (tool != "Bash") return null
@@ -68,7 +79,7 @@ class PreToolUseGuard(
 
     private fun forbiddenEditReason(projectId: String, tool: String, input: JsonNode): String? {
         if (tool !in EDIT_TOOLS) return null
-        val target = EDIT_PATH_FIELDS.firstNotNullOfOrNull { input.get(it)?.takeIf(JsonNode::isString)?.stringValue() } ?: return null
+        val target = editPaths(input).firstOrNull() ?: return null
         val project = activeConfig.projects().firstOrNull { it.name == projectId }
         val overview = project?.let { normalized(it.vault.resolve(OVERVIEW_FILE).toString()) }
         if (overview != null && normalized(target) == overview) {
@@ -128,14 +139,16 @@ class PreToolUseGuard(
         private val MAIN_BRANCHES = setOf("main", "master")
         private val ENV_TEMPLATE_SUFFIXES = listOf(".example", ".sample", ".template", ".dist")
         private val GH_PR_MERGE = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*gh\\s+pr\\s+merge(?![\\w-])")
-        private val GIT_PUSH = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*git\\s+(?:-\\S+\\s+(?:\\S+\\s+)?)*push(?![\\w-])")
+        private val GIT_PUSH = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*git\\s+(?:-\\S+\\s+(?:\\S+\\s+)?){0,5}push(?![\\w-])")
         private val GIT_MERGE = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:\\w+=\\S*\\s+)*git\\s+merge(?![\\w-])")
         private val SWITCH_TO_MAIN = Regex("\\bgit\\s+(?:checkout|switch)\\s+(?:-\\S+\\s+)*(?:main|master)\\b")
         private val MAIN_REFSPEC = Regex("^\\+?(?:[^:\\s]*:)?(?:refs/heads/)?(?:main|master)$")
         private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "NotebookEdit")
         private val EDIT_PATH_FIELDS = listOf("file_path", "notebook_path")
         private val DIRECTOR_COMMAND = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:(?:\\w+=\\S*|sudo|env|exec|command|nohup)\\s+)*(?:\\S*/)?ilgaemi\\s+(?:open|install-hooks)(?![\\w-])")
-        private val API_PATH = Regex("/api/([A-Za-z][A-Za-z0-9_-]*)")
-        private val NETWORK_CLIENT = Regex("\\b(?:curl|wget|httpie|xh|nc|ncat)\\b|://|127\\.0\\.0\\.1|localhost")
+        private val API_PATH = Regex("\\S*/api/([A-Za-z][A-Za-z0-9_-]*)")
+        private val URL_HOST = Regex("[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@\\s]*@)?(\\[[^\\]]*]|[^/\\s:'\"]+)")
+        private val DAEMON_HOST = Regex("127\\.0\\.0\\.1|localhost|\\[::1]|0\\.0\\.0\\.0")
+        private val NETWORK_CLIENT = Regex("\\b(?:curl|wget|httpie|xh|nc|ncat)\\b")
     }
 }
