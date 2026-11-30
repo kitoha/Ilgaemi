@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.ingest.internal
 
 import io.github.kitoha.ilgaemi.session.SessionActivity
+import io.github.kitoha.ilgaemi.session.SessionLink
 import io.github.kitoha.ilgaemi.session.SessionRecorder
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
@@ -14,7 +15,14 @@ class HookEventWriter(
 ) {
 
     @Transactional
-    fun write(event: String, payload: HookPayload, raw: String, projectId: String, receivedAt: Instant) {
+    fun write(
+        event: String,
+        payload: HookPayload,
+        raw: String,
+        projectId: String,
+        link: SessionLink,
+        receivedAt: Instant,
+    ) {
         val inserted = jdbcClient.sql(INSERT_EVENT)
             .param("sessionId", payload.sessionId)
             .param("event", event)
@@ -31,6 +39,7 @@ class HookEventWriter(
                 kind = sessionKindOf(event),
                 source = payload.source,
                 at = receivedAt,
+                link = link,
             ),
         )
     }

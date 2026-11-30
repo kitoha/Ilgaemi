@@ -14,6 +14,7 @@ data class SessionActivity(
     val kind: Kind,
     val source: String?,
     val at: Instant,
+    val link: SessionLink = SessionLink.Kept,
 ) {
     enum class Kind { STARTED, PROMPTED, ENDED, OTHER }
 }
