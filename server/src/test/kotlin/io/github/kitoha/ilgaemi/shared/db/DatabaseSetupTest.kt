@@ -43,7 +43,7 @@ class DatabaseSetupTest {
     lateinit var flyway: Flyway
 
     @Test
-    fun `flyway applies V1 on startup`() {
+    fun `flyway applies V1 and V3 on startup`() {
         val appliedVersions = readerJdbcClient
             .sql("select version from flyway_schema_history where success = 1")
             .query(String::class.java)
@@ -53,7 +53,7 @@ class DatabaseSetupTest {
             .query(String::class.java)
             .list()
 
-        assertThat(appliedVersions).containsExactly("1")
+        assertThat(appliedVersions).containsExactly("1", "3")
         assertThat(tables).contains(
             "projects", "sessions", "events", "tasks", "task_deps", "task_transitions", "verifications",
         )

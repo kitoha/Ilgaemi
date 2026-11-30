@@ -56,7 +56,7 @@ class DaemonStartupTest {
                 assertThat(project.verify.fast).containsExactly("./gradlew", "test", "--offline", "--no-daemon")
             })
             assertThat(Files.exists(userHome.resolve("data/daemon.db"))).isTrue()
-            assertThat(migratedVersion).isEqualTo("1")
+            assertThat(migratedVersion).isEqualTo("3")
             assertThat(actualPort).isPositive()
             assertThat(Files.readString(ilgaemiHome.resolve("port"))).isEqualTo(actualPort.toString())
         }
