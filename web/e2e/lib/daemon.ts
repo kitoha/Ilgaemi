@@ -32,6 +32,10 @@ export function findJar(): string {
   return join(libs, jar)
 }
 
+function utf8Locale(): string {
+  return process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
+}
+
 function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const probe = createServer()
@@ -120,7 +124,7 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   const child = spawn(java, ['--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
     cwd: base,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH ?? '' },
+    env: { PATH: process.env.PATH ?? '', LC_ALL: utf8Locale() },
   })
   child.stdout.pipe(log)
   child.stderr.pipe(log)
