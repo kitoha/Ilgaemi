@@ -89,7 +89,7 @@ class VerificationEngineTest {
             ),
         )
         return VerificationEngine(
-            properties,
+            VerificationCommands(properties),
             TreeHasher(git),
             processRunner,
             VerificationStore(jdbcClient, jdbcClient),

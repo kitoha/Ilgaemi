@@ -1,7 +1,6 @@
 package io.github.kitoha.ilgaemi.verify.internal
 
 import com.github.f4b6a3.ulid.UlidCreator
-import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
 import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.Verification
 import io.github.kitoha.ilgaemi.verify.VerificationFinished
@@ -27,7 +26,7 @@ import java.util.concurrent.locks.ReentrantLock
 
 @Component
 class VerificationEngine(
-    private val properties: IlgaemiProperties,
+    private val commands: VerificationCommands,
     private val treeHasher: TreeHasher,
     private val processRunner: ProcessRunner,
     private val store: VerificationStore,
@@ -42,21 +41,21 @@ class VerificationEngine(
 
     override fun verify(request: VerificationRequest): Verification {
         val owner = VerificationOwner(request.projectId, request.taskId, request.sessionId)
-        val command = commandFor(request.projectId, request.kind)
+        val command = commands.commandFor(request.projectId, request.kind)
         val repository = try {
             request.repository.toRealPath()
         } catch (missing: IOException) {
-            val key = CacheKey(request.repository.toAbsolutePath().toString(), UNKNOWN_TREE, request.kind, CommandHash.of(command))
+            val key = CacheKey(request.repository.toAbsolutePath().toString(), UNKNOWN_TREE, request.kind, CommandHash.of(command.argv))
             return recordInsufficient(key, owner, "저장소 폴더를 찾지 못함: ${request.repository}")
         }
         val treeHash = try {
             treeHasher.hash(repository)
         } catch (failure: RuntimeException) {
-            val key = CacheKey(repository.toString(), UNKNOWN_TREE, request.kind, CommandHash.of(command))
+            val key = CacheKey(repository.toString(), UNKNOWN_TREE, request.kind, CommandHash.of(command.argv))
             return recordInsufficient(key, owner, "트리 해시를 만들지 못함: ${failure.message}")
         }
-        val key = CacheKey(repository.toString(), treeHash, request.kind, CommandHash.of(command))
-        if (command.isEmpty()) {
+        val key = CacheKey(repository.toString(), treeHash, request.kind, CommandHash.of(command.argv))
+        if (command.argv.isEmpty()) {
             return recordInsufficient(key, owner, "검증 명령이 설정되지 않음: ${request.projectId} ${request.kind.code}")
         }
         store.findPassed(key)?.let { return it }
@@ -77,19 +76,11 @@ class VerificationEngine(
     }
 
     override fun currentGrade(projectId: String, repository: Path, kind: VerificationKind): Grade {
-        val command = commandFor(projectId, kind)
-        if (command.isEmpty()) return Grade.NONE
+        val command = commands.commandFor(projectId, kind)
+        if (command.argv.isEmpty()) return Grade.NONE
         val realRepository = repository.toRealPath()
-        val key = CacheKey(realRepository.toString(), treeHasher.hash(realRepository), kind, CommandHash.of(command))
+        val key = CacheKey(realRepository.toString(), treeHasher.hash(realRepository), kind, CommandHash.of(command.argv))
         return store.latestGrade(key)
-    }
-
-    private fun commandFor(projectId: String, kind: VerificationKind): List<String> {
-        val project = properties.projects.firstOrNull { it.name == projectId } ?: return emptyList()
-        return when (kind) {
-            VerificationKind.FAST -> project.verify.fast
-            VerificationKind.FULL -> project.verify.full
-        }
     }
 
     private fun awaitShared(
@@ -109,7 +100,7 @@ class VerificationEngine(
     private fun runHoldingRepositoryLock(
         key: CacheKey,
         owner: VerificationOwner,
-        command: List<String>,
+        command: VerificationCommand,
         repository: Path,
         deadline: Instant,
     ): Verification {
@@ -128,7 +119,7 @@ class VerificationEngine(
     private fun run(
         key: CacheKey,
         owner: VerificationOwner,
-        command: List<String>,
+        command: VerificationCommand,
         repository: Path,
         deadline: Instant,
     ): Verification {
@@ -139,7 +130,7 @@ class VerificationEngine(
             events.publishEvent(VerificationStarted(id, owner.projectId, owner.taskId, owner.sessionId, key.kind))
         }
         val outcome = try {
-            Outcome.of(processRunner.run(command, repository, deadline, properties.env), deadline)
+            Outcome.of(processRunner.run(command.argv, repository, deadline, command.environment), deadline)
         } catch (failure: Exception) {
             Outcome.notStarted("검증 명령을 실행하지 못함: ${failure.message ?: failure.javaClass.simpleName}")
         }
