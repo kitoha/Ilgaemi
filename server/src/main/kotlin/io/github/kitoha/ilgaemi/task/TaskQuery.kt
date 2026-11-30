@@ -15,6 +15,8 @@ interface TaskQuery {
     fun summary(projectId: String, id: TaskId): TaskSummary
 
     fun detail(projectId: String, id: TaskId): TaskDetail
+
+    fun stateOf(projectId: String, id: TaskId): String?
 }
 
 data class ProjectSummary(

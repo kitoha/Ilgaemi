@@ -30,6 +30,13 @@ class JdbcSessionQuery(
             .list()
     }
 
+    override fun linkedTaskOf(sessionId: String): String? =
+        readerJdbcClient.sql("select task_id from sessions where id = :id")
+            .param("id", sessionId)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
+
     private fun summaryOf(rs: ResultSet, now: Instant): SessionSummary {
         val startedAt = Instant.ofEpochMilli(rs.getLong("started_at"))
         val endedAt = rs.getLong("ended_at").takeUnless { rs.wasNull() }?.let(Instant::ofEpochMilli)

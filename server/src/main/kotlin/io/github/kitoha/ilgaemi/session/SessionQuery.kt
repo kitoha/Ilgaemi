@@ -5,6 +5,8 @@ import java.time.Instant
 interface SessionQuery {
 
     fun recentSessions(): List<SessionSummary>
+
+    fun linkedTaskOf(sessionId: String): String?
 }
 
 data class SessionSummary(

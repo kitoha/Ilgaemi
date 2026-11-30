@@ -14,6 +14,7 @@ class HookIngestService(
     private val projectResolver: ProjectResolver,
     private val sessionLinker: SessionLinker,
     private val hookEventWriter: HookEventWriter,
+    private val preToolUseGuard: PreToolUseGuard,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -43,6 +44,7 @@ class HookIngestService(
             ),
         )
         hookEventWriter.write(event, payload, body, projectId, link, clock.instant())
+        if (event == PreToolUseGuard.PRE_TOOL_USE) return preToolUseGuard.decide(projectId, payload.sessionId, body)
         return NO_DECISION
     }
 
