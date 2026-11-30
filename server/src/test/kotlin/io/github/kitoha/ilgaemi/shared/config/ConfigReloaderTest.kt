@@ -69,6 +69,9 @@ class ConfigReloaderTest {
 
     private fun setupUpdates() = events.stream(SetupUpdated::class.java).count()
 
+    private fun projectRows(): List<String?> =
+        jdbcClient.sql("select id || '@' || root_path from projects order by id").query(String::class.java).list()
+
     private fun projectIds(): List<String?> = jdbcClient.sql("select id from projects order by id").query(String::class.java).list()
 
     @Test
@@ -160,6 +163,48 @@ class ConfigReloaderTest {
     }
 
     @Test
+    fun `a project taking over another projects root fails as a whole and leaves the old settings and rows`() {
+        writeConfig(projects = listOf("alpha" to rootA, "beta" to rootB))
+        reloader.checkNow()
+        events.clear()
+
+        writeConfig(projects = listOf("gamma" to rootA, "alpha" to rootB))
+        reloader.checkNow()
+
+        assertThat(activeConfig.snapshot().error).isNotBlank()
+        assertThat(activeConfig.projects().map { it.name to it.root }).containsExactly("alpha" to rootA, "beta" to rootB)
+        assertThat(projectRows()).containsExactly("alpha@$rootA", "beta@$rootB")
+        assertThat(setupUpdates()).isEqualTo(1)
+    }
+
+    @Test
+    fun `swapping the roots of two projects fails the same way instead of half applying`() {
+        writeConfig(projects = listOf("alpha" to rootA, "beta" to rootB))
+        reloader.checkNow()
+
+        writeConfig(projects = listOf("alpha" to rootB, "beta" to rootA))
+        reloader.checkNow()
+
+        assertThat(activeConfig.snapshot().error).isNotBlank()
+        assertThat(projectRows()).containsExactly("alpha@$rootA", "beta@$rootB")
+        assertThat(activeConfig.projects().map { it.name to it.root }).containsExactly("alpha" to rootA, "beta" to rootB)
+    }
+
+    @Test
+    fun `a failed project sync is cleared by the next good file`() {
+        writeConfig(projects = listOf("alpha" to rootA, "beta" to rootB))
+        reloader.checkNow()
+        writeConfig(projects = listOf("alpha" to rootB, "beta" to rootA))
+        reloader.checkNow()
+
+        writeConfig(projects = listOf("alpha" to rootA, "beta" to rootB, "delta" to rootC))
+        reloader.checkNow()
+
+        assertThat(activeConfig.snapshot().error).isNull()
+        assertThat(projectIds()).containsExactly("alpha", "beta", "delta")
+    }
+
+    @Test
     fun `changing port or db is reported as needing a restart and clears when reverted`() {
         writeConfig(projects = listOf("alpha" to rootA), port = 7777, db = "/tmp/other.db")
 
@@ -188,6 +233,7 @@ class ConfigReloaderTest {
         private val configFile: Path = scratch.resolve("config.yml")
         private val rootA: Path = Files.createDirectories(scratch.resolve("a"))
         private val rootB: Path = Files.createDirectories(scratch.resolve("b"))
+        private val rootC: Path = Files.createDirectories(scratch.resolve("c"))
         private val clock = AtomicLong(1_700_000_000_000)
 
         @JvmStatic

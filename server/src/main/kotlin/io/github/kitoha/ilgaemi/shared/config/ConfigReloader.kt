@@ -30,7 +30,7 @@ class ConfigReloader(
 ) : InitializingBean, DisposableBean {
 
     private data class Reloaded(
-        val port: Int = DEFAULT_PORT,
+        val port: Int? = null,
         val db: Path? = null,
         val env: Map<String, String> = emptyMap(),
         val projects: List<IlgaemiProperties.Project> = emptyList(),
@@ -75,10 +75,12 @@ class ConfigReloader(
         val names = reloaded.projects.map { it.name }
         require(names.size == names.toSet().size) { "project names must be unique" }
         require(reloaded.projects.map { it.root }.let { it.size == it.toSet().size }) { "project roots must be unique" }
-        projectTableSync.sync(reloaded.projects)
+        projectTableSync.sync(reloaded.projects)?.let { error ->
+            throw IllegalStateException("projects could not be saved: $error")
+        }
         val restartRequired = buildList {
-            if (reloaded.port != properties.port) add(PORT_KEY)
-            if ((reloaded.db ?: properties.home.resolve(DEFAULT_DB_NAME)) != properties.db) add(DB_KEY)
+            if ((reloaded.port ?: properties.port) != properties.port) add(PORT_KEY)
+            if ((reloaded.db ?: properties.db) != properties.db) add(DB_KEY)
         }
         activeConfig.replace(reloaded.projects, reloaded.env, restartRequired)
     }
@@ -103,8 +105,6 @@ class ConfigReloader(
         const val ROOT_KEY = "ilgaemi"
         const val PORT_KEY = "port"
         const val DB_KEY = "db"
-        const val DEFAULT_PORT = 7420
-        const val DEFAULT_DB_NAME = "ilgaemi.db"
         val log = LoggerFactory.getLogger(ConfigReloader::class.java)
     }
 }

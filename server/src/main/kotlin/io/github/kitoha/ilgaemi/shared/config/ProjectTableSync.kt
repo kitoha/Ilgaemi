@@ -20,32 +20,36 @@ class ProjectTableSync(
     private val transaction = TransactionTemplate(transactionManager)
 
     override fun afterPropertiesSet() {
-        sync(activeConfig.projects())
+        sync(activeConfig.projects())?.let { error ->
+            log.error("projects from config could not be registered: {}", error)
+            activeConfig.fail(error)
+        }
     }
 
-    fun sync(projects: List<IlgaemiProperties.Project>) {
+    fun sync(projects: List<IlgaemiProperties.Project>): String? {
         val configuredNames = projects.map { it.name }.toSet()
-        projects.forEach { project -> upsert(project, configuredNames) }
+        return try {
+            transaction.executeWithoutResult {
+                projects.forEach { project -> upsert(project, configuredNames) }
+            }
+            null
+        } catch (conflict: DataAccessException) {
+            conflict.mostSpecificCause.message ?: conflict.message ?: "projects could not be saved"
+        }
     }
 
     private fun upsert(project: IlgaemiProperties.Project, configuredNames: Set<String>) {
-        try {
-            transaction.executeWithoutResult {
-                renameIfOnlyNameChanged(project, configuredNames)
-                jdbcClient.sql(
-                    """
-                    insert into projects (id, root_path, vault_path) values (:id, :root, :vault)
-                    on conflict (id) do update set root_path = excluded.root_path, vault_path = excluded.vault_path
-                    """.trimIndent(),
-                )
-                    .param("id", project.name)
-                    .param("root", project.root.toString())
-                    .param("vault", project.vault.toString())
-                    .update()
-            }
-        } catch (conflict: DataAccessException) {
-            log.warn("project {} could not be synced from config: {}", project.name, conflict.message)
-        }
+        renameIfOnlyNameChanged(project, configuredNames)
+        jdbcClient.sql(
+            """
+            insert into projects (id, root_path, vault_path) values (:id, :root, :vault)
+            on conflict (id) do update set root_path = excluded.root_path, vault_path = excluded.vault_path
+            """.trimIndent(),
+        )
+            .param("id", project.name)
+            .param("root", project.root.toString())
+            .param("vault", project.vault.toString())
+            .update()
     }
 
     private fun renameIfOnlyNameChanged(project: IlgaemiProperties.Project, configuredNames: Set<String>) {
