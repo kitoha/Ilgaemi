@@ -17,7 +17,7 @@ test.beforeAll(async () => {
   target = { baseUrl: daemon.baseUrl, token: daemon.token, projectRoot: daemon.projectRoot }
   const installed = await fetch(`${daemon.baseUrl}/api/admin/install-hooks`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${daemon.token}` },
+    headers: { Authorization: `Bearer ${daemon.directorToken}` },
   })
   expect(installed.status).toBe(200)
 })
@@ -55,7 +55,7 @@ async function send(stepIndex: number): Promise<void> {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`홈 화면 스크린샷 (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
-    await page.goto(`${daemon.baseUrl}/`)
+    await page.goto(await daemon.openUrl('/'))
     await expect(page.getByText('디렉터가 확인할 업무 3건')).toBeVisible()
     await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', `home-${colorScheme}.png`) })
   })
@@ -63,7 +63,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('질문·막힘·리뷰 업무가 보이고 개미가 출근하면 새로고침 없이 일하는 개미에 나타난다', async ({ page }) => {
   test.info().annotations.push({ type: 'gif', description: scenario.name })
-  await page.goto(`${daemon.baseUrl}/`)
+  await page.goto(await daemon.openUrl('/'))
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })

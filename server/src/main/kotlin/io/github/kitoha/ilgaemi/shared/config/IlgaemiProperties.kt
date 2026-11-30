@@ -10,6 +10,7 @@ class IlgaemiProperties(
     val home: Path,
     val db: Path,
     val env: Map<String, String> = emptyMap(),
+    val allowedOrigins: List<String> = emptyList(),
     userHome: Path,
     projects: List<Project> = emptyList(),
 ) {
