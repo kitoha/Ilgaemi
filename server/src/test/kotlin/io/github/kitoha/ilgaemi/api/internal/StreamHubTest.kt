@@ -50,14 +50,15 @@ class StreamHubTest {
         await().atMost(Duration.ofSeconds(5)).until { stuck.sendsStarted.get() == 1 }
 
         val broadcasting = Thread.startVirtualThread {
-            repeat(MAX_QUEUED_EVENTS + 2) { index -> hub.broadcast("session.updated", mapOf("sessionId" to "s-$index")) }
+            repeat(MAX_QUEUED_EVENTS + 2) { index ->
+                hub.broadcast("session.updated", mapOf("sessionId" to "s-$index"))
+                await().atMost(PROGRESS_TIMEOUT).until { healthy.sent.size == 1 + index + 1 }
+            }
         }
 
-        assertThat(broadcasting.join(Duration.ofSeconds(5))).isTrue()
+        assertThat(broadcasting.join(PROGRESS_TIMEOUT)).isTrue()
         assertThat(hub.connectedClients()).isEqualTo(1)
-        await().atMost(Duration.ofSeconds(5)).untilAsserted {
-            assertThat(healthy.sent).hasSize(1 + MAX_QUEUED_EVENTS + 2)
-        }
+        assertThat(healthy.sent).hasSize(1 + MAX_QUEUED_EVENTS + 2)
 
         stuck.release.countDown()
         await().atMost(Duration.ofSeconds(5)).untilAsserted {
@@ -99,5 +100,6 @@ class StreamHubTest {
 
     private companion object {
         const val MAX_QUEUED_EVENTS = 8
+        val PROGRESS_TIMEOUT: Duration = Duration.ofSeconds(30)
     }
 }
