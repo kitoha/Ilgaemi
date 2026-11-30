@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -33,8 +32,10 @@ class HookToken(properties: IlgaemiProperties) {
         val tempFile = Files.createTempFile(tokenFile.parent, ".hook-token", ".ilgaemi-tmp", OWNER_ONLY)
         Files.writeString(tempFile, generate())
         try {
-            Files.move(tempFile, tokenFile, StandardCopyOption.ATOMIC_MOVE)
+            Files.createLink(tokenFile, tempFile)
         } catch (alreadyCreated: FileAlreadyExistsException) {
+            Unit
+        } finally {
             Files.deleteIfExists(tempFile)
         }
         return checkNotNull(readExisting(tokenFile)) { "hook token file is empty: $tokenFile" }

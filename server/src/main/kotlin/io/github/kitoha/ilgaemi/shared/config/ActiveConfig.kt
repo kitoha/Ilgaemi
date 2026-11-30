@@ -1,0 +1,31 @@
+package io.github.kitoha.ilgaemi.shared.config
+
+import org.springframework.stereotype.Component
+import java.util.concurrent.atomic.AtomicReference
+
+@Component
+class ActiveConfig(properties: IlgaemiProperties) {
+
+    data class Snapshot(
+        val projects: List<IlgaemiProperties.Project>,
+        val env: Map<String, String>,
+        val restartRequired: List<String>,
+        val error: String?,
+    )
+
+    private val current = AtomicReference(Snapshot(properties.projects, properties.env, emptyList(), null))
+
+    fun snapshot(): Snapshot = current.get()
+
+    fun projects(): List<IlgaemiProperties.Project> = current.get().projects
+
+    fun env(): Map<String, String> = current.get().env
+
+    fun replace(projects: List<IlgaemiProperties.Project>, env: Map<String, String>, restartRequired: List<String>) {
+        current.set(Snapshot(projects, env, restartRequired, null))
+    }
+
+    fun fail(error: String) {
+        current.updateAndGet { it.copy(error = error) }
+    }
+}

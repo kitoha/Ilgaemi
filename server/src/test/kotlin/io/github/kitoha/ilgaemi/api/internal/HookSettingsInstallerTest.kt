@@ -178,4 +178,47 @@ class HookSettingsInstallerTest {
 
         assertThat(Files.exists(nested)).isTrue()
     }
+
+    @Test
+    fun `inspect reports every event as missing when there is no settings file`() {
+        val status = installer().inspect()
+
+        assertThat(status.installed).isFalse()
+        assertThat(status.missingEvents).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
+        assertThat(status.error).isNull()
+    }
+
+    @Test
+    fun `inspect reports a hook with an outdated token as missing and install fixes it`() {
+        installer(token = "old").install()
+
+        assertThat(installer(token = "new").inspect().missingEvents).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
+
+        installer(token = "new").install()
+
+        assertThat(installer(token = "new").inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `inspect treats another tools hook on the same event as not ours`() {
+        Files.writeString(
+            settingsFile,
+            """{"hooks":{"Stop":[{"hooks":[{"type":"http","url":"http://example.com/hooks/Stop"}]}]}}""",
+        )
+
+        assertThat(installer().inspect().missingEvents).contains("Stop")
+    }
+
+    @Test
+    fun `reinstalling keeps extra fields the user added to an ilgaemi hook`() {
+        installer(token = "old").install()
+        val edited = settings()
+        (edited["hooks"]["Stop"][0]["hooks"][0] as tools.jackson.databind.node.ObjectNode).put("timeout", 5)
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        installer(token = "new").install()
+
+        assertThat(settings()["hooks"]["Stop"][0]["hooks"][0]["timeout"].asInt()).isEqualTo(5)
+        assertThat(installer(token = "new").inspect().installed).isTrue()
+    }
 }

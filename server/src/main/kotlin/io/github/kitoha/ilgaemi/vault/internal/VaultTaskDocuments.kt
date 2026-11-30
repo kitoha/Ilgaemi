@@ -1,6 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
-import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
+import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.vault.CasResult
 import io.github.kitoha.ilgaemi.vault.StoredTaskDocument
 import io.github.kitoha.ilgaemi.vault.TaskDocument
@@ -21,7 +21,7 @@ import java.nio.file.StandardOpenOption
 
 @Component
 class VaultTaskDocuments(
-    private val properties: IlgaemiProperties,
+    private val activeConfig: ActiveConfig,
     private val scanner: VaultScanner,
     private val locks: VaultLocks,
     private val writtenHashes: WrittenHashes,
@@ -98,7 +98,7 @@ class VaultTaskDocuments(
     }
 
     private fun vaultRoot(projectId: String): Path =
-        properties.projects.firstOrNull { it.name == projectId }?.vault
+        activeConfig.projects().firstOrNull { it.name == projectId }?.vault
             ?: throw UnknownProjectException(projectId)
 
     private fun VaultScanner.ScannedTask.toStored() = StoredTaskDocument(document, hash, docPath)

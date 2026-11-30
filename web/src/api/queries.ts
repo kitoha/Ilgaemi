@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiGet } from './client'
+import { apiGet, apiPost } from './client'
 
 export const queryKeys = {
   inbox: () => ['inbox'] as const,
@@ -9,6 +9,7 @@ export const queryKeys = {
   taskFiles: (taskId: string) => ['task-files', taskId] as const,
   taskDiff: (taskId: string, path: string) => ['task-diff', taskId, path] as const,
   sessions: () => ['sessions'] as const,
+  setup: () => ['setup'] as const,
 }
 
 export type QueryKey = readonly unknown[]
@@ -46,7 +47,27 @@ export const queryOptions = {
     queryKey: queryKeys.sessions(),
     queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<unknown>('/api/sessions', undefined, signal),
   }),
+  setup: () => ({
+    queryKey: queryKeys.setup(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<SetupReport>('/api/setup', undefined, signal),
+  }),
 }
+
+export interface SetupReport {
+  daemon: { url: string; port: number }
+  config: { path: string; error: string | null; restartRequired: string[] }
+  projects: { name: string; root: string; vault: string; problems: string[] }[]
+  hooks: { settingsPath: string; installed: boolean; missingEvents: string[]; error: string | null }
+}
+
+export interface InstallHooksResult {
+  settingsPath: string
+  backupPath: string | null
+  added: string[]
+  updated: string[]
+}
+
+export const installHooks = () => apiPost<InstallHooksResult>('/api/admin/install-hooks')
 
 export const useInbox = () => useQuery(queryOptions.inbox())
 export const useProjects = () => useQuery(queryOptions.projects())
@@ -55,3 +76,4 @@ export const useTask = (taskId: string) => useQuery(queryOptions.task(taskId))
 export const useTaskFiles = (taskId: string) => useQuery(queryOptions.taskFiles(taskId))
 export const useTaskDiff = (taskId: string, path: string) => useQuery(queryOptions.taskDiff(taskId, path))
 export const useSessions = () => useQuery(queryOptions.sessions())
+export const useSetup = () => useQuery(queryOptions.setup())
