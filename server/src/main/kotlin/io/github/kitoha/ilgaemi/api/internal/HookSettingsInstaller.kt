@@ -110,20 +110,21 @@ class HookSettingsInstaller(
     private fun backUp(): Path {
         val stamp = BACKUP_STAMP.format(clock.instant().atOffset(ZoneOffset.UTC))
         val backup = settingsPath.resolveSibling("${settingsPath.fileName}.ilgaemi-backup-$stamp")
-        Files.copy(settingsPath, backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        Files.copy(settingsPath.toRealPath(), backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
         return backup
     }
 
     private fun write(content: String) {
-        val directory = settingsPath.toAbsolutePath().parent
+        val target = if (Files.exists(settingsPath)) settingsPath.toRealPath() else settingsPath.toAbsolutePath()
+        val directory = target.parent
         Files.createDirectories(directory)
-        val temp = Files.createTempFile(directory, ".${settingsPath.fileName}", ".ilgaemi-tmp")
+        val temp = Files.createTempFile(directory, ".${target.fileName}", ".ilgaemi-tmp")
         try {
             Files.writeString(temp, content)
-            if (Files.exists(settingsPath)) {
-                Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(settingsPath))
+            if (Files.exists(target)) {
+                Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target))
             }
-            Files.move(temp, settingsPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {
             Files.deleteIfExists(temp)
         }
