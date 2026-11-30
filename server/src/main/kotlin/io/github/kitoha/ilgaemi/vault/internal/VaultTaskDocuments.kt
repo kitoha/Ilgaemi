@@ -26,17 +26,18 @@ class VaultTaskDocuments(
     private val locks: VaultLocks,
     private val writtenHashes: WrittenHashes,
     private val cache: TaskCache,
+    private val index: TaskPathIndex,
 ) : TaskDocuments {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun scan(projectId: String): VaultScan {
         val scan = scanner.scan(vaultRoot(projectId))
+        index.replaceAll(projectId, scan.tasks.associate { it.document.id to it.path })
         return VaultScan(scan.tasks.map { it.toStored() }, scan.invalid)
     }
 
-    override fun read(projectId: String, id: TaskId): StoredTaskDocument? =
-        scanner.find(vaultRoot(projectId), id)?.toStored()
+    override fun read(projectId: String, id: TaskId): StoredTaskDocument? = locate(projectId, id)?.toStored()
 
     override fun update(
         projectId: String,
@@ -44,9 +45,9 @@ class VaultTaskDocuments(
         expectedHash: String,
         change: (TaskDocument) -> TaskDocument,
     ): CasResult {
-        val root = vaultRoot(projectId)
+        vaultRoot(projectId)
         return locks.withLock(projectId) {
-            val current = scanner.find(root, id) ?: throw TaskDocumentNotFoundException(projectId, id)
+            val current = locate(projectId, id) ?: throw TaskDocumentNotFoundException(projectId, id)
             if (current.hash != expectedHash) return@withLock CasResult.Conflict(current.hash)
 
             val changed = change(current.document)
@@ -95,6 +96,17 @@ class VaultTaskDocuments(
         } catch (exception: DataAccessException) {
             log.warn("업무 {}/{} 캐시를 갱신하지 못했어요. 문서는 바뀌었어요", projectId, document.id, exception)
         }
+    }
+
+    private fun locate(projectId: String, id: TaskId): VaultScanner.ScannedTask? {
+        val root = vaultRoot(projectId)
+        index.get(projectId, id)
+            ?.let { scanner.readTask(root, it) }
+            ?.takeIf { it.document.id == id }
+            ?.let { return it }
+        val found = scanner.find(root, id) ?: return null
+        index.put(projectId, id, found.path)
+        return found
     }
 
     private fun vaultRoot(projectId: String): Path =
