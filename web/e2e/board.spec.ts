@@ -42,7 +42,7 @@ async function caption(page: Parameters<typeof showCaption>[0], text: string, pa
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`업무 보드 스크린샷 (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
-    await page.goto(`${daemon.baseUrl}/projects/demo/board`)
+    await page.goto(await daemon.openUrl('/projects/demo/board'))
     await expect(page.getByText('12개 중 1개 완료')).toBeVisible()
     await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', `board-${colorScheme}.png`), fullPage: true })
   })
@@ -50,7 +50,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('다른 탭에서 개미가 질문하면 새로고침 없이 카드가 할 일 칸으로 옮겨 간다', async ({ page }) => {
   test.info().annotations.push({ type: 'gif', description: scenario.name })
-  await page.goto(`${daemon.baseUrl}/projects/demo/board`)
+  await page.goto(await daemon.openUrl('/projects/demo/board'))
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })

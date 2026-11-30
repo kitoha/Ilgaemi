@@ -70,8 +70,8 @@ export function progressSummary(tasks: readonly BoardTask[]): string {
   return parts.join(' · ')
 }
 
-export function canDecideOnCard(task: BoardTask, detail: TaskDetail | undefined): boolean {
-  return task.state === '리뷰 대기' && task.grade === 'verified' && detail?.tree?.same === true
+export function canDecideOnCard(task: BoardTask): boolean {
+  return task.state === '리뷰 대기' && task.grade === 'verified' && task.treeSame === true
 }
 
 export function blockedReason(task: BoardTask): string | null {

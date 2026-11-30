@@ -10,26 +10,21 @@ function task(overrides: Partial<BoardTask>): BoardTask {
   return { id: 'T01', projectId: 'ilgaemi', title: '제목', state: '할 일', role: '백엔드', docPath: 'd.md', deps: [], ...overrides }
 }
 
-const verifiedReview = task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', summary: '검증한 트리와 지금 트리가 같아요' })
-const insufficientReview = task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', summary: '건너뛴 테스트가 1개 늘었어요' })
+const verifiedReview = task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', treeSame: true, summary: '검증한 트리와 지금 트리가 같아요' })
+const insufficientReview = task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', treeSame: true, summary: '건너뛴 테스트가 1개 늘었어요' })
 
 interface Calls {
   approve: number
   reject: unknown[]
 }
 
-function serve(tasks: BoardTask[], trees: Record<string, boolean> = { T09: true, T11: true }): Calls {
+function serve(tasks: BoardTask[]): Calls {
   const calls: Calls = { approve: 0, reject: [] }
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (url.startsWith('/api/projects/ilgaemi/tasks')) {
         return Promise.resolve(new Response(JSON.stringify({ projectId: 'ilgaemi', tasks, invalidDocuments: [] })))
-      }
-      const detail = /^\/api\/tasks\/(T\d+)\?/.exec(url)
-      if (detail !== null && init?.method !== 'POST') {
-        const found = tasks.find((item) => item.id === detail[1])
-        return Promise.resolve(new Response(JSON.stringify({ task: found, tree: { same: trees[detail[1] ?? ''] ?? false } })))
       }
       if (url.includes('/approve')) {
         calls.approve += 1
@@ -95,7 +90,7 @@ describe('업무 보드', () => {
   })
 
   it('검증됨이고 트리가 같은 카드에만 승인·반려가 있고 나머지는 자세히 보기다', async () => {
-    serve([verifiedReview, insufficientReview], { T09: true, T11: true })
+    serve([verifiedReview, insufficientReview])
     renderBoard()
 
     const review = await column('리뷰 대기')
@@ -105,7 +100,7 @@ describe('업무 보드', () => {
   })
 
   it('트리가 달라졌으면 검증됨이어도 자세히 보기만 보인다', async () => {
-    serve([verifiedReview], { T09: false })
+    serve([{ ...verifiedReview, treeSame: false }])
     renderBoard()
 
     const review = await column('리뷰 대기')

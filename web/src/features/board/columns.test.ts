@@ -1,4 +1,4 @@
-import { approvedLabel, canDecideOnCard, groupColumns, pendingDeps, progressSummary, type BoardTask, type TaskDetail } from './columns'
+import { approvedLabel, canDecideOnCard, groupColumns, pendingDeps, progressSummary, type BoardTask } from './columns'
 
 function task(overrides: Partial<BoardTask>): BoardTask {
   return { id: 'T01', projectId: 'p', title: 't', state: '할 일', docPath: 'd.md', deps: [], ...overrides }
@@ -42,14 +42,11 @@ describe('보드 열', () => {
   })
 
   it('검증됨이고 트리가 같을 때만 카드에서 바로 결정한다', () => {
-    const same = { tree: { same: true } } as TaskDetail
-    const different = { tree: { same: false } } as TaskDetail
-
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified' }), same)).toBe(true)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified' }), different)).toBe(false)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified' }), undefined)).toBe(false)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'insufficient' }), same)).toBe(false)
-    expect(canDecideOnCard(task({ state: '진행 중', grade: 'verified' }), same)).toBe(false)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: true }))).toBe(true)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: false }))).toBe(false)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: null }))).toBe(false)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'insufficient', treeSame: true }))).toBe(false)
+    expect(canDecideOnCard(task({ state: '진행 중', grade: 'verified', treeSame: true }))).toBe(false)
   })
 
   it('승인 시각을 오늘 · 어제 · N일 전으로 적는다', () => {

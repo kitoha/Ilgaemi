@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { describeError } from '../../api/errors'
-import { useTask } from '../../api/queries'
 import { gradeBadge, stateTone, taskPath } from '../home/inbox'
 import { useApprove } from './actions'
-import { approvedLabel, blockedReason, canDecideOnCard, pendingDeps, type BoardTask, type TaskDetail } from './columns'
+import { approvedLabel, blockedReason, canDecideOnCard, pendingDeps, type BoardTask } from './columns'
 import { RejectDialog } from './RejectDialog'
 import styles from './BoardPage.module.css'
 
@@ -52,9 +51,7 @@ function DecisionActions({ task }: { task: BoardTask }) {
 }
 
 function ReviewActions({ task }: { task: BoardTask }) {
-  const detail = useTask(task.id, task.projectId)
-  const canDecide = canDecideOnCard(task, detail.data as TaskDetail | undefined)
-  if (canDecide) {
+  if (canDecideOnCard(task)) {
     return <DecisionActions task={task} />
   }
   return (
