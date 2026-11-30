@@ -43,7 +43,7 @@ async function caption(page: Parameters<typeof showCaption>[0], text: string, pa
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`첫 실행 화면 스크린샷 (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
-    await page.goto(`${daemon.baseUrl}/setup`)
+    await page.goto(await daemon.openUrl('/setup'))
     await expect(page.getByRole('heading', { name: '일개미를 시작해요' })).toBeVisible()
     await expect(page.getByText('연결됨')).toBeVisible()
     await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', `first-run-${colorScheme}.png`) })
@@ -52,7 +52,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('설정이 바뀔 때마다 새로고침 없이 다음 단계로 넘어가고 끝나면 오늘 볼 것이 열린다', async ({ page }) => {
   test.info().annotations.push({ type: 'gif', description: scenario.name })
-  await page.goto(`${daemon.baseUrl}/`)
+  await page.goto(await daemon.openUrl('/'))
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })
@@ -75,7 +75,7 @@ test('설정이 바뀔 때마다 새로고침 없이 다음 단계로 넘어가�
 
   const response = await fetch(`${daemon.baseUrl}/api/admin/install-hooks`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${daemon.token}` },
+    headers: { Authorization: `Bearer ${daemon.directorToken}` },
   })
   expect(response.status).toBe(200)
 
