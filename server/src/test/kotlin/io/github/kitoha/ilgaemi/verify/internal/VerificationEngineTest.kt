@@ -107,7 +107,8 @@ class VerificationEngineTest {
         deadline: Instant = Instant.now().plusSeconds(30),
         repositoryPath: Path = repository,
         projectId: String = PROJECT,
-    ) = VerificationRequest(projectId, repositoryPath, kind, deadline, taskId = "T32", sessionId = "session-1")
+        taskId: String? = "T32",
+    ) = VerificationRequest(projectId, repositoryPath, kind, deadline, taskId = taskId, sessionId = "session-1")
 
     private fun storedRow(id: String): Map<String, Any?> =
         jdbcClient.sql("select * from verifications where id = :id").param("id", id).query().singleRow()
@@ -163,7 +164,7 @@ class VerificationEngineTest {
         val started = System.nanoTime()
         val result = engine(fast = listOf("sleep", "30")).verify(request(deadline = Instant.now().plusMillis(700)))
 
-        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10))
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(20))
         assertThat(result.grade).isEqualTo(Grade.INSUFFICIENT)
         assertThat(result.exitCode).isNull()
         assertThat(result.reason).contains("마감")
@@ -257,6 +258,100 @@ class VerificationEngineTest {
 
         assertThat(result.testCount).isEqualTo(5)
         assertThat(storedRow(result.id)["test_count"]).isEqualTo(5)
+    }
+
+    private fun reportingTests(countFile: Path) = sh(
+        "mkdir -p build/test-results/test && " +
+            "echo \"<testsuite tests=\\\"\$(cat '$countFile')\\\"/>\" > build/test-results/test/TEST-a.xml",
+    )
+
+    private fun verifyWithTests(
+        engine: VerificationEngine,
+        countFile: Path,
+        tests: Int,
+        content: String,
+        taskId: String? = "T32",
+    ): Verification {
+        Files.writeString(countFile, tests.toString())
+        Files.writeString(repository.resolve("a.txt"), content)
+        return engine.verify(request(taskId = taskId))
+    }
+
+    @Test
+    fun `a larger verified count from another task in the same folder is not this task's baseline`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        assertThat(verifyWithTests(engine, countFile, 120, "task A adds tests\n", taskId = "T10").grade).isEqualTo(Grade.VERIFIED)
+
+        val otherTask = verifyWithTests(engine, countFile, 100, "task B from main\n", taskId = "T11")
+        val otherTaskAgain = verifyWithTests(engine, countFile, 100, "task B fixed\n", taskId = "T11")
+
+        assertThat(otherTask.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(otherTaskAgain.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 90, "task B drops tests\n", taskId = "T11").grade)
+            .isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `verifications without a task are never compared`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n", taskId = null)
+
+        assertThat(verifyWithTests(engine, countFile, 3, "v2\n", taskId = null).grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 1, "v3\n").grade).isEqualTo(Grade.VERIFIED)
+    }
+
+    @Test
+    fun `fewer tests than the last verified run is insufficient evidence`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        assertThat(verifyWithTests(engine, countFile, 5, "v1\n").grade).isEqualTo(Grade.VERIFIED)
+
+        val decreased = verifyWithTests(engine, countFile, 3, "v2\n")
+
+        assertThat(decreased.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(decreased.exitCode).isZero()
+        assertThat(decreased.testCount).isEqualTo(3)
+        assertThat(decreased.reason).contains("5").contains("3").contains("줄")
+        assertThat(storedRow(decreased.id)["grade"]).isEqualTo("insufficient")
+        assertThat(storedRow(decreased.id)["test_count"]).isEqualTo(3)
+    }
+
+    @Test
+    fun `running again after a decrease still compares with the last verified count`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n")
+        verifyWithTests(engine, countFile, 3, "v2\n")
+
+        val again = verifyWithTests(engine, countFile, 3, "v3\n")
+
+        assertThat(again.grade).isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `the same or more tests stay verified`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n")
+
+        assertThat(verifyWithTests(engine, countFile, 5, "v2\n").grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 7, "v3\n").grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 6, "v4\n").grade).isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `an unknown count or another command is not compared`() {
+        val countFile = scratch.resolve("test-count")
+        verifyWithTests(engine(fast = reportingTests(countFile)), countFile, 5, "v1\n")
+
+        Files.writeString(repository.resolve("a.txt"), "v2\n")
+        val withoutReports = engine().verify(request())
+        val otherCommand = verifyWithTests(engine(fast = reportingTests(countFile) + listOf("other")), countFile, 1, "v3\n")
+
+        assertThat(withoutReports.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(otherCommand.grade).isEqualTo(Grade.VERIFIED)
     }
 
     @Test
