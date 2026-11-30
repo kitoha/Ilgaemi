@@ -48,6 +48,7 @@ class HookEventWriter(
         when (event) {
             "SessionStart" -> SessionActivity.Kind.STARTED
             "UserPromptSubmit" -> SessionActivity.Kind.PROMPTED
+            "PostToolUse" -> SessionActivity.Kind.TOOL_USED
             "SessionEnd" -> SessionActivity.Kind.ENDED
             else -> SessionActivity.Kind.OTHER
         }
