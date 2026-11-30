@@ -256,6 +256,69 @@ class VerificationEngineTest {
         assertThat(storedRow(result.id)["test_count"]).isEqualTo(5)
     }
 
+    private fun reportingTests(countFile: Path) = sh(
+        "mkdir -p build/test-results/test && " +
+            "echo \"<testsuite tests=\\\"\$(cat '$countFile')\\\"/>\" > build/test-results/test/TEST-a.xml",
+    )
+
+    private fun verifyWithTests(engine: VerificationEngine, countFile: Path, tests: Int, content: String): Verification {
+        Files.writeString(countFile, tests.toString())
+        Files.writeString(repository.resolve("a.txt"), content)
+        return engine.verify(request())
+    }
+
+    @Test
+    fun `fewer tests than the last verified run is insufficient evidence`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        assertThat(verifyWithTests(engine, countFile, 5, "v1\n").grade).isEqualTo(Grade.VERIFIED)
+
+        val decreased = verifyWithTests(engine, countFile, 3, "v2\n")
+
+        assertThat(decreased.grade).isEqualTo(Grade.INSUFFICIENT)
+        assertThat(decreased.exitCode).isZero()
+        assertThat(decreased.testCount).isEqualTo(3)
+        assertThat(decreased.reason).contains("5").contains("3").contains("줄")
+        assertThat(storedRow(decreased.id)["grade"]).isEqualTo("insufficient")
+        assertThat(storedRow(decreased.id)["test_count"]).isEqualTo(3)
+    }
+
+    @Test
+    fun `running again after a decrease still compares with the last verified count`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n")
+        verifyWithTests(engine, countFile, 3, "v2\n")
+
+        val again = verifyWithTests(engine, countFile, 3, "v3\n")
+
+        assertThat(again.grade).isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `the same or more tests stay verified`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n")
+
+        assertThat(verifyWithTests(engine, countFile, 5, "v2\n").grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 7, "v3\n").grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 6, "v4\n").grade).isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `an unknown count or another command is not compared`() {
+        val countFile = scratch.resolve("test-count")
+        verifyWithTests(engine(fast = reportingTests(countFile)), countFile, 5, "v1\n")
+
+        Files.writeString(repository.resolve("a.txt"), "v2\n")
+        val withoutReports = engine().verify(request())
+        val otherCommand = verifyWithTests(engine(fast = reportingTests(countFile) + listOf("other")), countFile, 1, "v3\n")
+
+        assertThat(withoutReports.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(otherCommand.grade).isEqualTo(Grade.VERIFIED)
+    }
+
     @Test
     fun `without junit reports the test count is unknown`() {
         val result = engine().verify(request())

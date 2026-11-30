@@ -129,12 +129,13 @@ class VerificationEngine(
             store.insertStarted(id, key, owner, startedAt)
             events.publishEvent(VerificationStarted(id, owner.projectId, owner.taskId, owner.sessionId, key.kind))
         }
-        val outcome = try {
+        val finished = try {
             Outcome.of(processRunner.run(command.argv, repository, deadline, command.environment), deadline)
         } catch (failure: Exception) {
             Outcome.notStarted("검증 명령을 실행하지 못함: ${failure.message ?: failure.javaClass.simpleName}")
         }
-        val testCount = if (outcome.ran) JUnitReports.countTests(repository, startedAt) else null
+        val testCount = if (finished.ran) JUnitReports.countTests(repository, startedAt) else null
+        val outcome = finished.comparedWith(store.lastVerifiedTestCount(key), testCount)
         val verification = Verification(
             id = id,
             kind = key.kind,
@@ -185,6 +186,13 @@ class VerificationEngine(
         val ran: Boolean,
         private val output: String,
     ) {
+        fun comparedWith(lastVerifiedTestCount: Int?, testCount: Int?): Outcome =
+            if (grade == Grade.VERIFIED && testCount != null && lastVerifiedTestCount != null && testCount < lastVerifiedTestCount) {
+                Outcome(Grade.INSUFFICIENT, exitCode, elapsed, "테스트 수가 ${lastVerifiedTestCount}개에서 ${testCount}개로 줄어듦", ran, output)
+            } else {
+                this
+            }
+
         fun outputTail(): String {
             val tail = output.takeLast(OUTPUT_TAIL_CHARS)
             return if (reason == null) tail else "$reason\n$tail"
