@@ -206,6 +206,31 @@ class StreamTest {
     }
 
     @Test
+    fun `a stream whose send failed does not hold up shutdown`() {
+        val context = startDaemon("--ilgaemi.stream.ping-interval=1h")
+        val hub = context.getBean(StreamHub::class.java)
+        val port = (context as WebServerApplicationContext).webServer!!.port
+        Socket("127.0.0.1", port).use { socket ->
+            socket.getOutputStream().write(
+                "GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nAccept: text/event-stream\r\n\r\n"
+                    .toByteArray(StandardCharsets.US_ASCII),
+            )
+            socket.getOutputStream().flush()
+            readUntil(socket.getInputStream(), "event:hello")
+            socket.setSoLinger(true, 0)
+        }
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted {
+            hub.broadcast("session.updated", mapOf("sessionId" to "x".repeat(LARGE_EVENT_CHARS)))
+            assertThat(hub.connectedClients()).isZero()
+        }
+        val started = System.nanoTime()
+        context.close()
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5))
+    }
+
+    @Test
     fun `shutting down completes open streams`() {
         val context = startDaemon()
         openStream(context).use { stream ->
@@ -251,6 +276,7 @@ class StreamTest {
         const val BROADCASTS_PER_THREAD = 50
         const val CONNECTIONS_WHILE_BROADCASTING = 20
         const val BROADCAST_PAUSE_NANOS = 20_000L
+        const val LARGE_EVENT_CHARS = 64 * 1024
     }
 
     data class SseFrame(val id: String, val name: String, val data: String)
