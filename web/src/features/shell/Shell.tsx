@@ -1,0 +1,56 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { Outlet, useMatch } from 'react-router'
+import { useStreamState } from '../../api/StreamProvider'
+import { queryOptions } from '../../api/queries'
+import { useShellBanner, type Banner } from './banners'
+import { BannerStrip } from './BannerStrip'
+import { DetailBar } from './DetailBar'
+import { firstProjectId, readLastProjectId, rememberProjectId } from './lastProject'
+import { Sidebar } from './Sidebar'
+import styles from './Shell.module.css'
+
+const updateBanner = (reload: () => void): Banner => ({
+  id: 'build-updated',
+  tone: 'info',
+  message: '일개미가 업데이트됐어요. 새로고침해 주세요.',
+  action: { label: '새로고침', onAction: reload },
+})
+
+function useCurrentProjectId(routeProjectId: string | undefined): string | null {
+  const [remembered, setRemembered] = useState<string | null>(readLastProjectId)
+
+  useEffect(() => {
+    if (routeProjectId !== undefined) {
+      rememberProjectId(routeProjectId)
+      setRemembered(routeProjectId)
+    }
+  }, [routeProjectId])
+
+  const projects = useQuery({ ...queryOptions.projects(), enabled: remembered === null && routeProjectId === undefined })
+  return routeProjectId ?? remembered ?? firstProjectId(projects.data)
+}
+
+export function Shell() {
+  const { status, updateAvailable } = useStreamState()
+  const projectMatch = useMatch('/projects/:projectId/*')
+  const detailMatch = useMatch('/projects/:projectId/tasks/:taskId')
+  const projectId = useCurrentProjectId(projectMatch?.params.projectId)
+
+  useShellBanner(useMemo(() => (updateAvailable ? updateBanner(() => window.location.reload()) : null), [updateAvailable]))
+
+  return (
+    <div className={styles.shell}>
+      <Sidebar projectId={projectId} counts={{}} connection={status} />
+      <main className={styles.main}>
+        <BannerStrip />
+        {detailMatch?.params.projectId && detailMatch.params.taskId ? (
+          <DetailBar projectId={detailMatch.params.projectId} taskId={detailMatch.params.taskId} />
+        ) : null}
+        <div className={styles.content}>
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  )
+}

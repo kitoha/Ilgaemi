@@ -1,0 +1,15 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--layout-sidebar) 1fr;
+  height: 100%;
+}
+
+.main {
+  overflow: auto;
+  min-width: 0;
+}
+
+.content {
+  max-width: var(--layout-content-max);
+  padding: var(--space-page-margin);
+}
