@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch } from 'react-router'
 import { useStreamState } from '../../api/StreamProvider'
 import { queryOptions } from '../../api/queries'
+import { readSessions } from '../sessions/grouping'
 import { useShellBanner, type Banner } from './banners'
 import { BannerStrip } from './BannerStrip'
 import { DetailBar } from './DetailBar'
@@ -36,12 +37,16 @@ export function Shell() {
   const projectMatch = useMatch('/projects/:projectId/*')
   const detailMatch = useMatch('/projects/:projectId/tasks/:taskId')
   const projectId = useCurrentProjectId(projectMatch?.params.projectId)
+  const sessions = useQuery(queryOptions.sessions())
+  const workingSessions = readSessions(sessions.data).filter(
+    (session) => session.state === 'active' && session.filesEditedWithoutTask === 0,
+  ).length
 
   useShellBanner(useMemo(() => (updateAvailable ? updateBanner(() => window.location.reload()) : null), [updateAvailable]))
 
   return (
     <div className={styles.shell}>
-      <Sidebar projectId={projectId} counts={{}} connection={status} />
+      <Sidebar projectId={projectId} counts={sessions.data === undefined ? {} : { sessions: workingSessions }} connection={status} />
       <main className={styles.main}>
         <BannerStrip />
         {detailMatch?.params.projectId && detailMatch.params.taskId ? (

@@ -9,17 +9,6 @@ export function HomePage() {
   )
 }
 
-export function SessionsPage() {
-  return (
-    <section>
-      <h1 className={styles.title}>세션</h1>
-      <p className={styles.empty}>
-        연결된 세션이 없어요. <code>ilgaemi start &lt;업무ID&gt;</code>로 시작해 보세요.
-      </p>
-    </section>
-  )
-}
-
 export function AuthRequiredPage() {
   return (
     <section>

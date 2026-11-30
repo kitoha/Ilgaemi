@@ -43,6 +43,20 @@ describe('앱 셸', () => {
     expect(screen.getByRole('region', { name: '알림' })).toBeInTheDocument()
   })
 
+  it('사이드바 세션 메뉴에 일하는 중인 세션 수를 보여준다', async () => {
+    const working = { state: 'active', filesEditedWithoutTask: 0 }
+    const orphan = { state: 'active', filesEditedWithoutTask: 3 }
+    const ended = { state: 'ended', filesEditedWithoutTask: 0 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ sessions: [working, working, orphan, ended] }), { status: 200 }))),
+    )
+
+    renderApp(appRoutes, '/')
+
+    expect(await screen.findByRole('link', { name: /^세션\s*2$/ })).toBeInTheDocument()
+  })
+
   it('연결을 시작하기 전에는 연결 대기 중으로 보인다', () => {
     renderApp(appRoutes, '/')
 

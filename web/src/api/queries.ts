@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { SessionList } from '../features/sessions/types'
 import { apiGet } from './client'
 
 export const queryKeys = {
@@ -44,7 +45,7 @@ export const queryOptions = {
   }),
   sessions: () => ({
     queryKey: queryKeys.sessions(),
-    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<unknown>('/api/sessions', undefined, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<SessionList>('/api/sessions', undefined, signal),
   }),
 }
 
