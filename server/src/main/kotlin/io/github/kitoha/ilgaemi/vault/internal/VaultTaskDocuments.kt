@@ -98,7 +98,7 @@ class VaultTaskDocuments(
     }
 
     private fun vaultRoot(projectId: String): Path =
-        properties.projects.firstOrNull { it.name == projectId }?.vaultPath
+        properties.projects.firstOrNull { it.name == projectId }?.vault
             ?: throw UnknownProjectException(projectId)
 
     private fun VaultScanner.ScannedTask.toStored() = StoredTaskDocument(document, hash, docPath)

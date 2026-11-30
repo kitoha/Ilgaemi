@@ -1,0 +1,69 @@
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 0 var(--space-page-margin);
+}
+
+.strip:has(.banner) {
+  padding-top: var(--space-md);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+}
+
+.banner[data-tone='danger'] {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-fg);
+}
+
+.banner[data-tone='warn'] {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.message {
+  flex: 1;
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+}
+
+.action {
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-ink);
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--text-label-lg-size);
+  font-weight: var(--text-label-lg-weight);
+  line-height: var(--text-label-lg-line);
+  cursor: pointer;
+}
+
+.close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

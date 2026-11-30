@@ -1,0 +1,41 @@
+package io.github.kitoha.ilgaemi.ingest.internal
+
+import io.github.kitoha.ilgaemi.shared.auth.HookToken
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
+import java.time.Clock
+
+@Service
+class HookIngestService(
+    private val hookToken: HookToken,
+    private val projectResolver: ProjectResolver,
+    private val hookEventWriter: HookEventWriter,
+    private val objectMapper: ObjectMapper,
+    private val clock: Clock,
+) {
+
+    fun handle(event: String, authorization: String?, body: String): Map<String, Any> {
+        if (!hookToken.matches(authorization)) {
+            log.warn("hook {} rejected: missing or wrong token", event)
+            return NO_DECISION
+        }
+        val payload = HookPayload.parse(objectMapper, body)
+        if (payload == null) {
+            log.warn("hook {} ignored: body has no session_id or cwd", event)
+            return NO_DECISION
+        }
+        val projectId = projectResolver.projectIdFor(payload.cwd)
+        if (projectId == null) {
+            log.debug("hook {} ignored: {} is not under a registered project", event, payload.cwd)
+            return NO_DECISION
+        }
+        hookEventWriter.write(event, payload, body, projectId, clock.instant())
+        return NO_DECISION
+    }
+
+    companion object {
+        val NO_DECISION: Map<String, Any> = emptyMap()
+        private val log = LoggerFactory.getLogger(HookIngestService::class.java)
+    }
+}

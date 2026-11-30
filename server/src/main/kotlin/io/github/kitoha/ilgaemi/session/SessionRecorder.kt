@@ -1,0 +1,19 @@
+package io.github.kitoha.ilgaemi.session
+
+import java.time.Instant
+
+interface SessionRecorder {
+
+    fun record(activity: SessionActivity)
+}
+
+data class SessionActivity(
+    val sessionId: String,
+    val projectId: String,
+    val cwd: String,
+    val kind: Kind,
+    val source: String?,
+    val at: Instant,
+) {
+    enum class Kind { STARTED, PROMPTED, ENDED, OTHER }
+}
