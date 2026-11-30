@@ -19,12 +19,12 @@ class TaskKeyMigrationTest {
         get() = "jdbc:sqlite:${dir.resolve("migration.db")}"
 
     @Test
-    fun `fresh database applies V1 then V3 without a V2`() {
+    fun `fresh database applies V1, V3 and V4 without a V2`() {
         val result = flyway().migrate()
 
-        assertThat(result.migrationsExecuted).isEqualTo(2)
+        assertThat(result.migrationsExecuted).isEqualTo(3)
         connect().use { connection ->
-            assertThat(appliedVersions(connection)).containsExactly("1", "3")
+            assertThat(appliedVersions(connection)).containsExactly("1", "3", "4")
         }
     }
 

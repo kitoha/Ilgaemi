@@ -31,6 +31,7 @@ class HookController(
     fun receive(
         @PathVariable event: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestHeader(TASK_HEADER, required = false) requestedTask: String?,
         request: HttpServletRequest,
     ): ResponseEntity<String> {
         val latency = Timer.start(meterRegistry)
@@ -40,7 +41,7 @@ class HookController(
                 log.warn("hook {} ignored: body is larger than {} bytes", HookEvents.metricTag(event), maxBodyBytes)
                 HookIngestService.NO_DECISION
             } else {
-                hookIngestService.handle(event, authorization, body)
+                hookIngestService.handle(event, authorization, requestedTask, body)
             }
         } catch (failure: Exception) {
             log.error("hook {} failed; answering with no decision", HookEvents.metricTag(event), failure)
@@ -62,6 +63,7 @@ class HookController(
 
     private companion object {
         const val LATENCY_METRIC = "ilgaemi.hook.latency"
+        const val TASK_HEADER = "X-Ilgaemi-Task"
         val log = LoggerFactory.getLogger(HookController::class.java)
     }
 }
