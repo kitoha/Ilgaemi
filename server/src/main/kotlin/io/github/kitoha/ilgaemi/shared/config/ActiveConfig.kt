@@ -25,6 +25,10 @@ class ActiveConfig(properties: IlgaemiProperties) {
         current.set(Snapshot(projects, env, restartRequired, null))
     }
 
+    fun keepOnly(error: String, keep: (IlgaemiProperties.Project) -> Boolean) {
+        current.updateAndGet { it.copy(projects = it.projects.filter(keep), error = error) }
+    }
+
     fun fail(error: String) {
         current.updateAndGet { it.copy(error = error) }
     }

@@ -171,7 +171,7 @@ class ConfigReloaderTest {
         writeConfig(projects = listOf("gamma" to rootA, "alpha" to rootB))
         reloader.checkNow()
 
-        assertThat(activeConfig.snapshot().error).isNotBlank()
+        assertThat(activeConfig.snapshot().error).contains("다른 프로젝트가 이미 쓰는 루트예요").doesNotContain("SQLITE")
         assertThat(activeConfig.projects().map { it.name to it.root }).containsExactly("alpha" to rootA, "beta" to rootB)
         assertThat(projectRows()).containsExactly("alpha@$rootA", "beta@$rootB")
         assertThat(setupUpdates()).isEqualTo(1)
