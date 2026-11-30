@@ -1,0 +1,1192 @@
+{
+  "components" : {
+    "schemas" : {
+      "AnswerRequest" : {
+        "properties" : {
+          "text" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "BaseCommit" : {
+        "properties" : {
+          "commit" : {
+            "type" : "string"
+          },
+          "ref" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "commit" ],
+        "type" : "object"
+      },
+      "ChangedFile" : {
+        "properties" : {
+          "added" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "changedAfterVerification" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "deleted" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "path" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "binary", "path" ],
+        "type" : "object"
+      },
+      "Config" : {
+        "properties" : {
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "restartRequired" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "path", "restartRequired" ],
+        "type" : "object"
+      },
+      "Daemon" : {
+        "properties" : {
+          "port" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "port", "url" ],
+        "type" : "object"
+      },
+      "FileDiff" : {
+        "properties" : {
+          "path" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "path", "text", "truncated" ],
+        "type" : "object"
+      },
+      "Hooks" : {
+        "properties" : {
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "installed" : {
+            "type" : "boolean"
+          },
+          "missingEvents" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "installed", "missingEvents", "settingsPath" ],
+        "type" : "object"
+      },
+      "Inbox" : {
+        "properties" : {
+          "counts" : {
+            "additionalProperties" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskSummary"
+            },
+            "type" : "array"
+          },
+          "projectErrors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectError"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "counts", "items", "projectErrors" ],
+        "type" : "object"
+      },
+      "InstallHooksResponse" : {
+        "properties" : {
+          "added" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "backupPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "settingsPath" : {
+            "type" : "string"
+          },
+          "updated" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "added", "settingsPath", "updated" ],
+        "type" : "object"
+      },
+      "Project" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "problems" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "root" : {
+            "type" : "string"
+          },
+          "vault" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "problems", "root", "vault" ],
+        "type" : "object"
+      },
+      "ProjectError" : {
+        "properties" : {
+          "projectId" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "projectId", "reason" ],
+        "type" : "object"
+      },
+      "ProjectSummary" : {
+        "properties" : {
+          "counts" : {
+            "additionalProperties" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "nextTodo" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TaskLink"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "counts", "id", "total" ],
+        "type" : "object"
+      },
+      "Question" : {
+        "properties" : {
+          "options" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "options", "text" ],
+        "type" : "object"
+      },
+      "RebuildResult" : {
+        "properties" : {
+          "invalidDocuments" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "projects" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tasks" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "invalidDocuments", "projects", "tasks" ],
+        "type" : "object"
+      },
+      "RejectRequest" : {
+        "properties" : {
+          "category" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "SessionList" : {
+        "properties" : {
+          "sessions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SessionSummary"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "sessions" ],
+        "type" : "object"
+      },
+      "SessionSummary" : {
+        "properties" : {
+          "branch" : {
+            "type" : [ "string", "null" ]
+          },
+          "elapsedMillis" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "endedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "filesEditedWithoutTask" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lastEventAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lastTool" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ToolActivity"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : [ "string", "null" ]
+          },
+          "taskTitle" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "elapsedMillis", "filesEditedWithoutTask", "id", "lastEventAt", "projectId", "startedAt", "state" ],
+        "type" : "object"
+      },
+      "SetupReport" : {
+        "properties" : {
+          "config" : {
+            "$ref" : "#/components/schemas/Config"
+          },
+          "daemon" : {
+            "$ref" : "#/components/schemas/Daemon"
+          },
+          "hooks" : {
+            "$ref" : "#/components/schemas/Hooks"
+          },
+          "projects" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Project"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "config", "daemon", "hooks", "projects" ],
+        "type" : "object"
+      },
+      "SseEmitter" : {
+        "properties" : {
+          "timeout" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TaskDetail" : {
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "question" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Question"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "task" : {
+            "$ref" : "#/components/schemas/TaskSummary"
+          },
+          "transitions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TransitionView"
+            },
+            "type" : "array"
+          },
+          "tree" : {
+            "$ref" : "#/components/schemas/TreeComparison"
+          },
+          "verifications" : {
+            "items" : {
+              "$ref" : "#/components/schemas/VerificationView"
+            },
+            "type" : "array"
+          },
+          "waitingTasks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskLink"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "body", "task", "transitions", "tree", "verifications", "waitingTasks" ],
+        "type" : "object"
+      },
+      "TaskFileList" : {
+        "properties" : {
+          "base" : {
+            "$ref" : "#/components/schemas/BaseCommit"
+          },
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ChangedFile"
+            },
+            "type" : "array"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "repository" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          },
+          "tree" : {
+            "type" : "string"
+          },
+          "verifiedTree" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "base", "files", "projectId", "repository", "taskId", "tree" ],
+        "type" : "object"
+      },
+      "TaskLink" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ],
+        "type" : "object"
+      },
+      "TaskSummary" : {
+        "properties" : {
+          "deps" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TaskLink"
+            },
+            "type" : "array"
+          },
+          "docPath" : {
+            "type" : "string"
+          },
+          "documentError" : {
+            "type" : [ "string", "null" ]
+          },
+          "grade" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "waitingSince" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "required" : [ "deps", "docPath", "id", "projectId", "state", "title" ],
+        "type" : "object"
+      },
+      "ToolActivity" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "target" : {
+            "type" : [ "string", "null" ]
+          },
+          "tool" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "tool" ],
+        "type" : "object"
+      },
+      "TransitionView" : {
+        "properties" : {
+          "actor" : {
+            "type" : "string"
+          },
+          "at" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "from" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "to" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "actor", "at", "from", "to" ],
+        "type" : "object"
+      },
+      "TreeComparison" : {
+        "properties" : {
+          "current" : {
+            "type" : [ "string", "null" ]
+          },
+          "same" : {
+            "type" : "boolean"
+          },
+          "verified" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "same" ],
+        "type" : "object"
+      },
+      "VerificationView" : {
+        "properties" : {
+          "exitCode" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "finishedAt" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "grade" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "testCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "treeHash" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "grade", "id", "kind", "startedAt", "treeHash" ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/admin/install-hooks" : {
+      "post" : {
+        "operationId" : "installHooks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/admin/rebuild" : {
+      "post" : {
+        "operationId" : "rebuild",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RebuildResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "rebuild-controller" ]
+      }
+    },
+    "/api/ant/tasks/{id}/ask" : {
+      "post" : {
+        "operationId" : "ask",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "reason",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "option",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ant-controller" ]
+      }
+    },
+    "/api/ant/tasks/{id}/claim" : {
+      "post" : {
+        "operationId" : "claim",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ant-controller" ]
+      }
+    },
+    "/api/ant/tasks/{id}/done" : {
+      "post" : {
+        "operationId" : "done",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ant-controller" ]
+      }
+    },
+    "/api/ant/tasks/{id}/wait" : {
+      "post" : {
+        "operationId" : "wait",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "on",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "ant-controller" ]
+      }
+    },
+    "/api/inbox" : {
+      "get" : {
+        "operationId" : "inbox",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Inbox"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/projects" : {
+      "get" : {
+        "operationId" : "projects",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProjectSummary"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/projects/{id}/tasks" : {
+      "get" : {
+        "operationId" : "board",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/sessions" : {
+      "get" : {
+        "operationId" : "sessions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "session-controller" ]
+      }
+    },
+    "/api/setup" : {
+      "get" : {
+        "operationId" : "setup",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SetupReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "setup-controller" ]
+      }
+    },
+    "/api/stream" : {
+      "get" : {
+        "operationId" : "stream",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "stream-controller" ]
+      }
+    },
+    "/api/tasks/{id}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/answer" : {
+      "post" : {
+        "operationId" : "answer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnswerRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/files" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskFileList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-files-controller" ]
+      }
+    },
+    "/api/tasks/{id}/files/diff" : {
+      "get" : {
+        "operationId" : "diff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "path",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FileDiff"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-files-controller" ]
+      }
+    },
+    "/api/tasks/{id}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/hooks/{event}" : {
+      "post" : {
+        "operationId" : "receive",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "event",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Ilgaemi-Task",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "hook-controller" ]
+      }
+    }
+  }
+}
