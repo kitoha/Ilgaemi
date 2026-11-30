@@ -23,6 +23,8 @@ data class RecordCheck(
         }
 }
 
+data class RecordSummary(val solution: String?, val confirmation: String?, val commit: String?)
+
 object RecordFormat {
 
     private const val PROBLEM_HEADING = "문제"
@@ -31,6 +33,7 @@ object RecordFormat {
     private val fence = Regex("^\\s*(```|~~~)")
     private val listMarker = Regex("^\\s*(?:[-*+]|\\d+[.)])(?:\\s+\\[[ xX]\\])?(?:\\s+|$)")
     private val confirmation = Regex("^확인\\s*[:：]\\s*(.*)$")
+    private val commitSuffix = Regex("\\s*(?:[·,]\\s*)?커밋\\s+`?([0-9a-fA-F]{7,40})`?\\s*$")
 
     fun check(document: TaskDocument): RecordCheck {
         val sections = sectionsOf(document.body)
@@ -58,6 +61,14 @@ object RecordFormat {
         return RecordCheck(document.id, missing, details)
     }
 
+    fun summarize(document: TaskDocument): RecordSummary {
+        val lines = sectionsOf(document.body).filter { it.title == SOLUTION_HEADING }.flatMap { it.contentLines() }
+        val commit = lines.firstNotNullOfOrNull { commitSuffix.find(it)?.groupValues?.get(1) }
+        val solution = lines.firstOrNull { confirmation.matchEntire(it) == null }?.replace(commitSuffix, "")?.trim()
+        val confirmationText = lines.firstNotNullOfOrNull { confirmation.matchEntire(it)?.groupValues?.get(1)?.trim() }
+        return RecordSummary(solution?.ifEmpty { null }, confirmationText?.ifEmpty { null }, commit)
+    }
+
     private fun sectionsOf(body: String): List<Section> {
         val sections = mutableListOf<Section>()
         var current: Section? = null
@@ -83,6 +94,8 @@ object RecordFormat {
 
         private fun texts(): List<String> =
             lines.map { line -> line.replace(listMarker, "").replace("**", "").trim() }
+
+        fun contentLines(): List<String> = texts().filter { it.isNotEmpty() && !it.startsWith("#") }
 
         fun hasContent(): Boolean =
             texts().any { text -> text.isNotEmpty() && !text.startsWith("#") && confirmationText(text) != "" }

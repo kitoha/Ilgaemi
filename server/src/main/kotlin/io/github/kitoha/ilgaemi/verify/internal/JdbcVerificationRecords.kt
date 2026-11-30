@@ -1,5 +1,7 @@
 package io.github.kitoha.ilgaemi.verify.internal
 
+import io.github.kitoha.ilgaemi.verify.FinishedRun
+import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.VerificationRecord
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.slf4j.LoggerFactory
@@ -59,6 +61,27 @@ class JdbcVerificationRecords(
             .query { rs, _ -> rs.getString("task_id") to rs.getString("grade") }
             .list()
             .toMap()
+
+    override fun finishedRuns(projectId: String): Map<String, List<FinishedRun>> =
+        reader.sql(
+            """
+            select task_id, grade, output_tail, finished_at from verifications
+            where project_id = :projectId and task_id is not null and finished_at is not null
+            order by finished_at, id
+            """.trimIndent(),
+        )
+            .param("projectId", projectId)
+            .query { rs, _ ->
+                val grade = rs.getString("grade")
+                val reason = rs.getString("output_tail")
+                    ?.takeIf { grade == Grade.INSUFFICIENT.code }
+                    ?.substringBefore('\n')
+                    ?.trim()
+                    ?.ifEmpty { null }
+                rs.getString("task_id") to FinishedRun(rs.getLong("finished_at"), grade, reason)
+            }
+            .list()
+            .groupBy({ it.first }, { it.second })
 
     override fun currentTree(repository: Path): String? {
         if (!Files.isDirectory(repository)) return null
