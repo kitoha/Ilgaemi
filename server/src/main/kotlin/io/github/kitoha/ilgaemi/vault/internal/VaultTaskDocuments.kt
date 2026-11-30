@@ -9,6 +9,7 @@ import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultScan
+import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Component
@@ -26,17 +27,18 @@ class VaultTaskDocuments(
     private val locks: VaultLocks,
     private val writtenHashes: WrittenHashes,
     private val cache: TaskCache,
+    private val index: TaskPathIndex,
 ) : TaskDocuments {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun scan(projectId: String): VaultScan {
         val scan = scanner.scan(vaultRoot(projectId))
+        index.replaceAll(projectId, scan.tasks.associate { it.document.id to it.path })
         return VaultScan(scan.tasks.map { it.toStored() }, scan.invalid)
     }
 
-    override fun read(projectId: String, id: TaskId): StoredTaskDocument? =
-        scanner.find(vaultRoot(projectId), id)?.toStored()
+    override fun read(projectId: String, id: TaskId): StoredTaskDocument? = locate(projectId, id)?.toStored()
 
     override fun update(
         projectId: String,
@@ -44,9 +46,9 @@ class VaultTaskDocuments(
         expectedHash: String,
         change: (TaskDocument) -> TaskDocument,
     ): CasResult {
-        val root = vaultRoot(projectId)
+        vaultRoot(projectId)
         return locks.withLock(projectId) {
-            val current = scanner.find(root, id) ?: throw TaskDocumentNotFoundException(projectId, id)
+            val current = locate(projectId, id) ?: throw TaskDocumentNotFoundException(projectId, id)
             if (current.hash != expectedHash) return@withLock CasResult.Conflict(current.hash)
 
             val changed = change(current.document)
@@ -97,9 +99,23 @@ class VaultTaskDocuments(
         }
     }
 
-    private fun vaultRoot(projectId: String): Path =
-        activeConfig.projects().firstOrNull { it.name == projectId }?.vault
+    private fun locate(projectId: String, id: TaskId): VaultScanner.ScannedTask? {
+        val root = vaultRoot(projectId)
+        index.get(projectId, id)
+            ?.let { scanner.readTask(root, it) }
+            ?.takeIf { it.document.id == id }
+            ?.let { return it }
+        val found = scanner.find(root, id) ?: return null
+        index.put(projectId, id, found.path)
+        return found
+    }
+
+    private fun vaultRoot(projectId: String): Path {
+        val vault = activeConfig.projects().firstOrNull { it.name == projectId }?.vault
             ?: throw UnknownProjectException(projectId)
+        if (!Files.isDirectory(vault)) throw VaultUnavailableException(projectId, vault)
+        return vault
+    }
 
     private fun VaultScanner.ScannedTask.toStored() = StoredTaskDocument(document, hash, docPath)
 

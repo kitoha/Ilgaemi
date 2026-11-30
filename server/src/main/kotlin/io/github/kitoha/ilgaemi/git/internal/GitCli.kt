@@ -2,18 +2,28 @@ package io.github.kitoha.ilgaemi.git.internal
 
 import io.github.kitoha.ilgaemi.git.Git
 import io.github.kitoha.ilgaemi.git.GitCommandException
+import io.github.kitoha.ilgaemi.git.GitEnvironment
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 @Component
-class GitCli : Git {
+class GitCli internal constructor(private val inheritedEnvironment: Map<String, String>) : Git {
+
+    @Autowired
+    constructor() : this(System.getenv())
 
     override fun run(repository: Path, arguments: List<String>, environment: Map<String, String>): String {
         val process = ProcessBuilder(listOf("git") + arguments)
             .directory(repository.toFile())
-            .apply { environment().putAll(environment) }
+            .apply {
+                environment().clear()
+                environment().putAll(inheritedEnvironment)
+                GitEnvironment.clearRepositoryLocal(environment())
+                environment().putAll(environment)
+            }
             .start()
         process.outputStream.close()
         val standardOutput = CompletableFuture.supplyAsync({ process.inputStream.readAllBytes() }, Thread::startVirtualThread)

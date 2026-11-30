@@ -1,0 +1,39 @@
+package io.github.kitoha.ilgaemi.verify
+
+import java.nio.file.Path
+import java.time.Duration
+import java.time.Instant
+
+interface Verifier {
+
+    fun verify(request: VerificationRequest): Verification
+
+    fun currentGrade(projectId: String, repository: Path, kind: VerificationKind): Grade
+}
+
+data class VerificationRequest(
+    val projectId: String,
+    val repository: Path,
+    val kind: VerificationKind,
+    val deadline: Instant,
+    val taskId: String? = null,
+    val sessionId: String? = null,
+) {
+    companion object {
+        val STOP_HOOK_BUDGET: Duration = Duration.ofSeconds(540)
+
+        fun stopHookDeadline(receivedAt: Instant): Instant = receivedAt.plus(STOP_HOOK_BUDGET)
+    }
+}
+
+data class Verification(
+    val id: String,
+    val kind: VerificationKind,
+    val grade: Grade,
+    val treeHash: String,
+    val exitCode: Int?,
+    val testCount: Int?,
+    val elapsed: Duration?,
+    val reason: String?,
+    val reused: Boolean,
+)
