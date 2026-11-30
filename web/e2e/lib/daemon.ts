@@ -1,0 +1,163 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { findJava } from './java.ts'
+import type { Scenario } from './scenario.ts'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const repoRoot = resolve(here, '..', '..', '..')
+
+export interface RunningDaemon {
+  baseUrl: string
+  token: string
+  projectRoot: string
+  home: string
+  logFile: string
+  stop(): Promise<void>
+}
+
+export function findJar(): string {
+  const explicit = process.env.ILGAEMI_JAR
+  if (explicit) {
+    return explicit
+  }
+  const libs = join(repoRoot, 'server', 'build', 'libs')
+  const jar = existsSync(libs) ? readdirSync(libs).find((name) => name.endsWith('.jar') && !name.endsWith('-plain.jar')) : undefined
+  if (jar === undefined) {
+    throw new Error('실행할 jar가 없어요. 저장소 루트에서 ./gradlew build를 먼저 돌려 주세요 (ILGAEMI_JAR로 경로를 줄 수도 있어요).')
+  }
+  return join(libs, jar)
+}
+
+function utf8Locale(): string {
+  return process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const probe = createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      probe.close(() => {
+        resolvePort(port)
+      })
+    })
+  })
+}
+
+function git(directory: string, args: string[]): void {
+  execFileSync('git', args, { cwd: directory, stdio: 'ignore' })
+}
+
+export function prepareProject(scenario: Scenario, projectRoot: string): void {
+  const vault = join(projectRoot, 'vault', '업무')
+  mkdirSync(vault, { recursive: true })
+  for (const task of scenario.tasks) {
+    writeFileSync(
+      join(vault, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
+      ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, 'deps: []', '---', '', `# ${task.title}`, ''].join('\n'),
+    )
+  }
+  for (const session of Object.values(scenario.sessions)) {
+    const directory = join(projectRoot, session.dir)
+    mkdirSync(directory, { recursive: true })
+    git(directory, ['init', '--quiet', '-b', session.branch])
+  }
+}
+
+async function isHealthy(baseUrl: string): Promise<boolean> {
+  try {
+    return (await fetch(`${baseUrl}/actuator/health`)).ok
+  } catch {
+    return false
+  }
+}
+
+async function waitUntilHealthy(baseUrl: string, child: ChildProcess, logFile: string): Promise<void> {
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`서버가 일찍 끝났어요 (종료 코드 ${child.exitCode}). 로그: ${logFile}\n${readFileSync(logFile, 'utf8').slice(-2000)}`)
+    }
+    if (await isHealthy(baseUrl)) {
+      return
+    }
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  throw new Error(`서버가 90초 안에 뜨지 않았어요. 로그: ${logFile}`)
+}
+
+export async function startDaemon(scenario: Scenario, options: { logDirectory?: string } = {}): Promise<RunningDaemon> {
+  const java = findJava()
+  const jar = findJar()
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ilgaemi-e2e-')))
+  const home = join(base, 'home')
+  const projectRoot = join(base, 'project')
+  mkdirSync(join(home, '.ilgaemi'), { recursive: true })
+  mkdirSync(projectRoot, { recursive: true })
+  prepareProject(scenario, projectRoot)
+
+  const port = await freePort()
+  writeFileSync(
+    join(home, '.ilgaemi', 'config.yml'),
+    [
+      'ilgaemi:',
+      '  schema: 1',
+      `  port: ${port}`,
+      '  projects:',
+      `    - name: ${scenario.project.name}`,
+      `      root: ${projectRoot}`,
+      `      vault: ${join(projectRoot, 'vault')}`,
+      '',
+    ].join('\n'),
+  )
+
+  const logDirectory = options.logDirectory ?? base
+  mkdirSync(logDirectory, { recursive: true })
+  const logFile = join(logDirectory, 'server.log')
+  const log = createWriteStream(logFile)
+  const child = spawn(java, ['--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
+    cwd: base,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { PATH: process.env.PATH ?? '', LC_ALL: utf8Locale() },
+  })
+  child.stdout.pipe(log)
+  child.stderr.pipe(log)
+
+  const baseUrl = `http://127.0.0.1:${port}`
+  try {
+    await waitUntilHealthy(baseUrl, child, logFile)
+  } catch (failure) {
+    child.kill('SIGKILL')
+    throw failure
+  }
+
+  return {
+    baseUrl,
+    token: readFileSync(join(home, '.ilgaemi', 'hook-token'), 'utf8').trim(),
+    projectRoot,
+    home,
+    logFile,
+    async stop() {
+      if (child.exitCode === null) {
+        child.kill('SIGTERM')
+        await new Promise<void>((done) => {
+          const timer = setTimeout(() => {
+            child.kill('SIGKILL')
+          }, 15_000)
+          child.once('exit', () => {
+            clearTimeout(timer)
+            done()
+          })
+        })
+      }
+      log.end()
+      rmSync(base, { recursive: true, force: true, maxRetries: 3 })
+    },
+  }
+}

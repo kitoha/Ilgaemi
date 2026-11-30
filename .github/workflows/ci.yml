@@ -59,3 +59,20 @@ jobs:
         run: |
           pnpm --dir web gen:api
           git diff --exit-code -- web/src/api/openapi.json web/src/api/schema.d.ts
+
+      - name: Install Playwright browser
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web exec playwright install --with-deps chromium
+
+      - name: E2E
+        if: steps.web.outputs.exists == 'true'
+        run: pnpm --dir web e2e
+
+      - name: Upload E2E results
+        if: failure() && steps.web.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: web/e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
