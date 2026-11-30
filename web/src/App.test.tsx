@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -55,6 +55,27 @@ describe('앱 셸', () => {
     renderApp(appRoutes, '/')
 
     expect(await screen.findByRole('link', { name: /^세션\s*2$/ })).toBeInTheDocument()
+  })
+
+  it('업무 상세 자리 페이지도 사이드바 안에서 보이고 업무 ID를 보여준다', () => {
+    renderApp(appRoutes, '/projects/ilgaemi/tasks/T31')
+
+    expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'T31' })).toBeInTheDocument()
+    expect(screen.getByText('업무 상세는 준비 중이에요.')).toBeInTheDocument()
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
+  })
+
+  it('모르는 주소는 사이드바가 남은 채 찾을 수 없어요 화면을 보여준다', async () => {
+    const user = userEvent.setup()
+    renderApp(appRoutes, '/no/such/page')
+
+    expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '찾을 수 없어요' })).toBeInTheDocument()
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
+
+    await user.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '오늘 볼 것' }))
+    expect(screen.getByRole('heading', { name: '오늘 볼 것' })).toBeInTheDocument()
   })
 
   it('연결을 시작하기 전에는 연결 대기 중으로 보인다', () => {
