@@ -3,6 +3,7 @@ java = "25"
 kotlin = "2.4.21"
 spring-boot = "4.2.0"
 sqlite-jdbc = "3.54.1.0"
+spring-modulith = "2.2.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -14,6 +15,9 @@ spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-st
 jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" }
+spring-modulith-starter-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
