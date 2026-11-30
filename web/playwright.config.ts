@@ -13,5 +13,6 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    video: process.env.E2E_VIDEO === '1' ? { mode: 'on', size: { width: 1280, height: 800 } } : 'off',
   },
 })
