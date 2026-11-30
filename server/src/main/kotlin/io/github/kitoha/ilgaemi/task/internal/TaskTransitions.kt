@@ -1,0 +1,96 @@
+package io.github.kitoha.ilgaemi.task.internal
+
+import io.github.kitoha.ilgaemi.task.InvalidTransitionException
+import io.github.kitoha.ilgaemi.task.TaskChange
+import io.github.kitoha.ilgaemi.task.TaskCommands
+import io.github.kitoha.ilgaemi.task.TaskDocumentConflictException
+import io.github.kitoha.ilgaemi.task.TaskEvent
+import io.github.kitoha.ilgaemi.task.TaskState
+import io.github.kitoha.ilgaemi.task.TaskStateChanged
+import io.github.kitoha.ilgaemi.task.Transition
+import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
+import io.github.kitoha.ilgaemi.vault.CasResult
+import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
+import io.github.kitoha.ilgaemi.vault.TaskDocuments
+import io.github.kitoha.ilgaemi.vault.TaskId
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
+import org.springframework.stereotype.Service
+import java.time.Clock
+
+@Service
+class TaskTransitions(
+    private val documents: TaskDocuments,
+    private val transitionLog: TransitionLog,
+    private val clock: Clock,
+) : TaskCommands {
+
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    override fun apply(projectId: String, id: TaskId, event: TaskEvent): TaskChange =
+        applyWithReason(projectId, id, event, reasonOf(event))
+
+    override fun releaseDependentsOf(projectId: String, completed: TaskId): List<TaskId> {
+        val tasks = documents.scan(projectId).tasks.map { it.document }
+        val stateById = tasks.associate { it.id to TaskState.fromLabel(it.state) }
+        return tasks
+            .filter { stateById[it.id] == TaskState.WAITING && completed in it.deps }
+            .filter { waiting -> waiting.deps.all { stateById[it] == TaskState.DONE } }
+            .mapNotNull { waiting -> release(projectId, waiting.id, completed) }
+    }
+
+    private fun release(projectId: String, id: TaskId, completed: TaskId): TaskId? = try {
+        applyWithReason(projectId, id, TaskEvent.DepCompleted, "선행 $completed 완료")
+        id
+    } catch (exception: RuntimeException) {
+        log.warn("선행 {} 이(가) 끝났지만 {}/{} 의 선행 대기를 풀지 못했어요", completed, projectId, id, exception)
+        null
+    }
+
+    private fun applyWithReason(projectId: String, id: TaskId, event: TaskEvent, reason: String?): TaskChange {
+        repeat(MAX_ATTEMPTS) {
+            val stored = documents.read(projectId, id) ?: throw TaskDocumentNotFoundException(projectId, id)
+            val current = TaskState.fromLabel(stored.document.state)
+                ?: throw UnknownTaskStateException(id, stored.document.state)
+            val next = when (val transition = TaskStateMachine.transition(current, event)) {
+                is Transition.Rejected -> {
+                    log.info("업무 {}/{} 전이를 거부했어요: {} ({})", projectId, id, transition.why, event.actor.code)
+                    throw InvalidTransitionException(id, current, event, transition.why)
+                }
+                is Transition.To -> transition.next
+            }
+            if (next == current) return TaskChange.Kept(id, current)
+
+            when (val written = documents.update(projectId, id, stored.hash) { it.copy(state = next.label) }) {
+                is CasResult.Conflict -> return@repeat
+                is CasResult.Written -> {
+                    record(TaskStateChanged(projectId, id, current, next, event.actor, reason, clock.instant()))
+                    if (next == TaskState.DONE) releaseDependentsOf(projectId, id)
+                    return TaskChange.Moved(id, current, next, written.newHash)
+                }
+            }
+        }
+        throw TaskDocumentConflictException(id)
+    }
+
+    private fun record(change: TaskStateChanged) {
+        try {
+            transitionLog.record(change)
+        } catch (exception: DataAccessException) {
+            log.warn("업무 {}/{} 전이 기록을 남기지 못했어요. 문서는 바뀌었어요", change.projectId, change.taskId, exception)
+        }
+    }
+
+    private fun reasonOf(event: TaskEvent): String? = when (event) {
+        is TaskEvent.Ask -> event.reason
+        is TaskEvent.Wait -> "선행 ${event.on}"
+        is TaskEvent.Fail -> event.problem
+        is TaskEvent.Answer -> event.text
+        is TaskEvent.Reject -> event.reason
+        else -> null
+    }
+
+    companion object {
+        private const val MAX_ATTEMPTS = 3
+    }
+}
