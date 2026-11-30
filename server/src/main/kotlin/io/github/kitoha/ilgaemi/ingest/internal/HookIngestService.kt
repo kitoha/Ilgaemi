@@ -16,6 +16,7 @@ class HookIngestService(
     private val hookEventWriter: HookEventWriter,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
+    private val stopGate: StopGate,
 ) {
 
     fun handle(event: String, authorization: String?, requestedTask: String?, body: String): Map<String, Any> {
@@ -42,13 +43,15 @@ class HookIngestService(
                 starting = event == SESSION_START,
             ),
         )
-        hookEventWriter.write(event, payload, body, projectId, link, clock.instant())
-        return NO_DECISION
+        val receivedAt = clock.instant()
+        hookEventWriter.write(event, payload, body, projectId, link, receivedAt)
+        return if (event == STOP) stopGate.decide(payload.sessionId, payload.stopHookActive, receivedAt) else NO_DECISION
     }
 
     companion object {
         val NO_DECISION: Map<String, Any> = emptyMap()
         private const val SESSION_START = "SessionStart"
+        private const val STOP = "Stop"
         private val log = LoggerFactory.getLogger(HookIngestService::class.java)
     }
 }

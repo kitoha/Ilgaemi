@@ -26,7 +26,7 @@ sealed interface TaskEvent {
         override val label = "퇴근 선언"
     }
 
-    data object VerifyPassed : TaskEvent {
+    data class VerifyPassed(val note: String? = null) : TaskEvent {
         override val actor = Actor.SYSTEM
         override val label = "검증 통과"
     }
