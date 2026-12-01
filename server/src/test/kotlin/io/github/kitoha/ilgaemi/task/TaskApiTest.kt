@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.task
 
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
+import io.github.kitoha.ilgaemi.task.internal.DoneVerification
 import io.github.kitoha.ilgaemi.vault.RecordFormat
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
@@ -17,6 +18,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -53,6 +55,9 @@ class TaskApiTest {
 
     @MockitoSpyBean
     lateinit var streamHub: StreamHub
+
+    @MockitoBean
+    lateinit var doneVerification: DoneVerification
 
     private val httpClient: HttpClient = HttpClient.newHttpClient()
 
@@ -170,6 +175,7 @@ class TaskApiTest {
 
         assertThat(done.statusCode()).isEqualTo(200)
         assertThat(json(done)["state"].stringValue()).isEqualTo("진행 중")
+        verify(doneVerification).start("alpha", TaskId.of("T20"))
         assertProblem(postForm("/api/ant/tasks/T21/done", emptyMap()), 409, "/problems/invalid-transition")
     }
 

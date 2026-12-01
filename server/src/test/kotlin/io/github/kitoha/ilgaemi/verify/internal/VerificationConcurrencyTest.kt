@@ -87,6 +87,7 @@ class VerificationConcurrencyTest {
             {},
             Clock.systemUTC(),
             VerificationMetrics(meterRegistry),
+            git,
         )
     }
 

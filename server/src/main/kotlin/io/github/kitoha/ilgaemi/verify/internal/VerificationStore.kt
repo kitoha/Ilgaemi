@@ -15,6 +15,14 @@ data class CacheKey(
     val commandHash: String,
 )
 
+data class StoredVerification(
+    val id: String,
+    val key: CacheKey,
+    val grade: Grade,
+    val exitCode: Int?,
+    val testCount: Int?,
+)
+
 data class VerificationOwner(
     val projectId: String,
     val taskId: String?,
@@ -54,6 +62,53 @@ class VerificationStore(
             }
             .optional()
             .orElse(null)
+
+    fun hasPassedFor(key: CacheKey, taskId: String): Boolean =
+        writer.sql(
+            """
+            select count(*) from verifications
+            where repo_path = :repo and tree_hash = :tree and kind = :kind and command_hash = :command
+              and grade = :verified and finished_at is not null and task_id = :taskId
+            """.trimIndent(),
+        )
+            .withKey(key)
+            .param("verified", Grade.VERIFIED.code)
+            .param("taskId", taskId)
+            .query(Int::class.java)
+            .single() > 0
+
+    fun latestFinishedPerKind(projectId: String, taskId: String): List<StoredVerification> =
+        writer.sql(
+            """
+            select v.id, v.repo_path, v.tree_hash, v.kind, v.command_hash, v.grade, v.exit_code, v.test_count
+            from verifications v
+            where v.project_id = :projectId and v.task_id = :taskId and v.finished_at is not null
+              and v.id = (
+                select latest.id from verifications latest
+                where latest.project_id = v.project_id and latest.task_id = v.task_id and latest.kind = v.kind
+                  and latest.finished_at is not null
+                order by latest.finished_at desc, latest.id desc
+                limit 1
+              )
+            """.trimIndent(),
+        )
+            .param("projectId", projectId)
+            .param("taskId", taskId)
+            .query { rs, _ ->
+                StoredVerification(
+                    id = rs.getString("id"),
+                    key = CacheKey(
+                        rs.getString("repo_path"),
+                        rs.getString("tree_hash"),
+                        VerificationKind.entries.first { it.code == rs.getString("kind") },
+                        rs.getString("command_hash"),
+                    ),
+                    grade = Grade.ofCode(rs.getString("grade")),
+                    exitCode = rs.getInt("exit_code").takeUnless { rs.wasNull() },
+                    testCount = rs.getInt("test_count").takeUnless { rs.wasNull() },
+                )
+            }
+            .list()
 
     fun lastVerifiedTestCount(key: CacheKey, owner: VerificationOwner): Int? {
         val taskId = owner.taskId ?: return null
@@ -102,6 +157,10 @@ class VerificationStore(
         insert(id, key, owner, grade, at, finishedAt = at, outputTail = outputTail)
     }
 
+    fun insertPassedCopy(id: String, key: CacheKey, owner: VerificationOwner, exitCode: Int?, testCount: Int?, at: Instant, note: String) {
+        insert(id, key, owner, Grade.VERIFIED, at, finishedAt = at, outputTail = note, exitCode = exitCode, testCount = testCount)
+    }
+
     fun finish(id: String, grade: Grade, exitCode: Int?, testCount: Int?, outputTail: String, finishedAt: Instant) {
         writer.sql(
             """
@@ -142,15 +201,17 @@ class VerificationStore(
         startedAt: Instant,
         finishedAt: Instant?,
         outputTail: String?,
+        exitCode: Int? = null,
+        testCount: Int? = null,
     ) {
         writer.sql(
             """
             insert into verifications (
               id, project_id, task_id, session_id, repo_path, tree_hash, kind, command_hash,
-              grade, output_tail, started_at, finished_at
+              grade, exit_code, test_count, output_tail, started_at, finished_at
             ) values (
               :id, :projectId, :taskId, :sessionId, :repo, :tree, :kind, :command,
-              :grade, :outputTail, :startedAt, :finishedAt
+              :grade, :exitCode, :testCount, :outputTail, :startedAt, :finishedAt
             )
             """.trimIndent(),
         )
@@ -161,6 +222,8 @@ class VerificationStore(
             .param("sessionId", owner.sessionId)
             .param("grade", grade.code)
             .param("outputTail", outputTail)
+            .param("exitCode", exitCode)
+            .param("testCount", testCount)
             .param("startedAt", startedAt.toEpochMilli())
             .param("finishedAt", finishedAt?.toEpochMilli())
             .update()

@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -u
+
+home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
+host="127.0.0.1"
+
+usage() {
+  cat <<'USAGE'
+사용법: ilgaemi <명령> [인자]
+
+  start <업무ID> [claude 인자...]      업무를 정해 두고 claude를 실행해요
+  claim [--task ID]                     착수를 선언해요
+  ask "질문" [--option "선택지"]...     질문과 개미가 생각한 선택지를 보내요
+  wait <기다릴 업무ID> [--task ID]      다른 업무가 끝나기를 기다린다고 선언해요
+  done [--task ID]                      끝났다고 선언해요 (검증이 시작돼요)
+  install-hooks                         Claude 훅을 설치해요
+  open                                  화면을 브라우저로 열어요
+
+공통 옵션: --task ID (기본값은 ILGAEMI_TASK), --project 이름
+USAGE
+}
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+server_down() {
+  echo "일개미 서버가 꺼져 있어요. 서버를 켠 뒤 다시 시도해 주세요." >&2
+  exit 1
+}
+
+read_base_url() {
+  local port_file="$home_dir/port"
+  [ -r "$port_file" ] || server_down
+  local port
+  port="$(tr -d '[:space:]' < "$port_file")"
+  case "$port" in
+    '' | *[!0-9]*) server_down ;;
+  esac
+  printf 'http://%s:%s' "$host" "$port"
+}
+
+require_task_id() {
+  case "$1" in
+    T[0-9][0-9]*) ;;
+    *) fail "업무 ID는 T와 숫자 두 자리 이상이어야 해요: '$1'" ;;
+  esac
+  case "${1#T}" in
+    *[!0-9]*) fail "업무 ID는 T와 숫자 두 자리 이상이어야 해요: '$1'" ;;
+  esac
+}
+
+post() {
+  local token_name="$1"
+  local path="$2"
+  shift 2
+  local base_url
+  base_url="$(read_base_url)"
+  local token_file="$home_dir/$token_name"
+  local token=""
+  [ -r "$token_file" ] && token="$(tr -d '[:space:]' < "$token_file")"
+
+  local response status
+  response="$(
+    printf 'Authorization: Bearer %s\n' "$token" |
+      curl --silent --show-error --fail-with-body --max-time 30 \
+        --header @- --request POST "$@" "$base_url$path" 2>&1
+  )"
+  status=$?
+  if [ "$status" -eq 0 ]; then
+    printf '%s\n' "$response"
+    return 0
+  fi
+  case "$status" in
+    7 | 28 | 52 | 56) server_down ;;
+  esac
+  printf '%s\n' "$response" >&2
+  exit 1
+}
+
+declare_task() {
+  local action="$1"
+  shift
+  local task="${ILGAEMI_TASK:-}"
+  local project=""
+  local reason=""
+  local wait_on=""
+  local options=()
+  local positional=()
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --task) [ $# -ge 2 ] || fail "--task 뒤에 업무 ID가 필요해요"; task="$2"; shift 2 ;;
+      --project) [ $# -ge 2 ] || fail "--project 뒤에 프로젝트 이름이 필요해요"; project="$2"; shift 2 ;;
+      --option) [ $# -ge 2 ] || fail "--option 뒤에 선택지가 필요해요"; options+=("$2"); shift 2 ;;
+      -*) fail "알 수 없는 옵션이에요: $1" ;;
+      *) positional+=("$1"); shift ;;
+    esac
+  done
+
+  case "$action" in
+    ask)
+      [ "${#positional[@]}" -eq 1 ] || fail "질문을 하나 넣어 주세요: ilgaemi ask \"질문\" --option \"선택지\""
+      reason="${positional[0]}"
+      ;;
+    wait)
+      [ "${#positional[@]}" -eq 1 ] || fail "기다릴 업무 ID를 하나 넣어 주세요: ilgaemi wait T21"
+      wait_on="${positional[0]}"
+      require_task_id "$wait_on"
+      ;;
+    *)
+      [ "${#positional[@]}" -eq 0 ] || fail "필요 없는 인자예요: ${positional[0]}"
+      ;;
+  esac
+
+  [ -n "$task" ] || fail "업무를 알 수 없어요. --task ID를 쓰거나 ilgaemi start로 시작해 주세요."
+  require_task_id "$task"
+
+  local args=()
+  [ -n "$project" ] && args+=(--data-urlencode "project=$project")
+  [ -n "$reason" ] && args+=(--data-urlencode "reason=$reason")
+  [ -n "$wait_on" ] && args+=(--data-urlencode "on=$wait_on")
+  local option
+  for option in ${options[@]+"${options[@]}"}; do
+    args+=(--data-urlencode "option=$option")
+  done
+
+  post hook-token "/api/ant/tasks/$task/$action" ${args[@]+"${args[@]}"}
+}
+
+start_task() {
+  [ $# -ge 1 ] || fail "업무 ID가 필요해요: ilgaemi start T23"
+  local task="$1"
+  shift
+  require_task_id "$task"
+  command -v claude >/dev/null 2>&1 || fail "claude 명령을 찾을 수 없어요."
+  ILGAEMI_TASK="$task" exec claude "$@"
+}
+
+open_screen() {
+  local response url
+  response="$(post director-token "/api/auth/open-url")" || exit 1
+  url="$(printf '%s' "$response" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')"
+  [ -n "$url" ] || fail "일회용 주소를 받지 못했어요: $response"
+  if [ -n "${ILGAEMI_NO_BROWSER:-}" ]; then
+    printf '%s\n' "$url"
+    return 0
+  fi
+  if command -v open >/dev/null 2>&1; then
+    open "$url"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" >/dev/null 2>&1
+  else
+    printf '브라우저를 열 수 없어요. 아래 주소를 직접 열어 주세요 (2분 안에, 한 번만 써요):\n%s\n' "$url"
+    return 0
+  fi
+  echo "브라우저에서 일개미 화면을 열었어요."
+}
+
+command_name="${1:-}"
+[ $# -gt 0 ] && shift
+
+case "$command_name" in
+  start) start_task "$@" ;;
+  claim | ask | wait | done) declare_task "$command_name" "$@" ;;
+  install-hooks) post director-token "/api/admin/install-hooks" ;;
+  open) open_screen ;;
+  help | -h | --help | "") usage ;;
+  *) usage >&2; exit 1 ;;
+esac

@@ -5,7 +5,19 @@ import java.time.Instant
 interface SessionQuery {
 
     fun recentSessions(): List<SessionSummary>
+
+    fun stopGateState(sessionId: String): StopGateState?
+
+    fun lastWorkingDirectory(projectId: String, taskId: String): String?
 }
+
+data class StopGateState(
+    val sessionId: String,
+    val projectId: String,
+    val taskId: String?,
+    val cwd: String,
+    val stopBlocks: Int,
+)
 
 data class SessionSummary(
     val id: String,

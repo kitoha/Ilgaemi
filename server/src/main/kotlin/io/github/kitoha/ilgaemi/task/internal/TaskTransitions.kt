@@ -15,6 +15,7 @@ import io.github.kitoha.ilgaemi.vault.CasResult
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
+import io.github.kitoha.ilgaemi.verify.Verifier
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
@@ -25,6 +26,7 @@ class TaskTransitions(
     private val documents: TaskDocuments,
     private val transitionLog: TransitionLog,
     private val clock: Clock,
+    private val verifier: Verifier,
 ) : TaskCommands {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -68,12 +70,23 @@ class TaskTransitions(
                 is CasResult.Conflict -> return@repeat
                 is CasResult.Written -> {
                     record(TaskStateChanged(projectId, id, current, next, event.actor, reason, clock.instant()))
+                    if (event == TaskEvent.Approve) acceptTestCountBaseline(projectId, id)
                     if (next == TaskState.DONE) releaseDependentsOf(projectId, id)
                     return TaskChange.Moved(id, current, next, written.newHash)
                 }
             }
         }
         throw TaskDocumentConflictException(id)
+    }
+
+    private fun acceptTestCountBaseline(projectId: String, id: TaskId) {
+        try {
+            verifier.acceptTestCountBaseline(projectId, id.value).forEach { baseline ->
+                log.info("업무 {}/{} 승인으로 테스트 수 기준을 {}개로 다시 잡았어요", projectId, id, baseline.testCount)
+            }
+        } catch (exception: RuntimeException) {
+            log.warn("업무 {}/{} 는 승인됐지만 테스트 수 기준을 다시 잡지 못했어요", projectId, id, exception)
+        }
     }
 
     private fun checkWaitTarget(projectId: String, id: TaskId, on: TaskId) {
@@ -98,6 +111,7 @@ class TaskTransitions(
         is TaskEvent.Fail -> event.problem
         is TaskEvent.Answer -> event.text
         is TaskEvent.Reject -> event.reason
+        is TaskEvent.VerifyPassed -> event.note
         else -> null
     }
 

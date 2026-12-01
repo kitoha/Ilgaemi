@@ -5,6 +5,8 @@ import java.time.Instant
 interface SessionRecorder {
 
     fun record(activity: SessionActivity)
+
+    fun recordStopBlock(sessionId: String): Int
 }
 
 data class SessionActivity(
