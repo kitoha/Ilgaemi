@@ -97,20 +97,51 @@ class InboxAttentionTest {
         assertThat(attention).hasSize(1)
         assertThat(attention[0]["kind"].stringValue()).isEqualTo("disconnected")
         assertThat(attention[0]["sessionId"].stringValue()).isEqualTo("silent")
+        assertThat(attention[0]["reason"].stringValue()).isEqualTo("30분 넘게 아무 신호가 없어요.")
     }
 
     @Test
-    fun `a session that edited files without any task is reported because nothing can record it`() {
+    fun `tasks that stopped to ask, wait or because of a block are not missing a record`() {
+        listOf("질문 있음", "선행 대기", "막힘").forEachIndexed { index, state ->
+            val id = "T2$index"
+            writeTask(id, state, record = false)
+            insertSession("s$index", id, "ended", endedAgo = Duration.ofMinutes(5))
+        }
+
+        assertThat(attention()).isEmpty()
+    }
+
+    @Test
+    fun `a newer active session on the same task means the work goes on`() {
+        insertSession("ended", "T10", "ended", endedAgo = Duration.ofMinutes(20))
+        insertSession("continuing", "T10", "active", lastEventAgo = Duration.ofMinutes(1))
+
+        assertThat(attention()).isEmpty()
+    }
+
+    @Test
+    fun `an active session that started before the ended one does not hide it`() {
+        insertSession("long-running", "T10", "active", lastEventAgo = Duration.ofMinutes(1), startedAgo = Duration.ofHours(5))
+        insertSession("ended", "T10", "ended", endedAgo = Duration.ofMinutes(20))
+
+        assertThat(attention().map { it["sessionId"].stringValue() }).containsExactly("ended")
+    }
+
+    @Test
+    fun `a session that went silent long ago is no longer reported`() {
+        insertSession("stale", "T11", "active", lastEventAgo = Duration.ofDays(8))
+        insertSession("recent", "T11", "active", lastEventAgo = Duration.ofDays(2))
+
+        assertThat(attention().map { it["sessionId"].stringValue() }).containsExactly("recent")
+    }
+
+    @Test
+    fun `sessions without a task are the director's own and are never reported`() {
         insertSession("loose", null, "ended", endedAgo = Duration.ofMinutes(5))
         insertEdit("loose", "tu1", "/work/a.kt")
-        insertEdit("loose", "tu2", "/work/b.kt")
-        insertSession("reader", null, "ended", endedAgo = Duration.ofMinutes(6))
+        insertSession("quiet", null, "active", lastEventAgo = Duration.ofHours(2))
 
-        val attention = attention()
-
-        assertThat(attention.map { it["sessionId"].stringValue() }).containsExactly("loose")
-        assertThat(attention[0]["reason"].stringValue()).contains("2개")
-        assertThat(attention[0]["taskId"].isNull).isTrue()
+        assertThat(attention()).isEmpty()
     }
 
     private fun attention(): List<JsonNode> {
@@ -126,6 +157,7 @@ class InboxAttentionTest {
         state: String,
         endedAgo: Duration? = null,
         lastEventAgo: Duration? = null,
+        startedAgo: Duration? = null,
     ) {
         val now = Instant.now()
         val endedAt = endedAgo?.let { now.minus(it).toEpochMilli() }
@@ -139,7 +171,7 @@ class InboxAttentionTest {
             .param("id", id)
             .param("taskId", taskId)
             .param("state", state)
-            .param("startedAt", lastEventAt - 60_000)
+            .param("startedAt", startedAgo?.let { now.minus(it).toEpochMilli() } ?: (lastEventAt - 60_000))
             .param("lastEventAt", lastEventAt)
             .param("endedAt", endedAt)
             .update()
