@@ -35,7 +35,7 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
   const canSubmit = reason.trim() !== '' && !reject.isPending
 
   function submit() {
-    reject.mutate({ target: { projectId, taskId }, category, reason: reason.trim() }, { onSuccess: onClose })
+    reject.mutate({ target: { projectId, taskId }, input: { category, reason: reason.trim() } }, { onSuccess: onClose })
   }
 
   return (

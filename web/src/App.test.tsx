@@ -57,12 +57,13 @@ describe('앱 셸', () => {
     expect(await screen.findByRole('link', { name: /^세션\s*2$/ })).toBeInTheDocument()
   })
 
-  it('업무 상세 자리 페이지도 사이드바 안에서 보이고 업무 ID를 보여준다', () => {
+  it('업무 상세도 사이드바 안에서 보이고 불러오는 동안 업무 ID를 보여준다', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
     renderApp(appRoutes, '/projects/ilgaemi/tasks/T31')
 
     expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'T31' })).toBeInTheDocument()
-    expect(screen.getByText('업무 상세는 준비 중이에요.')).toBeInTheDocument()
+    expect(screen.getByText('불러오는 중이에요.')).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
   })
 
