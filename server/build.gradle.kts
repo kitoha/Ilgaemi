@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.spring.modulith.api)
     implementation(libs.ulid.creator)
+    implementation(libs.springdoc.openapi.webmvc)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(platform(libs.spring.modulith.bom))
