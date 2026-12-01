@@ -514,6 +514,8 @@ export interface components {
         TaskDetail: {
             body: string;
             question?: components["schemas"]["Question"] | null;
+            /** Format: int32 */
+            stopBlocks: number;
             task: components["schemas"]["TaskSummary"];
             transitions: components["schemas"]["TransitionView"][];
             tree: components["schemas"]["TreeComparison"];
@@ -576,6 +578,8 @@ export interface components {
             grade: string;
             id: string;
             kind: string;
+            outputTail?: string | null;
+            reason?: string | null;
             /** Format: int64 */
             startedAt: number;
             /** Format: int32 */

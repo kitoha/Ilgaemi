@@ -25,4 +25,6 @@ data class VerificationRecord(
     val testCount: Int?,
     val startedAt: Long,
     val finishedAt: Long?,
+    val outputTail: String? = null,
+    val reason: String? = null,
 )

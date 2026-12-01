@@ -110,6 +110,7 @@ data class TaskDetail(
     val transitions: List<TransitionView>,
     val verifications: List<VerificationView>,
     val tree: TreeComparison,
+    val stopBlocks: Int,
 )
 
 data class Question(val text: String, val options: List<String>)
@@ -131,6 +132,8 @@ data class VerificationView(
     val testCount: Int?,
     val startedAt: Long,
     val finishedAt: Long?,
+    val outputTail: String?,
+    val reason: String?,
 )
 
 data class TreeComparison(val verified: String?, val current: String?) {

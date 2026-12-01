@@ -127,11 +127,19 @@ class TaskReader(
             waitingTasks = snapshot.tasks.filter { id in it.document.deps }.map { it.link() },
             transitions = transitions(projectId, id.value),
             verifications = records.map {
-                VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
+                VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt, it.outputTail, it.reason)
             },
             tree = treeComparison(records),
+            stopBlocks = stopBlocks(projectId, id.value),
         )
     }
+
+    private fun stopBlocks(projectId: String, taskId: String): Int =
+        reader.sql("select coalesce(sum(stop_blocks), 0) from sessions where project_id = :projectId and task_id = :taskId")
+            .param("projectId", projectId)
+            .param("taskId", taskId)
+            .query(Int::class.java)
+            .single()
 
     private fun treeComparison(records: List<VerificationRecord>): TreeComparison {
         val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }

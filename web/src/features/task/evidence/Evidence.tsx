@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { describeError } from '../../../api/errors'
 import { useTaskDiff } from '../../../api/queries'
 import type { TaskDetail } from '../../board/columns'
+import { CopyButton } from '../../setup/CopyButton'
 import { formatMoment } from '../detail'
 import styles from '../TaskDetailPage.module.css'
+import { cleanOutput } from './output'
 import { parseDiff, skipMarkerLines, summarizeFiles, verificationRows } from './diff'
 import type { SkipMarker } from './useSkipMarkers'
 import type { ChangedFile, TaskFileList } from './types'
@@ -16,7 +18,7 @@ const gradeBadges: Record<string, { label: string; tone: string }> = {
   none: { label: '결과 없음', tone: 'neutral' },
 }
 
-export function VerificationCard({ records, now }: { records: TaskDetail['verifications']; now: Date }) {
+export function VerificationCard({ records, now, stopBlocks }: { records: TaskDetail['verifications']; now: Date; stopBlocks: number }) {
   const rows = verificationRows(records)
   return (
     <section className={styles.card} aria-labelledby="verification-title">
@@ -26,6 +28,11 @@ export function VerificationCard({ records, now }: { records: TaskDetail['verifi
         </h2>
         {rows.length === 0 ? null : <span className={styles.progress}>{rows.length}회</span>}
       </div>
+      {stopBlocks > 0 ? (
+        <p className={styles.runReason} data-tone="blocked">
+          Stop 관문이 퇴근을 막았어요 ({stopBlocks}회). 개미가 이어서 고쳤는지 확인해 주세요.
+        </p>
+      ) : null}
       {rows.length === 0 ? (
         <div className={styles.emptyBox}>
           <p className={styles.emptyTitle}>아직 검증하지 않았어요</p>
@@ -33,7 +40,9 @@ export function VerificationCard({ records, now }: { records: TaskDetail['verifi
         </div>
       ) : (
         <ul className={styles.runs}>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
+            const record = records[index]
+            const output = row.grade === 'verified' ? null : cleanOutput(record?.outputTail, record?.reason)
             const badge = row.finishedAt === null ? { label: '검증 중', tone: 'neutral' } : (gradeBadges[row.grade] ?? gradeBadges.none)
             return (
               <li key={row.id} className={styles.run}>
@@ -56,6 +65,17 @@ export function VerificationCard({ records, now }: { records: TaskDetail['verifi
                   )}
                   {row.tree === null ? null : <span className={styles.mono}>트리 {row.tree}</span>}
                 </p>
+                {record?.reason ? <p className={styles.runReason} data-tone="warn">{record.reason}</p> : null}
+                {output === null ? null : (
+                  <div className={styles.output}>
+                    <div className={styles.outputHead}>
+                      <span>출력 끝부분</span>
+                      {output.truncated ? <span>앞부분이 잘렸어요 (마지막 64KB)</span> : null}
+                      <CopyButton text={output.text} label="복사" />
+                    </div>
+                    <pre className={styles.outputBody} tabIndex={0} aria-label="검증 출력 끝부분">{output.text}</pre>
+                  </div>
+                )}
               </li>
             )
           })}

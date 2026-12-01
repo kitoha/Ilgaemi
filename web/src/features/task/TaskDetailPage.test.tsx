@@ -318,6 +318,19 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).getByText('트리 3f9a1c2')).toBeInTheDocument()
   })
 
+  it('실패한 검증은 이유와 출력 끝부분을, Stop 관문이 막은 횟수와 함께 보인다', async () => {
+    const records = [
+      { id: 'v1', kind: 'fast', grade: 'insufficient', treeHash: 'x', exitCode: 0, testCount: 10, startedAt: 1, finishedAt: 2, reason: '테스트 수가 12개에서 10개로 줄어듦', outputTail: '테스트 수가 12개에서 10개로 줄어듦\n\u001b[31mFAILED\u001b[0m 17 tests' },
+    ]
+    serveWithFiles({ ...detail({ verifications: records as TaskDetail['verifications'] }), stopBlocks: 2 }, [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText('Stop 관문이 퇴근을 막았어요 (2회). 개미가 이어서 고쳤는지 확인해 주세요.')).toBeInTheDocument()
+    expect(within(card).getByText('테스트 수가 12개에서 10개로 줄어듦')).toBeInTheDocument()
+    expect(within(card).getByLabelText('검증 출력 끝부분')).toHaveTextContent('FAILED 17 tests')
+  })
+
   it('검증한 기록이 없으면 빈 화면 문장을 보인다', async () => {
     serveWithFiles(detail({ verifications: [] }), [])
     renderDetail()

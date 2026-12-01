@@ -71,7 +71,7 @@ class TaskApiTest {
             vault.resolve("업무").deleteRecursively()
             Files.createDirectories(vault.resolve("업무"))
         }
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
     }
@@ -284,6 +284,29 @@ class TaskApiTest {
         val changed = getJson("/api/tasks/T20")
         assertThat(changed["tree"]["current"].stringValue()).isNotEqualTo(verifiedTree)
         assertThat(changed["tree"]["same"].booleanValue()).isFalse()
+    }
+
+    @Test
+    fun `detail carries the output tail, the insufficient reason and the stop blocks of the task's sessions`() {
+        writeTask(alphaVault, "T21", "리뷰 대기")
+        writeTask(alphaVault, "T22", "리뷰 대기")
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, output_tail, started_at, finished_at)
+            values ('v1', 'alpha', 'T21', '/nowhere', 't', 'full', 'c', 0, 'insufficient', :tail, 1, 2)
+            """.trimIndent(),
+        ).param("tail", "테스트 수가 12개에서 10개로 줄어듦\nBUILD OK").update()
+        listOf("s1" to "T21", "s2" to "T21", "s3" to "T22").forEach { (id, task) ->
+            jdbcClient.sql(
+                "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at, stop_blocks) values (:id, 'alpha', :task, '/', 'ended', 1, 1, 2)",
+            ).param("id", id).param("task", task).update()
+        }
+
+        val detail = getJson("/api/tasks/T21")
+
+        assertThat(detail["verifications"][0]["outputTail"].stringValue()).endsWith("BUILD OK")
+        assertThat(detail["verifications"][0]["reason"].stringValue()).isEqualTo("테스트 수가 12개에서 10개로 줄어듦")
+        assertThat(detail["stopBlocks"].intValue()).isEqualTo(4)
     }
 
     @Test

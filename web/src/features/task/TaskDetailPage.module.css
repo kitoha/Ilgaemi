@@ -865,3 +865,46 @@
 .linkButton:focus-visible {
   outline: 3px solid var(--color-focus);
 }
+
+.runReason {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-body-sm-size);
+}
+
+.runReason[data-tone='warn'] {
+  color: var(--status-warn-fg);
+}
+
+.runReason[data-tone='blocked'] {
+  color: var(--status-blocked-fg);
+}
+
+.output {
+  margin-top: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.outputHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md) 0;
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+}
+
+.outputHead > :last-child {
+  margin-left: auto;
+}
+
+.outputBody {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-md-size);
+  line-height: var(--text-mono-md-line);
+  white-space: pre-wrap;
+}
