@@ -16,16 +16,22 @@ class BriefingComposer(vault: Path) {
 
     fun compose(task: StoredTaskDocument?, source: String?): Briefing? {
         val root = vaultRoot ?: return null
-        val sections = linkedMapOf<String, String>()
-
-        readLimited(root, root.resolve(OVERVIEW_FILE), OVERVIEW_LIMIT)?.let { sections["개요"] = it }
-        if (task != null) {
-            sections["맡은 업무"] = taskSection(task)
-            val decisions = linkedDecisions(root, task)
-            if (decisions.isNotEmpty()) sections["연결된 결정"] = decisions.joinToString("\n\n")
-        }
+        val overview = readLimited(root, root.resolve(OVERVIEW_FILE), OVERVIEW_LIMIT)
+        val taskText = task?.let(::taskSection)
+        val linked = task?.let { linkedDecisions(root, it) }.orEmpty()
         val meetings = recentMeetings(root)
-        if (meetings.isNotEmpty()) sections["최근 회의록"] = meetings.joinToString("\n\n")
+
+        val fixed = listOfNotNull(overview, taskText)
+        var remaining = TOTAL_LIMIT - header(source).length - fixed.sumOf { it.length + SECTION_OVERHEAD }
+        val decisions = fit(linked.take(DECISION_COUNT), remaining, "연결된 결정", extraOmitted = linked.drop(DECISION_COUNT))
+        remaining -= decisions.sumOf { it.length + SECTION_OVERHEAD }.coerceAtLeast(0)
+        val meetingText = fit(meetings, remaining, "최근 회의록", extraOmitted = emptyList())
+
+        val sections = linkedMapOf<String, String>()
+        overview?.let { sections["개요"] = it }
+        taskText?.let { sections["맡은 업무"] = it }
+        if (decisions.isNotEmpty()) sections["연결된 결정"] = decisions.joinToString("\n\n")
+        if (meetingText.isNotEmpty()) sections["최근 회의록"] = meetingText.joinToString("\n\n")
 
         if (sections.isEmpty()) return null
         val body = sections.entries.mapIndexed { index, (title, content) -> "## ${index + 1}. $title\n\n$content" }
@@ -33,6 +39,29 @@ class BriefingComposer(vault: Path) {
             text = (listOf(header(source)) + body).joinToString("\n\n"),
             sections = sections.keys.toList(),
         )
+    }
+
+    private fun fit(entries: List<Entry>, budget: Int, label: String, extraOmitted: List<Entry>): List<String> {
+        val kept = mutableListOf<String>()
+        val omitted = extraOmitted.map { it.name }.toMutableList()
+        var left = budget - NOTE_RESERVE
+        entries.forEach { entry ->
+            val cost = entry.text.length + SEPARATOR
+            when {
+                cost <= left -> {
+                    kept += entry.text
+                    left -= cost
+                }
+                left >= MIN_TRUNCATED -> {
+                    kept += truncated(entry.text, left - SEPARATOR - TRUNCATION_NOTE_RESERVE, entry.location)
+                    left = 0
+                }
+                else -> omitted += entry.name
+            }
+        }
+        if (kept.isEmpty()) return emptyList()
+        if (omitted.isNotEmpty()) kept += "(${label} ${omitted.size}개는 길이 제한으로 담지 못했어요: ${omitted.joinToString(", ")})"
+        return kept
     }
 
     private fun header(source: String?): String =
@@ -49,13 +78,20 @@ class BriefingComposer(vault: Path) {
         return "### ${document.id.value} ${document.title}\n$facts\n\n$body"
     }
 
-    private fun linkedDecisions(root: Path, task: StoredTaskDocument): List<String> {
+    private fun linkedDecisions(root: Path, task: StoredTaskDocument): List<Entry> {
         val body = task.document.body
         return markdownFiles(root.resolve(DECISION_DIR))
             .filter { file -> isMentioned(file.fileName.toString().removeSuffix(".md"), body) }
-            .take(DECISION_COUNT)
-            .mapNotNull { file -> readLimited(root, file, DECISION_LIMIT)?.let { "### ${file.fileName.toString().removeSuffix(".md")}\n$it" } }
+            .mapNotNull { file -> entryOf(root, file, DECISION_LIMIT) }
     }
+
+    private fun entryOf(root: Path, file: Path, limit: Int): Entry? {
+        val name = file.fileName.toString().removeSuffix(".md")
+        val text = readLimited(root, file, limit) ?: return null
+        return Entry(name, "### $name\n$text", root.relativize(file).toString())
+    }
+
+    private class Entry(val name: String, val text: String, val location: String)
 
     private fun isMentioned(stem: String, body: String): Boolean {
         if (body.contains(stem)) return true
@@ -63,11 +99,11 @@ class BriefingComposer(vault: Path) {
         return Regex("결정[ /]*$number(?!\\d)").containsMatchIn(body)
     }
 
-    private fun recentMeetings(root: Path): List<String> =
+    private fun recentMeetings(root: Path): List<Entry> =
         markdownFiles(root.resolve(MEETING_DIR))
             .sortedByDescending { it.fileName.toString() }
             .take(MEETING_COUNT)
-            .mapNotNull { file -> readLimited(root, file, MEETING_LIMIT)?.let { "### ${file.fileName.toString().removeSuffix(".md")}\n$it" } }
+            .mapNotNull { file -> entryOf(root, file, MEETING_LIMIT) }
 
     private fun markdownFiles(directory: Path): List<Path> =
         try {
@@ -103,12 +139,18 @@ class BriefingComposer(vault: Path) {
         const val OVERVIEW_FILE = "00_개요.md"
         const val DECISION_DIR = "설계/결정"
         const val MEETING_DIR = "회의"
-        const val OVERVIEW_LIMIT = 4_000
-        const val TASK_LIMIT = 6_000
-        const val DECISION_LIMIT = 2_500
+        const val TOTAL_LIMIT = 9_000
+        const val OVERVIEW_LIMIT = 3_000
+        const val TASK_LIMIT = 4_000
+        const val DECISION_LIMIT = 1_500
         const val DECISION_COUNT = 3
-        const val MEETING_LIMIT = 2_500
+        const val MEETING_LIMIT = 1_500
         const val MEETING_COUNT = 2
+        const val SECTION_OVERHEAD = 30
+        const val SEPARATOR = 2
+        const val NOTE_RESERVE = 160
+        const val MIN_TRUNCATED = 300
+        const val TRUNCATION_NOTE_RESERVE = 120
         const val DEFAULT_INTRO = "새 세션이 시작됐어요."
         val INTRO_BY_SOURCE = mapOf(
             "startup" to "새 세션이 시작됐어요.",

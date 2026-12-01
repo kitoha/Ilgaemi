@@ -88,6 +88,46 @@ class BriefingComposerTest {
     }
 
     @Test
+    fun `a vault filled to every limit stays within the total limit and keeps the order`() {
+        write("00_개요.md", "개요".repeat(5_000))
+        (1..5).forEach { write("설계/결정/00$it-d.md", "결정$it ".repeat(2_000)) }
+        (1..4).forEach { write("회의/2026-12-0$it-m.md", "회의$it ".repeat(2_000)) }
+        val body = "# T23 업무\n\n" + (1..5).joinToString(" ") { "00$it-d" } + "\n" + "본문 ".repeat(5_000)
+
+        val briefing = composer.compose(task("T23", body), "startup")!!
+
+        assertThat(briefing.text.length).isLessThanOrEqualTo(9_000)
+        assertThat(briefing.sections).containsExactly("개요", "맡은 업무", "연결된 결정")
+        assertThat(briefing.text).contains("개요개요", "본문 본문", "결정1 결정1")
+        assertThat(briefing.text).containsPattern("연결된 결정 \\d+개는 길이 제한으로 담지 못했어요")
+    }
+
+    @Test
+    fun `meetings give way before decisions when the budget runs out`() {
+        write("00_개요.md", "개".repeat(2_900))
+        write("설계/결정/001-d.md", "결정".repeat(700))
+        write("회의/2026-12-01-m.md", "회의".repeat(700))
+        val body = "# T23 업무\n\n001-d\n" + "본".repeat(3_900)
+
+        val briefing = composer.compose(task("T23", body), "startup")!!
+
+        assertThat(briefing.text.length).isLessThanOrEqualTo(9_000)
+        assertThat(briefing.sections).contains("연결된 결정")
+        assertThat(briefing.text).contains("결정".repeat(700))
+        assertThat(briefing.text).doesNotContain("회의".repeat(700))
+    }
+
+    @Test
+    fun `decisions beyond the count limit are named in a note`() {
+        (1..5).forEach { write("설계/결정/00$it-d.md", "내용$it") }
+
+        val briefing = composer.compose(task("T23", (1..5).joinToString(" ") { "00$it-d" }), "startup")!!
+
+        assertThat(briefing.text).contains("연결된 결정 2개는 길이 제한으로 담지 못했어요").contains("004-d", "005-d")
+        assertThat(briefing.text).contains("내용1", "내용2", "내용3").doesNotContain("내용4")
+    }
+
+    @Test
     fun `files outside the vault are not read through links`() {
         val outside = Files.createTempFile("secret", ".md")
         Files.writeString(outside, "비밀")
