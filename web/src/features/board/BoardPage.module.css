@@ -386,3 +386,32 @@
   background: var(--status-blocked-fg);
   color: var(--color-card);
 }
+
+.problems {
+  margin-bottom: var(--space-lg);
+}
+
+.problemsHint {
+  margin-bottom: var(--space-sm);
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+}
+
+.problemCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-sm-size);
+  overflow-wrap: anywhere;
+}

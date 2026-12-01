@@ -1,6 +1,7 @@
 import { Link, Navigate } from 'react-router'
 import { isApiError } from '../../api/client'
 import { useInbox, useProjects, useSessions, useSetup } from '../../api/queries'
+import { ErrorState } from '../../ui/ErrorState'
 import { formatAgo } from '../sessions/format'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
@@ -151,9 +152,7 @@ export function HomePage() {
     return (
       <section>
         <h1 className={styles.title}>오늘 볼 것</h1>
-        <p className={styles.notice} role="alert">
-          {unreachableMessage(inbox.error)}
-        </p>
+        <ErrorState title="오늘 볼 것을 불러오지 못했어요" message={unreachableMessage(inbox.error)} onRetry={() => void inbox.refetch()} />
       </section>
     )
   }

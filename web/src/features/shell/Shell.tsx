@@ -8,6 +8,7 @@ import { readSessions } from '../sessions/grouping'
 import { useShellBanner, type Banner } from './banners'
 import { BannerStrip } from './BannerStrip'
 import { DetailBar } from './DetailBar'
+import { useHooksOffBanner } from './hooksBanner'
 import { firstProjectId, readLastProjectId, rememberProjectId } from './lastProject'
 import { Sidebar, type MenuId } from './Sidebar'
 import styles from './Shell.module.css'
@@ -57,6 +58,8 @@ export function Shell() {
     sidebarCounts.tasks = currentProject.total
   }
 
+  const onSetupPage = useMatch('/setup') !== null
+  useShellBanner(useHooksOffBanner(!onSetupPage))
   useShellBanner(useMemo(() => (updateAvailable ? updateBanner(() => window.location.reload()) : null), [updateAvailable]))
 
   return (

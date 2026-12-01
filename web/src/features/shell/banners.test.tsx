@@ -68,6 +68,51 @@ describe('경고 띠', () => {
     expect(screen.getByText('훅이 꺼져 있어요.')).toBeInTheDocument()
   })
 
+  it('문구가 바뀌어 다시 등록돼도 닫은 띠는 되살아나지 않는다', async () => {
+    const user = userEvent.setup()
+    function Rewording() {
+      const [message, setMessage] = useState('저장 공간이 부족해요.')
+      return (
+        <BannerProvider>
+          <BannerStrip />
+          <Source banner={{ id: 'disk-full', tone: 'warn', message }} />
+          <button type="button" onClick={() => setMessage('저장 공간이 아주 부족해요.')}>
+            문구 바꾸기
+          </button>
+        </BannerProvider>
+      )
+    }
+    render(<Rewording />)
+
+    await user.click(screen.getByRole('button', { name: '알림 닫기' }))
+    await user.click(screen.getByRole('button', { name: '문구 바꾸기' }))
+
+    expect(screen.queryByText('저장 공간이 아주 부족해요.')).not.toBeInTheDocument()
+    expect(screen.queryByText('저장 공간이 부족해요.')).not.toBeInTheDocument()
+  })
+
+  it('문구가 바뀌면 열려 있는 띠에는 새 문구가 보인다', async () => {
+    const user = userEvent.setup()
+    function Rewording() {
+      const [message, setMessage] = useState('저장 공간이 부족해요.')
+      return (
+        <BannerProvider>
+          <BannerStrip />
+          <Source banner={{ id: 'disk-full', tone: 'warn', message }} />
+          <button type="button" onClick={() => setMessage('저장 공간이 아주 부족해요.')}>
+            문구 바꾸기
+          </button>
+        </BannerProvider>
+      )
+    }
+    render(<Rewording />)
+
+    await user.click(screen.getByRole('button', { name: '문구 바꾸기' }))
+
+    expect(screen.getByText('저장 공간이 아주 부족해요.')).toBeInTheDocument()
+    expect(screen.queryByText('저장 공간이 부족해요.')).not.toBeInTheDocument()
+  })
+
   it('행동 버튼을 누르면 등록한 함수를 부른다', async () => {
     const user = userEvent.setup()
     const onAction = vi.fn()
