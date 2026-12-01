@@ -24,12 +24,14 @@ function currentTree(directory: string): string {
 function seedVerifiedRun(): void {
   const database = new DatabaseSync(join(daemon.home, '.ilgaemi', 'ilgaemi.db'))
   database.exec('pragma busy_timeout = 5000')
-  database
-    .prepare(
+  const insert = database.prepare(
       `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
-       values ('e2e-v1', 'demo', 'T09', ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
-    )
-    .run(repository, currentTree(repository))
+       values (?, 'demo', ?, ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
+  )
+  const tree = currentTree(repository)
+  for (const taskId of ['T09', 'T10']) {
+    insert.run(`e2e-${taskId}`, taskId, repository, tree)
+  }
   database.close()
 }
 
@@ -88,8 +90,11 @@ test.beforeAll(async () => {
   mkdirSync(repository, { recursive: true })
   execFileSync('git', ['init', '--quiet'], { cwd: repository })
   writeFileSync(join(repository, 'work.txt'), 'done')
+  mkdirSync(join(repository, 'src'), { recursive: true })
+  writeFileSync(join(repository, 'src', 'SseStreamTest.kt'), ['class SseStreamTest {', '    @Test', '    @Disabled("나중에")', '    fun reconnects() {}', '}', ''].join('\n'))
   seedVerifiedRun()
   writeDocument('T09', ['id: T09', 'schema: 1', 'state: 리뷰 대기', 'role: 백엔드', 'deps: [T07]'], reviewBody)
+  writeDocument('T10', ['id: T10', 'schema: 1', 'state: 리뷰 대기', 'role: 백엔드', 'deps: [T07]'], ['# 세션과 업무 연결', '', '## 문제', '- 세션이 어느 업무인지 모른다.'])
   writeDocument('T12', ['id: T12', 'schema: 1', 'state: 질문 있음', 'role: 백엔드', 'deps: [T07]'], questionBody)
 })
 
@@ -107,10 +112,14 @@ test.afterEach(async ({}, testInfo) => {
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`업무 상세 스크린샷 (${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1700 })
     await page.emulateMedia({ colorScheme })
 
     await page.goto(await daemon.openUrl('/projects/demo/tasks/T09'))
     await expect(page.getByText(/검증한 트리와 지금 트리가 같아요/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '변경 파일' }).getByText(/파일 2개/)).toBeVisible()
+    await page.getByRole('button', { name: /SseStreamTest\.kt/ }).click()
+    await expect(page.getByRole('group', { name: /SseStreamTest\.kt 변경 내용/ })).toBeVisible()
     await page.screenshot({ path: join(screenshotsDirectory, `task-detail-review-${colorScheme}.png`), fullPage: true })
 
     await page.goto(await daemon.openUrl('/projects/demo/tasks/T12'))
@@ -155,4 +164,40 @@ test('검증됨이고 트리가 같은 업무를 상세에서 승인하면 완�
   await expect(page.getByRole('button', { name: '승인' })).toHaveCount(0)
   await expect(page.getByText('완료', { exact: true }).first()).toBeVisible()
   expect(readFileSync(documentPath('T09'), 'utf8')).toContain('state: 완료')
+})
+
+test('변경 파일을 펼칠 때만 diff를 읽고 건너뛰기 표식이 추가된 줄을 보여 준다', async ({ page }) => {
+  const diffRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/files/diff')) {
+      diffRequests.push(request.url())
+    }
+  })
+  await page.goto(await daemon.openUrl('/projects/demo/tasks/T10'))
+
+  const files = page.getByRole('region', { name: '변경 파일' })
+  await expect(files.getByText(/파일 2개/)).toBeVisible()
+  await expect(page.getByText(/건너뛰기 표식이 추가됐어요/)).toBeVisible()
+  expect(diffRequests.some((url) => url.includes('work.txt'))).toBe(false)
+
+  await page.getByRole('button', { name: '그 줄 보기' }).click()
+  await expect(files.getByText('건너뛰기 추가됨')).toBeVisible()
+  await expect(files.getByRole('group', { name: /SseStreamTest\.kt 변경 내용/ })).toContainText('@Disabled("나중에")')
+  expect(diffRequests.some((url) => url.includes('work.txt'))).toBe(false)
+})
+
+test('검증한 뒤 파일이 바뀌면 승인을 끄고 검증 뒤 바뀜을 표시하며 다시 검증을 시작할 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1700 })
+  writeFileSync(join(repository, 'work.txt'), 'changed after verification')
+  await page.goto(await daemon.openUrl('/projects/demo/tasks/T10'))
+
+  await expect(page.getByRole('button', { name: '승인' })).toBeDisabled()
+  await expect(page.getByText(/검증한 뒤 파일 1개가 바뀌었어요/)).toBeVisible()
+  await expect(page.getByRole('region', { name: '변경 파일' }).getByText('검증 뒤 바뀜')).toBeVisible()
+  await page.screenshot({ path: join(screenshotsDirectory, 'task-detail-cannot-approve.png'), fullPage: true })
+
+  await page.getByRole('button', { name: '다시 검증' }).click()
+
+  await expect(page.getByRole('button', { name: '검증 시작함' })).toBeDisabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

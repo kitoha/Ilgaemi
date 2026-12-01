@@ -27,8 +27,10 @@ const reviewBody = [
   '- [ ] 계약 테스트',
 ].join('\n')
 
-function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question'] } = {}): TaskDetail {
-  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null } = overrides
+const defaultVerifications = [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }] as TaskDetail['verifications']
+
+function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question']; verifications?: TaskDetail['verifications'] } = {}): TaskDetail {
+  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null, verifications = defaultVerifications } = overrides
   return {
     task: {
       projectId: 'ilgaemi',
@@ -45,7 +47,7 @@ function detail(overrides: { state?: string; grade?: string | null; same?: boole
     question,
     waitingTasks: [{ id: 'T10', title: null, state: null }],
     transitions: [{ from: '할 일', to: '진행 중', actor: 'ant', reason: null, at: 1_000 }],
-    verifications: [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }],
+    verifications,
     tree: { verified: '3f9a1c2d', current: same ? '3f9a1c2d' : 'ffffffff', same },
   } as TaskDetail
 }
@@ -73,6 +75,9 @@ function serve(initial: TaskDetail, handlers: Record<string, () => Response> = {
         return Promise.resolve(
           new Response(JSON.stringify({ sessions: [{ id: '7f3a2c9999', projectId: 'ilgaemi', state: 'ended', taskId: 'T09', branch: 'ilgaemi/T09', startedAt: '2026-12-01T00:00:00Z' }] })),
         )
+      }
+      if (url.startsWith('/api/tasks/T09/files')) {
+        return Promise.resolve(new Response(JSON.stringify({ projectId: 'ilgaemi', taskId: 'T09', files: [] })))
       }
       if (url.startsWith('/api/tasks/T09')) {
         return Promise.resolve(new Response(JSON.stringify(server.current)))
@@ -256,5 +261,123 @@ describe('업무 상세', () => {
 
     expect(await screen.findByRole('heading', { name: '이 업무를 찾을 수 없어요' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '보드로 돌아가기' })).toHaveAttribute('href', '/projects/ilgaemi/board')
+  })
+})
+
+describe('검증 기록과 변경 파일', () => {
+  const diffText = ['diff --git a/SseStreamTest.kt b/SseStreamTest.kt', '@@ -40,6 +40,7 @@ class SseStreamTest(', '     @Test', '+    @Disabled("나중에")', '     fun x() {'].join('\n')
+  const fileList = {
+    projectId: 'ilgaemi',
+    taskId: 'T09',
+    repository: '/r',
+    base: { commit: 'abc', ref: 'main' },
+    tree: 'bbb',
+    verifiedTree: 'aaa',
+    files: [
+      { path: 'server/src/test/SseStreamTest.kt', added: 12, deleted: 1, binary: false, changedAfterVerification: false },
+      { path: 'server/src/main/SseHub.kt', added: 48, deleted: 0, binary: false, changedAfterVerification: true },
+      { path: 'logo.png', added: null, deleted: null, binary: true, changedAfterVerification: false },
+    ],
+  }
+
+  function serveWithFiles(initial: TaskDetail, requests: string[]) {
+    serve(initial)
+    const base = vi.mocked(fetch).getMockImplementation()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        requests.push(`${init?.method ?? 'GET'} ${url}`)
+        if (url.startsWith('/api/tasks/T09/files/diff')) {
+          return Promise.resolve(new Response(JSON.stringify({ path: 'x', text: diffText, truncated: false })))
+        }
+        if (url.startsWith('/api/tasks/T09/files')) {
+          return Promise.resolve(new Response(JSON.stringify(fileList)))
+        }
+        if (url.startsWith('/api/tasks/T09/verify')) {
+          return Promise.resolve(new Response(null, { status: 202 }))
+        }
+        return base?.(url, init) ?? Promise.resolve(new Response('{}'))
+      }),
+    )
+  }
+
+  it('검증 기록에 종류·결과·소요 시간·테스트 수 변화·트리를 보인다', async () => {
+    const records = [
+      { id: 'v2', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 1_000, finishedAt: 73_000 },
+      { id: 'v1', kind: 'full', grade: 'failed', treeHash: 'b70e44d1', exitCode: 1, testCount: 12, startedAt: 500, finishedAt: 800 },
+    ]
+    serveWithFiles(detail({ verifications: records as TaskDetail['verifications'] }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText('2회')).toBeInTheDocument()
+    expect(within(card).getByText('통과')).toBeInTheDocument()
+    expect(within(card).getByText('실패')).toBeInTheDocument()
+    expect(within(card).getByText('1분 12초')).toBeInTheDocument()
+    expect(within(card).getByText('테스트 18개 (+6)')).toBeInTheDocument()
+    expect(within(card).getByText('트리 3f9a1c2')).toBeInTheDocument()
+  })
+
+  it('검증한 기록이 없으면 빈 화면 문장을 보인다', async () => {
+    serveWithFiles(detail({ verifications: [] }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText('아직 검증하지 않았어요')).toBeInTheDocument()
+    expect(within(card).getByText('개미가 퇴근하거나 Stop 관문이 돌면 결과가 남아요.')).toBeInTheDocument()
+  })
+
+  it('변경 파일 합계와 검증 뒤 바뀜 표시를 보이고 diff는 펼칠 때만 읽는다', async () => {
+    const user = userEvent.setup()
+    const requests: string[] = []
+    serveWithFiles(detail({ grade: 'verified', same: false }), requests)
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '변경 파일' })
+    expect(await within(card).findByText('+60')).toBeInTheDocument()
+    expect(within(card).getByText(/파일 3개/)).toBeInTheDocument()
+    expect(within(card).getByText('검증 뒤 바뀜')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('검증한 뒤 파일 1개가 바뀌었어요')
+
+    const before = requests.filter((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt')).length
+    expect(before).toBe(0)
+    await user.click(within(card).getByRole('button', { name: /SseHub\.kt/ }))
+    expect(await within(card).findByRole('group', { name: /SseHub\.kt 변경 내용/ })).toBeInTheDocument()
+    expect(requests.some((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt'))).toBe(true)
+  })
+
+  it('diff에 건너뛰기 표식이 추가됐으면 경고하고 그 줄 보기로 파일을 펼친다', async () => {
+    const user = userEvent.setup()
+    serveWithFiles(detail(), [])
+    renderDetail()
+
+    const alertRow = await screen.findByText(/건너뛰기 표식이 추가됐어요/)
+    expect(alertRow).toHaveTextContent('SseStreamTest.kt 41번 줄')
+    await user.click(screen.getByRole('button', { name: '그 줄 보기' }))
+
+    const card = screen.getByRole('region', { name: '변경 파일' })
+    expect(await within(card).findByText('건너뛰기 추가됨')).toBeInTheDocument()
+    expect(within(card).getAllByText('건너뛰기 추가')[0]).toBeInTheDocument()
+  })
+
+  it('승인할 수 없을 때 다시 검증을 누르면 검증을 시작하고 버튼이 잠긴다', async () => {
+    const user = userEvent.setup()
+    const requests: string[] = []
+    serveWithFiles(detail({ grade: 'insufficient' }), requests)
+    renderDetail()
+
+    await user.click(await screen.findByRole('button', { name: '다시 검증' }))
+
+    expect(await screen.findByRole('button', { name: '검증 시작함' })).toBeDisabled()
+    expect(requests).toContain('POST /api/tasks/T09/verify?project=ilgaemi')
+    expect(screen.getByText('전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.')).toBeInTheDocument()
+  })
+
+  it('승인할 수 있을 때는 다시 검증 버튼을 보이지 않는다', async () => {
+    serveWithFiles(detail(), [])
+    renderDetail()
+
+    await screen.findByRole('button', { name: '승인' })
+    expect(screen.queryByRole('button', { name: '다시 검증' })).not.toBeInTheDocument()
   })
 })
