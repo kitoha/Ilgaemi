@@ -3,7 +3,11 @@ import { apiFetch } from '../../api/client'
 import { queryKeys } from '../../api/queries'
 import type { TaskDetail } from './columns'
 
-export const rejectCategories = ['테스트 부족', '완료 기준 미충족', '설계와 다름'] as const
+export const rejectCategories = [
+  { code: 'test-missing', label: '테스트 부족' },
+  { code: 'criteria-unmet', label: '완료 기준 미충족' },
+  { code: 'design-mismatch', label: '설계와 다름' },
+] as const
 
 interface DecisionTarget {
   projectId: string

@@ -48,15 +48,15 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
         <div className={styles.chips} role="group" aria-label="자주 쓰는 사유">
           {rejectCategories.map((item) => (
             <button
-              key={item}
+              key={item.code}
               type="button"
               className={styles.chip}
-              aria-pressed={category === item}
+              aria-pressed={category === item.code}
               onClick={() => {
-                setCategory(category === item ? null : item)
+                setCategory(category === item.code ? null : item.code)
               }}
             >
-              {item}
+              {item.label}
             </button>
           ))}
         </div>

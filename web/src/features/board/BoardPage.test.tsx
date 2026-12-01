@@ -133,7 +133,7 @@ describe('업무 보드', () => {
     expect(submit).toBeEnabled()
     await user.click(submit)
 
-    await waitFor(() => expect(calls.reject).toEqual([{ category: '테스트 부족', reason: '실패 경로 테스트가 없어요' }]))
+    await waitFor(() => expect(calls.reject).toEqual([{ category: 'test-missing', reason: '실패 경로 테스트가 없어요' }]))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
