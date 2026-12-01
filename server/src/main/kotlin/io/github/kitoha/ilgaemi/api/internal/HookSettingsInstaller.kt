@@ -111,18 +111,36 @@ class HookSettingsInstaller(
         return entries.filterIsInstance<ObjectNode>().filter { it.isIlgaemiHook(event) }
     }
 
-    private fun ObjectNode.isIlgaemiHook(event: String): Boolean =
-        get("type")?.asString() == "http" &&
-            get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
+    private fun ObjectNode.isIlgaemiHook(event: String): Boolean = when (get("type")?.asString()) {
+        "http" -> get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
+        "command" -> usesCommandHook(event) &&
+            get("command")?.asString()?.let { it.contains(LOCAL_HOOK_PREFIX) && it.contains("/hooks/$event'") } == true
+        else -> false
+    }
+
+    private fun usesCommandHook(event: String) = event == SESSION_START_EVENT
 
     private fun isCurrent(hook: ObjectNode, event: String): Boolean =
-        hook.get("url")?.asString() == hookUrl(event) &&
+        if (usesCommandHook(event)) isCurrentCommandHook(hook, event) else isCurrentHttpHook(hook, event)
+
+    private fun isCurrentCommandHook(hook: ObjectNode, event: String): Boolean =
+        hook.get("type")?.asString() == "command" && hook.get("command")?.asString() == hookCommand(event)
+
+    private fun isCurrentHttpHook(hook: ObjectNode, event: String): Boolean =
+        hook.get("type")?.asString() == "http" &&
+            hook.get("url")?.asString() == hookUrl(event) &&
             hook.get("headers")?.get("Authorization")?.asString() == bearer() &&
             hook.get("headers")?.get(TASK_HEADER)?.asString() == TASK_HEADER_VALUE &&
             hook.get("allowedEnvVars")?.any { it.asString() == TASK_ENV_VAR } == true &&
             (event != STOP_EVENT || hook.get("timeout")?.asInt() == STOP_TIMEOUT_SECONDS)
 
     private fun refresh(hook: ObjectNode, desired: ObjectNode) {
+        if (desired.get("type").asString() == "command") {
+            hook.remove(listOf("url", "headers", "allowedEnvVars"))
+            hook.put("type", "command")
+            hook.put("command", desired.get("command").asString())
+            return
+        }
         hook.put("type", "http")
         hook.put("url", desired.get("url").asString())
         val headers = hook.get("headers") as? ObjectNode ?: hook.putObject("headers")
@@ -137,7 +155,21 @@ class HookSettingsInstaller(
 
     private fun bearer() = "Bearer $token"
 
+    private fun hookCommand(event: String): String =
+        "curl --silent --max-time $COMMAND_HOOK_MAX_SECONDS --request POST " +
+            "--header 'Content-Type: application/json' " +
+            "--header '${shellQuoted("Authorization: ${bearer()}")}' " +
+            "--header \"$TASK_HEADER: \${$TASK_ENV_VAR:-}\" " +
+            "--data-binary @- '${hookUrl(event)}' 2>/dev/null || true"
+
+    private fun shellQuoted(value: String) = value.replace("'", "'\\''")
+
     private fun desiredHook(event: String): ObjectNode = mapper.createObjectNode().apply {
+        if (usesCommandHook(event)) {
+            put("type", "command")
+            put("command", hookCommand(event))
+            return@apply
+        }
         put("type", "http")
         put("url", hookUrl(event))
         putObject("headers")
@@ -182,6 +214,8 @@ class HookSettingsInstaller(
             "SubagentStop",
             "SessionEnd",
         )
+        private const val SESSION_START_EVENT = "SessionStart"
+        private const val COMMAND_HOOK_MAX_SECONDS = 10
         private const val STOP_EVENT = "Stop"
         private const val STOP_TIMEOUT_SECONDS = 600
         private const val TASK_HEADER = "X-Ilgaemi-Task"

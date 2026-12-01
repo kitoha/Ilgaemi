@@ -29,7 +29,20 @@ class HookSettingsInstallerTest {
 
     private fun ilgaemiEntries(event: String): List<JsonNode> =
         settings()["hooks"][event].flatMap { group -> group["hooks"].toList() }
-            .filter { it.get("url")?.asString()?.contains("/hooks/") == true }
+            .filter { (it.get("url") ?: it.get("command"))?.asString()?.contains("/hooks/") == true }
+
+    private fun sessionStartCommand(): String = ilgaemiEntries("SessionStart").single()["command"].asString()
+
+    private fun runSessionStartHook(command: String, stdin: String, task: String? = "T31"): Pair<Int, String> {
+        val builder = ProcessBuilder("sh", "-c", command).redirectErrorStream(false)
+        builder.environment().remove("ILGAEMI_TASK")
+        task?.let { builder.environment()["ILGAEMI_TASK"] = it }
+        val process = builder.start()
+        process.outputStream.use { it.write(stdin.toByteArray()) }
+        val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
+        check(process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) { "hook command did not finish" }
+        return process.exitValue() to output
+    }
 
     @Test
     fun `creates the settings file with every ilgaemi hook when none exists`() {
@@ -40,12 +53,116 @@ class HookSettingsInstallerTest {
         HookSettingsInstaller.EVENTS.forEach { event ->
             val entries = ilgaemiEntries(event)
             assertThat(entries).hasSize(1)
+            if (event == "SessionStart") return@forEach
             assertThat(entries[0]["type"].asString()).isEqualTo("http")
             assertThat(entries[0]["url"].asString()).isEqualTo("http://127.0.0.1:7420/hooks/$event")
             assertThat(entries[0]["headers"]["Authorization"].asString()).isEqualTo("Bearer secret-token")
             assertThat(entries[0]["headers"]["X-Ilgaemi-Task"].asString()).isEqualTo("\$ILGAEMI_TASK")
             assertThat(entries[0]["allowedEnvVars"].toString()).isEqualTo("[\"ILGAEMI_TASK\"]")
         }
+    }
+
+    @Test
+    fun `session start is a command hook because claude code does not call http hooks for it`() {
+        installer().install()
+
+        val entry = ilgaemiEntries("SessionStart").single()
+        assertThat(entry["type"].asString()).isEqualTo("command")
+        assertThat(entry.has("url")).isFalse()
+        assertThat(entry["command"].asString())
+            .contains("http://127.0.0.1:7420/hooks/SessionStart")
+            .contains("Authorization: Bearer secret-token")
+            .contains("X-Ilgaemi-Task: \${ILGAEMI_TASK:-}")
+        HookSettingsInstaller.EVENTS.filter { it != "SessionStart" }.forEach {
+            assertThat(ilgaemiEntries(it).single()["type"].asString()).describedAs(it).isEqualTo("http")
+        }
+    }
+
+    @Test
+    fun `an old http session start hook is replaced by the command hook`() {
+        Files.writeString(
+            settingsFile,
+            """
+            {"hooks":{"SessionStart":[{"hooks":[
+              {"type":"command","command":"keep.sh"},
+              {"type":"http","url":"http://127.0.0.1:7420/hooks/SessionStart","headers":{"Authorization":"Bearer secret-token","X-Ilgaemi-Task":"${'$'}ILGAEMI_TASK"},"allowedEnvVars":["ILGAEMI_TASK"]}
+            ]}]}}
+            """.trimIndent(),
+        )
+
+        assertThat(installer().inspect().missingEvents).contains("SessionStart")
+        val result = installer().install()
+
+        assertThat(result.updated).containsExactly("SessionStart")
+        val hooks = settings()["hooks"]["SessionStart"].flatMap { it["hooks"].toList() }
+        assertThat(hooks).hasSize(2)
+        assertThat(hooks[0]["command"].asString()).isEqualTo("keep.sh")
+        assertThat(hooks[1]["type"].asString()).isEqualTo("command")
+        assertThat(hooks[1].has("url")).isFalse()
+        assertThat(hooks[1].has("headers")).isFalse()
+        assertThat(hooks[1].has("allowedEnvVars")).isFalse()
+        assertThat(installer().inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `a session start command with an outdated token or port is fixed`() {
+        installer(port = 7420, token = "old").install()
+
+        assertThat(installer(port = 7500, token = "new").inspect().missingEvents).contains("SessionStart")
+        installer(port = 7500, token = "new").install()
+
+        assertThat(sessionStartCommand()).contains("127.0.0.1:7500/hooks/SessionStart").contains("Bearer new").doesNotContain("Bearer old")
+        assertThat(ilgaemiEntries("SessionStart")).hasSize(1)
+        assertThat(installer(port = 7500, token = "new").inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `another tools command hook on session start is not ours`() {
+        Files.writeString(
+            settingsFile,
+            """{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"curl http://127.0.0.1:9999/other"}]}]}}""",
+        )
+
+        assertThat(installer().inspect().missingEvents).contains("SessionStart")
+        installer().install()
+
+        assertThat(settings()["hooks"]["SessionStart"].flatMap { it["hooks"].toList() }).hasSize(2)
+    }
+
+    @Test
+    fun `the session start command posts stdin to the daemon with the token and task and prints the answer`() {
+        val received = java.util.concurrent.atomic.AtomicReference<Triple<String, String?, String>>()
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/hooks/SessionStart") { exchange ->
+            val body = exchange.requestBody.readAllBytes().toString(Charsets.UTF_8)
+            received.set(Triple(exchange.requestHeaders.getFirst("Authorization"), exchange.requestHeaders.getFirst("X-Ilgaemi-Task"), body))
+            val answer = """{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"출근 문서"}}""".toByteArray()
+            exchange.sendResponseHeaders(200, answer.size.toLong())
+            exchange.responseBody.use { it.write(answer) }
+        }
+        server.start()
+        try {
+            installer(port = server.address.port).install()
+
+            val (exitCode, output) = runSessionStartHook(sessionStartCommand(), """{"session_id":"s1","source":"startup"}""")
+
+            assertThat(exitCode).isZero()
+            assertThat(output).isEqualTo("""{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"출근 문서"}}""")
+            assertThat(received.get()).isEqualTo(Triple("Bearer secret-token", "T31", """{"session_id":"s1","source":"startup"}"""))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `the session start command ends quietly when the daemon is down`() {
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        installer(port = closedPort).install()
+
+        val (exitCode, output) = runSessionStartHook(sessionStartCommand(), """{"session_id":"s1"}""", task = null)
+
+        assertThat(exitCode).isZero()
+        assertThat(output).isEmpty()
     }
 
     @Test
@@ -119,7 +236,7 @@ class HookSettingsInstallerTest {
         assertThat(result.updated).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
         assertThat(result.added).isEmpty()
         assertThat(result.backupPath).isNotNull()
-        HookSettingsInstaller.EVENTS.forEach { event ->
+        HookSettingsInstaller.EVENTS.filter { it != "SessionStart" }.forEach { event ->
             val entries = ilgaemiEntries(event)
             assertThat(entries).hasSize(1)
             assertThat(entries[0]["url"].asString()).isEqualTo("http://127.0.0.1:7500/hooks/$event")
