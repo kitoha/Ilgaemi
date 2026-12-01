@@ -1,0 +1,157 @@
+package io.github.kitoha.ilgaemi.vault.internal
+
+import io.github.kitoha.ilgaemi.vault.StoredTaskDocument
+import io.github.kitoha.ilgaemi.vault.TaskDocument
+import io.github.kitoha.ilgaemi.vault.TaskId
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class BriefingComposerTest {
+
+    @TempDir
+    lateinit var vault: Path
+
+    private val composer get() = BriefingComposer(vault)
+
+    @Test
+    fun `without a linked task only the overview is delivered`() {
+        write("00_개요.md", "# 개요\n목표는 관찰이에요")
+        write("업무/T01-a.md", "업무 문서")
+
+        val briefing = composer.compose(null, "startup")!!
+
+        assertThat(briefing.sections).containsExactly("개요")
+        assertThat(briefing.text).contains("목표는 관찰이에요").doesNotContain("업무 문서")
+    }
+
+    @Test
+    fun `nothing is delivered when the vault has nothing to say`() {
+        assertThat(composer.compose(null, "startup")).isNull()
+        assertThat(BriefingComposer(vault.resolve("missing")).compose(null, "startup")).isNull()
+    }
+
+    @Test
+    fun `sections come in the order overview, task, decisions, meetings`() {
+        write("00_개요.md", "개요 본문")
+        write("설계/결정/002-sqlite.md", "SQLite로 정했어요")
+        write("설계/결정/003-other.md", "관계없는 결정")
+        write("회의/2026-11-29-a.md", "옛 회의")
+        write("회의/2026-11-30-b.md", "어제 회의")
+        write("회의/2026-12-01-c.md", "오늘 회의")
+        write("회의/2026-11-01-d.md", "아주 옛 회의")
+
+        val briefing = composer.compose(task("T23", "내용은 002-sqlite 결정을 따라요", role = "백엔드", deps = listOf("T21")), "startup")!!
+
+        assertThat(briefing.sections).containsExactly("개요", "맡은 업무", "연결된 결정", "최근 회의록")
+        val text = briefing.text
+        assertThat(text.indexOf("개요 본문")).isLessThan(text.indexOf("T23 T23 업무"))
+        assertThat(text.indexOf("T23 T23 업무")).isLessThan(text.indexOf("SQLite로 정했어요"))
+        assertThat(text.indexOf("SQLite로 정했어요")).isLessThan(text.indexOf("오늘 회의"))
+        assertThat(text).contains("상태: 진행 중 · 역할: 백엔드 · 선행: T21")
+            .doesNotContain("관계없는 결정")
+            .contains("오늘 회의", "어제 회의")
+            .doesNotContain("옛 회의")
+    }
+
+    @Test
+    fun `a decision is also linked by its number`() {
+        write("설계/결정/004-monorepo.md", "모노레포")
+
+        val briefing = composer.compose(task("T23", "결정 004 참고"), "startup")!!
+
+        assertThat(briefing.text).contains("모노레포")
+    }
+
+    @Test
+    fun `the header tells the agent why it is receiving the briefing for each source`() {
+        write("00_개요.md", "개요")
+
+        val byKnownSource = listOf("startup", "resume", "clear", "compact").map { composer.compose(null, it)!!.text.lineSequence().drop(2).first() }
+        val unknown = composer.compose(null, null)!!.text.lineSequence().drop(2).first()
+
+        assertThat(byKnownSource).doesNotHaveDuplicates()
+        assertThat(byKnownSource[3]).contains("요약")
+        assertThat(unknown).contains("시작")
+    }
+
+    @Test
+    fun `long documents are cut with a pointer to the full file`() {
+        write("00_개요.md", "가".repeat(10_000))
+
+        val text = composer.compose(null, "startup")!!.text
+
+        assertThat(text.length).isLessThan(5_000)
+        assertThat(text).contains("길어서 여기까지만 담았어요").contains("00_개요.md")
+    }
+
+    @Test
+    fun `a vault filled to every limit stays within the total limit and keeps the order`() {
+        write("00_개요.md", "개요".repeat(5_000))
+        (1..5).forEach { write("설계/결정/00$it-d.md", "결정$it ".repeat(2_000)) }
+        (1..4).forEach { write("회의/2026-12-0$it-m.md", "회의$it ".repeat(2_000)) }
+        val body = "# T23 업무\n\n" + (1..5).joinToString(" ") { "00$it-d" } + "\n" + "본문 ".repeat(5_000)
+
+        val briefing = composer.compose(task("T23", body), "startup")!!
+
+        assertThat(briefing.text.length).isLessThanOrEqualTo(9_000)
+        assertThat(briefing.sections).containsExactly("개요", "맡은 업무", "연결된 결정")
+        assertThat(briefing.text).contains("개요개요", "본문 본문", "결정1 결정1")
+        assertThat(briefing.text).containsPattern("연결된 결정 \\d+개는 길이 제한으로 담지 못했어요")
+    }
+
+    @Test
+    fun `meetings give way before decisions when the budget runs out`() {
+        write("00_개요.md", "개".repeat(2_900))
+        write("설계/결정/001-d.md", "결정".repeat(700))
+        write("회의/2026-12-01-m.md", "회의".repeat(700))
+        val body = "# T23 업무\n\n001-d\n" + "본".repeat(3_900)
+
+        val briefing = composer.compose(task("T23", body), "startup")!!
+
+        assertThat(briefing.text.length).isLessThanOrEqualTo(9_000)
+        assertThat(briefing.sections).contains("연결된 결정")
+        assertThat(briefing.text).contains("결정".repeat(700))
+        assertThat(briefing.text).doesNotContain("회의".repeat(700))
+    }
+
+    @Test
+    fun `decisions beyond the count limit are named in a note`() {
+        (1..5).forEach { write("설계/결정/00$it-d.md", "내용$it") }
+
+        val briefing = composer.compose(task("T23", (1..5).joinToString(" ") { "00$it-d" }), "startup")!!
+
+        assertThat(briefing.text).contains("연결된 결정 2개는 길이 제한으로 담지 못했어요").contains("004-d", "005-d")
+        assertThat(briefing.text).contains("내용1", "내용2", "내용3").doesNotContain("내용4")
+    }
+
+    @Test
+    fun `files outside the vault are not read through links`() {
+        val outside = Files.createTempFile("secret", ".md")
+        Files.writeString(outside, "비밀")
+        Files.createSymbolicLink(vault.resolve("00_개요.md"), outside)
+
+        assertThat(composer.compose(null, "startup")).isNull()
+    }
+
+    private fun write(relative: String, text: String) {
+        val file = vault.resolve(relative)
+        Files.createDirectories(file.parent)
+        Files.writeString(file, text)
+    }
+
+    private fun task(id: String, body: String, role: String? = null, deps: List<String> = emptyList()) =
+        StoredTaskDocument(
+            document = TaskDocument(
+                id = TaskId.of(id),
+                state = "진행 중",
+                role = role,
+                deps = deps.map(TaskId::of),
+                body = "# $id 업무\n\n$body\n",
+            ),
+            hash = "h",
+            docPath = "업무/$id-a.md",
+        )
+}
