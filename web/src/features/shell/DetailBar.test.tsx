@@ -53,6 +53,8 @@ describe('상세 화면 뒤로가기와 브레드크럼', () => {
     expect(readOrigin({ origin: { label: '밖', to: 'https://example.com' } })).toBeNull()
     expect(readOrigin({ origin: { label: 3, to: '/' } })).toBeNull()
     expect(readOrigin(null)).toBeNull()
+    expect(readOrigin({ origin: { label: '밖', to: '//evil.example/path' } })).toBeNull()
+    expect(readOrigin({ origin: { label: '밖', to: '/\\evil.example' } })).toBeNull()
     expect(readOrigin(originState('기록', '/projects/a/history'))).toEqual({ label: '기록', to: '/projects/a/history' })
   })
 })

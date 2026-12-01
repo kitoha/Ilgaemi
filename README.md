@@ -96,6 +96,12 @@ Ilgaemi is in early development and runs from source.
    cli/ilgaemi open
    ```
 
+   To start the daemon at every login on macOS, register it with launchd. The plist records your current `PATH` and `JAVA_HOME` so verification commands find the same tools, so run it from a shell where they work. launchd restarts the daemon if it exits with a non-zero code, which includes being killed with `kill`, so stop it with `cli/ilgaemi uninstall-launchd`. Logs go to `~/.ilgaemi/daemon.log`.
+
+   ```bash
+   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
+   ```
+
 4. Start an ant on a task.
 
    ```bash

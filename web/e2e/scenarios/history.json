@@ -1,0 +1,11 @@
+{
+  "name": "history",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T08", "title": "실제 훅 입력 고정 파일 수집", "role": "백엔드", "state": "완료" },
+    { "id": "T09", "title": "hooks 수신", "role": "백엔드", "state": "리뷰 대기" },
+    { "id": "T30", "title": "TreeHasher", "role": "백엔드", "state": "막힘" }
+  ],
+  "sessions": {},
+  "steps": []
+}

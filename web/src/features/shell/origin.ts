@@ -17,8 +17,12 @@ export function readOrigin(state: unknown): DetailOrigin | null {
   }
   const label: unknown = 'label' in origin ? origin.label : undefined
   const to: unknown = 'to' in origin ? origin.to : undefined
-  if (typeof label !== 'string' || typeof to !== 'string' || !to.startsWith('/')) {
+  if (typeof label !== 'string' || typeof to !== 'string' || !isSameOriginPath(to)) {
     return null
   }
   return { label, to }
+}
+
+function isSameOriginPath(to: string): boolean {
+  return to.startsWith('/') && !to.startsWith('//') && !to.startsWith('/\\')
 }

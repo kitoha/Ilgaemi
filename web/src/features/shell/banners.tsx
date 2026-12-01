@@ -95,8 +95,14 @@ export function useShellBanner(banner: Banner | null): void {
       dismissible,
       action: actionLabel === undefined ? undefined : { label: actionLabel, onAction: () => onAction.current?.() },
     })
+  }, [id, tone, message, actionLabel, dismissible, publish])
+
+  useEffect(() => {
+    if (id === undefined) {
+      return
+    }
     return () => {
       retract(id)
     }
-  }, [id, tone, message, actionLabel, dismissible, publish, retract])
+  }, [id, retract])
 }
