@@ -6,12 +6,15 @@ import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskDetail
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.task.TaskQuery
+import io.github.kitoha.ilgaemi.task.TaskState
+import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController
 class TaskController(
     private val commands: TaskCommands,
     private val query: TaskQuery,
+    private val doneVerification: DoneVerification,
 ) {
 
     @GetMapping
@@ -53,6 +57,16 @@ class TaskController(
         @RequestBody(required = false) request: AnswerRequest?,
     ): TaskDetail = act(id, project) {
         TaskEvent.Answer(TaskRequests.required(request?.text, "답변 내용(text)이 필요해요"))
+    }
+
+    @PostMapping("/verify")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun verify(@PathVariable id: String, @RequestParam(required = false) project: String?) {
+        val taskId = TaskRequests.taskId(id)
+        val projectId = query.locate(taskId, project)
+        val state = query.stateOf(projectId, taskId)?.let(TaskState::fromLabel)
+        if (state != TaskState.REVIEW) throw NotReviewableException(taskId, state)
+        doneVerification.reverify(projectId, taskId)
     }
 
     private fun act(rawId: String, project: String?, event: () -> TaskEvent): TaskDetail {
