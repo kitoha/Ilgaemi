@@ -1,0 +1,11 @@
+{
+  "name": "office",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T03", "title": "Gradle 모노레포 뼈대", "role": "백엔드", "state": "완료" },
+    { "id": "T09", "title": "hooks 수신", "role": "백엔드", "state": "진행 중" },
+    { "id": "T05", "title": "GitHub Actions CI", "role": "인프라", "state": "할 일" }
+  ],
+  "sessions": {},
+  "steps": []
+}
