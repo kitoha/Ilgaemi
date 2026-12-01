@@ -11,7 +11,11 @@ interface SessionQuery {
     fun lastWorkingDirectory(projectId: String, taskId: String): String?
 
     fun linkOf(sessionId: String): SessionTaskLink?
+
+    fun roles(): List<SessionRole>
 }
+
+data class SessionRole(val projectId: String, val role: String, val firstSeenAt: Instant)
 
 data class StopGateState(
     val sessionId: String,

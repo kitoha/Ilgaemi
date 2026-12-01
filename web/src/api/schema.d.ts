@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/role-characters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["roleCharacters"];
+        put: operations["decide"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions": {
         parameters: {
             query?: never;
@@ -412,6 +428,14 @@ export interface components {
             port: number;
             url: string;
         };
+        Decision: {
+            character?: string | null;
+            projectId: string;
+            role: string;
+        };
+        DecisionRequest: {
+            decisions: components["schemas"]["Decision"][];
+        };
         FileDiff: {
             path: string;
             text: string;
@@ -477,6 +501,17 @@ export interface components {
         RejectRequest: {
             category?: string | null;
             reason?: string | null;
+        };
+        RoleCharacter: {
+            character: string;
+            chosen: boolean;
+            pending: boolean;
+            projectId: string;
+            role: string;
+        };
+        RoleCharacterList: {
+            options: string[];
+            roles: components["schemas"]["RoleCharacter"][];
         };
         SessionList: {
             sessions: components["schemas"]["SessionSummary"][];
@@ -864,6 +899,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    roleCharacters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleCharacterList"];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleCharacterList"];
                 };
             };
         };

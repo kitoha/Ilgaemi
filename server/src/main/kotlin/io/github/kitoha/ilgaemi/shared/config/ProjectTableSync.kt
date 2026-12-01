@@ -96,7 +96,7 @@ class ProjectTableSync(
         jdbcClient.sql("select count(*) from projects where id = :id").param("id", name).query(Long::class.java).single() > 0
 
     private companion object {
-        val PROJECT_OWNED_TABLES = listOf("sessions", "tasks", "task_deps", "task_transitions", "verifications")
+        val PROJECT_OWNED_TABLES = listOf("sessions", "tasks", "task_deps", "task_transitions", "verifications", "role_characters")
         val log = LoggerFactory.getLogger(ProjectTableSync::class.java)
     }
 }
