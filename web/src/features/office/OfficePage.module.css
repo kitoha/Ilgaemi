@@ -85,3 +85,82 @@
   color: var(--color-ink-3);
   text-align: center;
 }
+
+.bubbles {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  max-width: 200px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  background: rgba(250, 250, 252, 0.96);
+  color: #1d1d1f;
+  font-size: var(--text-label-md-size);
+  line-height: var(--text-label-md-line);
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
+.bubbleTool {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bubbleTask {
+  color: #6e6e73;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bubble[data-working='false'] {
+  opacity: 0.85;
+}
+
+.attention {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--status-question-dot, #ff9f0a);
+  color: #fff;
+  font-weight: 700;
+}
+
+.pause {
+  align-self: flex-start;
+  margin-top: var(--space-xs);
+  min-height: 32px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-control);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-label-md-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pause[aria-pressed='true'] {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-ink);
+}
+
+.pause:focus-visible {
+  outline: 3px solid var(--color-focus);
+}

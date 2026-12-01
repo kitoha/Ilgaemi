@@ -23,6 +23,11 @@ export interface FloorPatch {
   h: number
 }
 
+export interface Seat {
+  x: number
+  y: number
+}
+
 export interface Room {
   id: string
   kind: RoomKind
@@ -34,6 +39,7 @@ export interface Room {
   floor: string
   patches?: FloorPatch[]
   doors: Door[]
+  seats: Seat[]
   furniture: Furniture[]
 }
 

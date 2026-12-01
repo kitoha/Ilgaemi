@@ -1,12 +1,24 @@
 import { QueryClientProvider } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/react'
 import { createQueryClient } from '../../api/queryClient'
 import { OfficePage } from './OfficePage'
 
 vi.mock('./atlas', () => ({ loadOfficeAssets: () => new Promise(() => {}) }))
 
-function renderPage(projects: unknown[]) {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(projects)))))
+function renderPage(projects: unknown[], sessions: unknown[] = [], inboxItems: unknown[] = []) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.startsWith('/api/sessions')) {
+        return Promise.resolve(new Response(JSON.stringify({ sessions })))
+      }
+      if (url.startsWith('/api/inbox')) {
+        return Promise.resolve(new Response(JSON.stringify({ items: inboxItems, counts: {}, projectErrors: [], attention: [] })))
+      }
+      return Promise.resolve(new Response(JSON.stringify(projects)))
+    }),
+  )
   render(
     <QueryClientProvider client={createQueryClient()}>
       <OfficePage />
@@ -41,5 +53,46 @@ describe('라이브 오피스 화면', () => {
     renderPage([])
 
     expect(await screen.findByText(/등록된 프로젝트가 없어요/)).toBeInTheDocument()
+  })
+
+  const working = {
+    id: 's1',
+    projectId: 'ilgaemi',
+    state: 'active',
+    taskId: 'T09',
+    taskTitle: 'hooks 수신',
+    role: '백엔드',
+    branch: null,
+    startedAt: new Date().toISOString(),
+    lastEventAt: new Date().toISOString(),
+    endedAt: null,
+    elapsedMillis: 0,
+    lastTool: { tool: 'Read', target: '/repo/README.md', at: new Date().toISOString() },
+    filesEditedWithoutTask: 0,
+  }
+
+  it('일하는 세션의 말풍선에 마지막 도구와 업무를 보이고 카드에 일하는 수를 보인다', async () => {
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working])
+
+    const bubbles = within(await screen.findByRole('list', { name: '개미 상태' }))
+    expect(await bubbles.findByText('Read · README.md')).toBeInTheDocument()
+    expect(bubbles.getByText('백엔드 개미 · T09 hooks 수신')).toBeInTheDocument()
+    expect(await screen.findByText('1마리 일하는 중')).toBeInTheDocument()
+  })
+
+  it('디렉터를 기다리는 업무의 세션에만 느낌표가 붙는다', async () => {
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working], [{ projectId: 'ilgaemi', id: 'T09', state: '리뷰 대기', title: 't', docPath: 'd', deps: [] }])
+
+    expect(await screen.findByRole('img', { name: '디렉터를 기다려요' })).toBeInTheDocument()
+  })
+
+  it('일시정지 버튼은 눌린 상태를 바꾸고 다시 누르면 풀린다', async () => {
+    const user = userEvent.setup()
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working])
+
+    await user.click(await screen.findByRole('button', { name: '일시정지' }))
+    expect(screen.getByRole('button', { name: '다시 움직이기' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: '다시 움직이기' }))
+    expect(screen.getByRole('button', { name: '일시정지' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

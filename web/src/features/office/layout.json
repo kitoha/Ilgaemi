@@ -13,21 +13,99 @@
       "h": 7,
       "floor": "floor_wood_terracotta",
       "doors": [
-        { "wall": "right", "from": 3, "to": 5 },
-        { "wall": "bottom", "from": 4, "to": 6 }
+        {
+          "wall": "right",
+          "from": 3,
+          "to": 5
+        },
+        {
+          "wall": "bottom",
+          "from": 4,
+          "to": 6
+        }
       ],
       "furniture": [
-        { "sprite": "desk_cluster_4", "x": 1, "y": 1.2 },
-        { "sprite": "chair_dark_back", "x": 1.1, "y": 2.6 },
-        { "sprite": "chair_dark_back", "x": 2.3, "y": 2.6 },
-        { "sprite": "desk_cluster_4", "x": 5.5, "y": 1.2 },
-        { "sprite": "chair_dark_back", "x": 5.6, "y": 2.6 },
-        { "sprite": "chair_dark_back", "x": 6.8, "y": 2.6 },
-        { "sprite": "desk_cluster_4", "x": 1, "y": 4.4 },
-        { "sprite": "chair_dark_back", "x": 1.1, "y": 5.8 },
-        { "sprite": "chair_dark_back", "x": 2.3, "y": 5.8 },
-        { "sprite": "plant_tall", "x": 8.6, "y": 4.4 },
-        { "sprite": "plant_small", "x": 4.5, "y": 5.6 }
+        {
+          "sprite": "desk_cluster_4",
+          "x": 1,
+          "y": 1.2
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 1.1,
+          "y": 2.6
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 2.3,
+          "y": 2.6
+        },
+        {
+          "sprite": "desk_cluster_4",
+          "x": 5.5,
+          "y": 1.2
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 5.6,
+          "y": 2.6
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 6.8,
+          "y": 2.6
+        },
+        {
+          "sprite": "desk_cluster_4",
+          "x": 1,
+          "y": 4.4
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 1.1,
+          "y": 5.8
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 2.3,
+          "y": 5.8
+        },
+        {
+          "sprite": "plant_tall",
+          "x": 8.6,
+          "y": 4.4
+        },
+        {
+          "sprite": "plant_small",
+          "x": 4.5,
+          "y": 5.6
+        }
+      ],
+      "seats": [
+        {
+          "x": 1.42,
+          "y": 3.5
+        },
+        {
+          "x": 2.62,
+          "y": 3.5
+        },
+        {
+          "x": 5.92,
+          "y": 3.5
+        },
+        {
+          "x": 7.12,
+          "y": 3.5
+        },
+        {
+          "x": 1.42,
+          "y": 6.7
+        },
+        {
+          "x": 2.62,
+          "y": 6.7
+        }
       ]
     },
     {
@@ -40,20 +118,90 @@
       "h": 7,
       "floor": "floor_wood_sage",
       "doors": [
-        { "wall": "left", "from": 3, "to": 5 },
-        { "wall": "bottom", "from": 4, "to": 6 }
+        {
+          "wall": "left",
+          "from": 3,
+          "to": 5
+        },
+        {
+          "wall": "bottom",
+          "from": 4,
+          "to": 6
+        }
       ],
       "furniture": [
-        { "sprite": "desk_cluster_4", "x": 1.4, "y": 1.2 },
-        { "sprite": "chair_dark_back", "x": 1.5, "y": 2.6 },
-        { "sprite": "chair_dark_back", "x": 2.7, "y": 2.6 },
-        { "sprite": "desk_cluster_4", "x": 6, "y": 1.2 },
-        { "sprite": "chair_blue_front", "x": 6.1, "y": 2.6 },
-        { "sprite": "chair_blue_front", "x": 7.3, "y": 2.6 },
-        { "sprite": "desk_single", "x": 6, "y": 4.6 },
-        { "sprite": "chair_dark_front", "x": 6.4, "y": 5.4 },
-        { "sprite": "plant_tall", "x": 0.4, "y": 4.2 },
-        { "sprite": "plant_small", "x": 3.2, "y": 5.5 }
+        {
+          "sprite": "desk_cluster_4",
+          "x": 1.4,
+          "y": 1.2
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 1.5,
+          "y": 2.6
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 2.7,
+          "y": 2.6
+        },
+        {
+          "sprite": "desk_cluster_4",
+          "x": 6,
+          "y": 1.2
+        },
+        {
+          "sprite": "chair_blue_front",
+          "x": 6.1,
+          "y": 2.6
+        },
+        {
+          "sprite": "chair_blue_front",
+          "x": 7.3,
+          "y": 2.6
+        },
+        {
+          "sprite": "desk_single",
+          "x": 6,
+          "y": 4.6
+        },
+        {
+          "sprite": "chair_dark_front",
+          "x": 6.4,
+          "y": 5.4
+        },
+        {
+          "sprite": "plant_tall",
+          "x": 0.4,
+          "y": 4.2
+        },
+        {
+          "sprite": "plant_small",
+          "x": 3.2,
+          "y": 5.5
+        }
+      ],
+      "seats": [
+        {
+          "x": 1.82,
+          "y": 3.5
+        },
+        {
+          "x": 3.02,
+          "y": 3.5
+        },
+        {
+          "x": 6.42,
+          "y": 3.5
+        },
+        {
+          "x": 7.62,
+          "y": 3.5
+        },
+        {
+          "x": 6.72,
+          "y": 6.3
+        }
       ]
     },
     {
@@ -66,24 +214,85 @@
       "h": 7,
       "floor": "floor_wood_walnut",
       "doors": [
-        { "wall": "top", "from": 4, "to": 6 },
-        { "wall": "right", "from": 3, "to": 5 }
+        {
+          "wall": "top",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "wall": "right",
+          "from": 3,
+          "to": 5
+        }
       ],
       "furniture": [
-        { "sprite": "bookshelf", "x": 0.4, "y": 0.2 },
-        { "sprite": "bookshelf", "x": 7.4, "y": 0.2 },
-        { "sprite": "conference_table", "x": 2, "y": 2.8 },
-        { "sprite": "conference_table", "x": 4.05, "y": 2.8 },
-        { "sprite": "conference_table", "x": 6.1, "y": 2.8 },
-        { "sprite": "chair_blue_front", "x": 2.4, "y": 1.9 },
-        { "sprite": "chair_blue_front", "x": 4.4, "y": 1.9 },
-        { "sprite": "chair_blue_front", "x": 6.5, "y": 1.9 },
-        { "sprite": "chair_dark_back", "x": 2.4, "y": 3.7 },
-        { "sprite": "chair_dark_back", "x": 4.4, "y": 3.7 },
-        { "sprite": "chair_dark_back", "x": 6.5, "y": 3.7 },
-        { "sprite": "plant_tall", "x": 0.4, "y": 4.8 },
-        { "sprite": "plant_tall", "x": 8.9, "y": 4.8 }
-      ]
+        {
+          "sprite": "bookshelf",
+          "x": 0.4,
+          "y": 0.2
+        },
+        {
+          "sprite": "bookshelf",
+          "x": 7.4,
+          "y": 0.2
+        },
+        {
+          "sprite": "conference_table",
+          "x": 2,
+          "y": 2.8
+        },
+        {
+          "sprite": "conference_table",
+          "x": 4.05,
+          "y": 2.8
+        },
+        {
+          "sprite": "conference_table",
+          "x": 6.1,
+          "y": 2.8
+        },
+        {
+          "sprite": "chair_blue_front",
+          "x": 2.4,
+          "y": 1.9
+        },
+        {
+          "sprite": "chair_blue_front",
+          "x": 4.4,
+          "y": 1.9
+        },
+        {
+          "sprite": "chair_blue_front",
+          "x": 6.5,
+          "y": 1.9
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 2.4,
+          "y": 3.7
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 4.4,
+          "y": 3.7
+        },
+        {
+          "sprite": "chair_dark_back",
+          "x": 6.5,
+          "y": 3.7
+        },
+        {
+          "sprite": "plant_tall",
+          "x": 0.4,
+          "y": 4.8
+        },
+        {
+          "sprite": "plant_tall",
+          "x": 8.9,
+          "y": 4.8
+        }
+      ],
+      "seats": []
     },
     {
       "id": "lounge",
@@ -94,19 +303,97 @@
       "w": 10,
       "h": 7,
       "floor": "floor_wood_slate",
-      "patches": [{ "tile": "floor_checker_bw", "x": 7, "y": 4, "w": 3, "h": 3 }],
+      "patches": [
+        {
+          "tile": "floor_checker_bw",
+          "x": 7,
+          "y": 4,
+          "w": 3,
+          "h": 3
+        }
+      ],
       "doors": [
-        { "wall": "top", "from": 4, "to": 6 },
-        { "wall": "left", "from": 3, "to": 5 }
+        {
+          "wall": "top",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "wall": "left",
+          "from": 3,
+          "to": 5
+        }
       ],
       "furniture": [
-        { "sprite": "rug_cream", "x": 3.2, "y": 3.3 },
-        { "sprite": "sofa_front", "x": 3.1, "y": 1.9 },
-        { "sprite": "coffee_table", "x": 4.2, "y": 3.8 },
-        { "sprite": "sofa_side", "x": 1.6, "y": 3 },
-        { "sprite": "bookshelf", "x": 0.4, "y": 0.2 },
-        { "sprite": "plant_tall", "x": 8.6, "y": 0.5 },
-        { "sprite": "plant_small", "x": 0.6, "y": 5.4 }
+        {
+          "sprite": "rug_cream",
+          "x": 3.2,
+          "y": 3.3
+        },
+        {
+          "sprite": "sofa_front",
+          "x": 3.1,
+          "y": 1.9
+        },
+        {
+          "sprite": "coffee_table",
+          "x": 4.2,
+          "y": 3.8
+        },
+        {
+          "sprite": "sofa_side",
+          "x": 1.6,
+          "y": 3
+        },
+        {
+          "sprite": "bookshelf",
+          "x": 0.4,
+          "y": 0.2
+        },
+        {
+          "sprite": "plant_tall",
+          "x": 8.6,
+          "y": 0.5
+        },
+        {
+          "sprite": "plant_small",
+          "x": 0.6,
+          "y": 5.4
+        }
+      ],
+      "seats": [
+        {
+          "x": 3.9,
+          "y": 2.7
+        },
+        {
+          "x": 4.7,
+          "y": 2.7
+        },
+        {
+          "x": 2.0,
+          "y": 4.2
+        },
+        {
+          "x": 3.4,
+          "y": 5.7
+        },
+        {
+          "x": 5.6,
+          "y": 5.6
+        },
+        {
+          "x": 6.8,
+          "y": 4.6
+        },
+        {
+          "x": 1.4,
+          "y": 6.2
+        },
+        {
+          "x": 8.2,
+          "y": 3.2
+        }
       ]
     }
   ]
