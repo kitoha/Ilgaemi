@@ -3,6 +3,7 @@ package io.github.kitoha.ilgaemi.session.internal
 import io.github.kitoha.ilgaemi.session.SessionQuery
 import io.github.kitoha.ilgaemi.session.SessionSummary
 import io.github.kitoha.ilgaemi.session.StopGateState
+import io.github.kitoha.ilgaemi.session.SessionTaskLink
 import io.github.kitoha.ilgaemi.session.ToolActivity
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -53,6 +54,13 @@ class JdbcSessionQuery(
             .param("projectId", projectId)
             .param("taskId", taskId)
             .query(String::class.java)
+            .optional()
+            .orElse(null)
+
+    override fun linkOf(sessionId: String): SessionTaskLink? =
+        readerJdbcClient.sql("select task_id, branch from sessions where id = :id and task_id is not null")
+            .param("id", sessionId)
+            .query { rs, _ -> SessionTaskLink(rs.getString("task_id"), rs.getString("branch")) }
             .optional()
             .orElse(null)
 

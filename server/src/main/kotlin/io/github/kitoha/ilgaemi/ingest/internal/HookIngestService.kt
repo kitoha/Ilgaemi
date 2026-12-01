@@ -19,6 +19,7 @@ class HookIngestService(
     private val sessionLinker: SessionLinker,
     private val hookEventWriter: HookEventWriter,
     private val briefings: Briefings,
+    private val preToolUseGuard: PreToolUseGuard,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
     private val stopGate: StopGate,
@@ -52,6 +53,7 @@ class HookIngestService(
         val receivedAt = clock.instant()
         hookEventWriter.write(event, payload, body, projectId, link, receivedAt)
         if (event == STOP) return stopGate.decide(payload.sessionId, payload.stopHookActive, receivedAt)
+        if (event == PreToolUseGuard.PRE_TOOL_USE) return preToolUseGuard.decide(projectId, payload.sessionId, body)
         if (briefing == null) return NO_DECISION
         hookEventWriter.writeBriefingDelivered(payload.sessionId, payload.source, briefing, receivedAt)
         return sessionStartResponse(briefing)

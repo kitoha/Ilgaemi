@@ -9,6 +9,8 @@ interface SessionQuery {
     fun stopGateState(sessionId: String): StopGateState?
 
     fun lastWorkingDirectory(projectId: String, taskId: String): String?
+
+    fun linkOf(sessionId: String): SessionTaskLink?
 }
 
 data class StopGateState(
@@ -40,3 +42,5 @@ data class ToolActivity(
     val target: String?,
     val at: Instant,
 )
+
+data class SessionTaskLink(val taskId: String, val branch: String?)
