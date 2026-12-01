@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
 import { queryKeys, type SetupReport } from '../../api/queries'
-import { HomePage } from '../../pages'
+import { HomePage } from '../home/HomePage'
 import { SetupPage } from './SetupPage'
 
 const project = { name: 'ilgaemi', root: '/r', vault: '/v', problems: [] }
@@ -115,7 +115,7 @@ describe('첫 실행 화면', () => {
     current = report({ projects: [project], installed: true })
     const { router } = renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: '오늘 볼 것' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '오늘 볼 것', level: 1 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
   })
 

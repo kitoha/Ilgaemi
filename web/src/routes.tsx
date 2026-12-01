@@ -1,8 +1,9 @@
 import { createBrowserRouter } from 'react-router'
 import { App } from './App'
 import { SessionsPage } from './features/sessions/SessionsPage'
+import { HomePage } from './features/home/HomePage'
 import { SetupPage } from './features/setup/SetupPage'
-import { AuthRequiredPage, HomePage, NotFoundPage, TaskDetailPlaceholderPage } from './pages'
+import { AuthRequiredPage, NotFoundPage, TaskDetailPlaceholderPage } from './pages'
 
 export const appRoutes = [
   {

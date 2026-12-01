@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
 import { apiGet, apiPost } from './client'
 
@@ -18,11 +19,11 @@ export type QueryKey = readonly unknown[]
 export const queryOptions = {
   inbox: () => ({
     queryKey: queryKeys.inbox(),
-    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<unknown>('/api/inbox', undefined, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<InboxReport>('/api/inbox', undefined, signal),
   }),
   projects: () => ({
     queryKey: queryKeys.projects(),
-    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<unknown>('/api/projects', undefined, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<ProjectSummary[]>('/api/projects', undefined, signal),
   }),
   board: (projectId: string) => ({
     queryKey: queryKeys.board(projectId),

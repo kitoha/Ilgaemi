@@ -80,7 +80,7 @@ test('설정이 바뀔 때마다 새로고침 없이 다음 단계로 넘어가�
   expect(response.status).toBe(200)
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('heading', { name: '오늘 볼 것' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '오늘 볼 것', level: 1 })).toBeVisible()
   await caption(page, '훅까지 설치하면 오늘 볼 것이 열려요', 2000)
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
 })

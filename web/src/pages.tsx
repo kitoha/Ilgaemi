@@ -1,20 +1,5 @@
-import { Link, Navigate, useParams } from 'react-router'
-import { useSetup } from './api/queries'
-import { isSetupComplete, readSetup } from './features/setup/steps'
+import { Link, useParams } from 'react-router'
 import styles from './pages.module.css'
-
-export function HomePage() {
-  const report = readSetup(useSetup().data)
-  if (report !== null && !isSetupComplete(report)) {
-    return <Navigate to="/setup" replace />
-  }
-  return (
-    <section>
-      <h1 className={styles.title}>오늘 볼 것</h1>
-      <p className={styles.empty}>지금 볼 것이 없어요.</p>
-    </section>
-  )
-}
 
 export function AuthRequiredPage() {
   return (
