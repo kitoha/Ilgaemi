@@ -1,0 +1,440 @@
+{
+  "image": "office-sheet.png",
+  "size": {
+    "w": 512,
+    "h": 410
+  },
+  "tile": 48,
+  "characterHeight": 70,
+  "frames": {
+    "bookshelf": {
+      "group": "furniture",
+      "x": 2,
+      "y": 314,
+      "w": 101,
+      "h": 48
+    },
+    "cat_idle": {
+      "group": "characters",
+      "x": 2,
+      "y": 2,
+      "w": 80,
+      "h": 85,
+      "anchor": {
+        "x": 40,
+        "y": 85
+      }
+    },
+    "cat_walk": {
+      "group": "characters",
+      "x": 84,
+      "y": 2,
+      "w": 80,
+      "h": 85,
+      "anchor": {
+        "x": 40,
+        "y": 85
+      }
+    },
+    "cat_work": {
+      "group": "characters",
+      "x": 166,
+      "y": 2,
+      "w": 80,
+      "h": 85,
+      "anchor": {
+        "x": 40,
+        "y": 85
+      }
+    },
+    "chair_blue_front": {
+      "group": "furniture",
+      "x": 388,
+      "y": 314,
+      "w": 30,
+      "h": 47
+    },
+    "chair_dark_back": {
+      "group": "furniture",
+      "x": 420,
+      "y": 314,
+      "w": 31,
+      "h": 45
+    },
+    "chair_dark_front": {
+      "group": "furniture",
+      "x": 105,
+      "y": 314,
+      "w": 31,
+      "h": 48
+    },
+    "coffee_table": {
+      "group": "furniture",
+      "x": 335,
+      "y": 364,
+      "w": 47,
+      "h": 33
+    },
+    "conference_table": {
+      "group": "furniture",
+      "x": 155,
+      "y": 364,
+      "w": 98,
+      "h": 40
+    },
+    "desk_cluster_4": {
+      "group": "furniture",
+      "x": 35,
+      "y": 245,
+      "w": 99,
+      "h": 61
+    },
+    "desk_single": {
+      "group": "furniture",
+      "x": 385,
+      "y": 245,
+      "w": 57,
+      "h": 51
+    },
+    "floor_checker_bw": {
+      "group": "floors",
+      "x": 138,
+      "y": 314,
+      "w": 48,
+      "h": 48
+    },
+    "floor_wood_sage": {
+      "group": "floors",
+      "x": 188,
+      "y": 314,
+      "w": 48,
+      "h": 48
+    },
+    "floor_wood_slate": {
+      "group": "floors",
+      "x": 238,
+      "y": 314,
+      "w": 48,
+      "h": 48
+    },
+    "floor_wood_terracotta": {
+      "group": "floors",
+      "x": 288,
+      "y": 314,
+      "w": 48,
+      "h": 48
+    },
+    "floor_wood_walnut": {
+      "group": "floors",
+      "x": 338,
+      "y": 314,
+      "w": 48,
+      "h": 48
+    },
+    "penguin_down_idle": {
+      "group": "characters",
+      "x": 236,
+      "y": 89,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_down_walk_1": {
+      "group": "characters",
+      "x": 297,
+      "y": 89,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_down_walk_2": {
+      "group": "characters",
+      "x": 358,
+      "y": 89,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_idle": {
+      "group": "characters",
+      "x": 248,
+      "y": 2,
+      "w": 78,
+      "h": 82,
+      "anchor": {
+        "x": 39,
+        "y": 82
+      }
+    },
+    "penguin_left_idle": {
+      "group": "characters",
+      "x": 419,
+      "y": 89,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_left_walk_1": {
+      "group": "characters",
+      "x": 2,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_left_walk_2": {
+      "group": "characters",
+      "x": 63,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_right_idle": {
+      "group": "characters",
+      "x": 124,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_right_walk_1": {
+      "group": "characters",
+      "x": 185,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_right_walk_2": {
+      "group": "characters",
+      "x": 246,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_up_idle": {
+      "group": "characters",
+      "x": 307,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_up_walk_1": {
+      "group": "characters",
+      "x": 368,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_up_walk_2": {
+      "group": "characters",
+      "x": 429,
+      "y": 171,
+      "w": 59,
+      "h": 72,
+      "anchor": {
+        "x": 29,
+        "y": 72
+      }
+    },
+    "penguin_walk": {
+      "group": "characters",
+      "x": 328,
+      "y": 2,
+      "w": 78,
+      "h": 82,
+      "anchor": {
+        "x": 39,
+        "y": 82
+      }
+    },
+    "penguin_work": {
+      "group": "characters",
+      "x": 408,
+      "y": 2,
+      "w": 78,
+      "h": 82,
+      "anchor": {
+        "x": 39,
+        "y": 82
+      }
+    },
+    "plant_small": {
+      "group": "decor",
+      "x": 305,
+      "y": 364,
+      "w": 28,
+      "h": 38
+    },
+    "plant_tall": {
+      "group": "decor",
+      "x": 2,
+      "y": 245,
+      "w": 31,
+      "h": 67
+    },
+    "rug_cream": {
+      "group": "decor",
+      "x": 85,
+      "y": 364,
+      "w": 68,
+      "h": 43
+    },
+    "shiba_idle": {
+      "group": "characters",
+      "x": 2,
+      "y": 89,
+      "w": 76,
+      "h": 80,
+      "anchor": {
+        "x": 38,
+        "y": 80
+      }
+    },
+    "shiba_walk": {
+      "group": "characters",
+      "x": 80,
+      "y": 89,
+      "w": 76,
+      "h": 80,
+      "anchor": {
+        "x": 38,
+        "y": 80
+      }
+    },
+    "shiba_work": {
+      "group": "characters",
+      "x": 158,
+      "y": 89,
+      "w": 76,
+      "h": 80,
+      "anchor": {
+        "x": 38,
+        "y": 80
+      }
+    },
+    "sofa_front": {
+      "group": "furniture",
+      "x": 2,
+      "y": 364,
+      "w": 81,
+      "h": 44
+    },
+    "sofa_side": {
+      "group": "furniture",
+      "x": 444,
+      "y": 245,
+      "w": 36,
+      "h": 50
+    },
+    "wall_corner_bl": {
+      "group": "walls",
+      "x": 136,
+      "y": 245,
+      "w": 57,
+      "h": 61
+    },
+    "wall_corner_br": {
+      "group": "walls",
+      "x": 195,
+      "y": 245,
+      "w": 57,
+      "h": 61
+    },
+    "wall_corner_tl": {
+      "group": "walls",
+      "x": 254,
+      "y": 245,
+      "w": 57,
+      "h": 61
+    },
+    "wall_corner_tr": {
+      "group": "walls",
+      "x": 313,
+      "y": 245,
+      "w": 57,
+      "h": 61
+    },
+    "wall_horizontal": {
+      "group": "walls",
+      "x": 255,
+      "y": 364,
+      "w": 48,
+      "h": 39
+    },
+    "wall_vertical": {
+      "group": "walls",
+      "x": 372,
+      "y": 245,
+      "w": 11,
+      "h": 61
+    }
+  },
+  "walkCycle": [
+    0,
+    1,
+    0,
+    2
+  ],
+  "penguinFourDirection": {
+    "directions": [
+      "down",
+      "up",
+      "left",
+      "right"
+    ],
+    "frames": [
+      "idle",
+      "walk_1",
+      "walk_2"
+    ],
+    "name": "penguin_{direction}_{frame}"
+  },
+  "basePoses": [
+    "idle",
+    "walk",
+    "work"
+  ],
+  "roles": [
+    "cat",
+    "shiba",
+    "penguin"
+  ]
+}
