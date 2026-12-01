@@ -102,6 +102,8 @@ Ilgaemi is in early development and runs from source.
    cli/ilgaemi install-launchd --jar server/build/libs/server.jar
    ```
 
+   > **macOS privacy note.** A daemon started by launchd has no Terminal behind it, so it cannot read folders macOS protects (`~/Desktop`, `~/Documents`, `~/Downloads`) until you allow it. If your project lives there, hooks time out after 30 seconds because the daemon is stuck reading the folder. Either keep projects outside those folders, or give the Java runtime and `git` access under **System Settings → Privacy & Security → Files and Folders** (or Full Disk Access) before installing the launchd agent. Running the daemon from a Terminal avoids this, because it inherits the Terminal's access.
+
 4. Start an ant on a task.
 
    ```bash

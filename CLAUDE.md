@@ -80,6 +80,10 @@ M1 관찰 · 크기 M
 
 출근부터 퇴근까지의 절차(출근 → 착수 전 점검 5가지 → 작업 → 퇴근 기록 → `ilgaemi done`)는 `.claude/skills/ilgaemi-work/SKILL.md`의 `ilgaemi-work` 스킬에 있다. 업무를 맡으면 이 스킬을 따른다.
 
+## 개미 세션 띄우기
+
+이 저장소의 업무도 일개미로 관리한다. 개미 세션은 `cli/ilgaemi start T<번호>`로 띄우거나 `ilgaemi/T<번호>` 브랜치에서 일한다. 그래야 세션이 업무에 연결되어 출근 문서, 금지 작업 막기(PreToolUse), 퇴근 관문(Stop)이 적용된다. `task/tNN-...`처럼 다른 이름의 브랜치는 업무에 연결되지 않는다.
+
 ## 빌드 환경
 
 서버 테스트만 돌려도 `server`의 빌드가 web 빌드(`pnpm install --frozen-lockfile`, `pnpm build`)를 먼저 돌린다. `./gradlew test`나 `./gradlew build`를 하려면 `pnpm`과 `node`가 설치돼 있어야 한다.
