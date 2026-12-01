@@ -100,6 +100,7 @@ class VerificationEngineTest {
             { event -> events += event },
             Clock.systemUTC(),
             VerificationMetrics(meterRegistry),
+            git,
         )
     }
 
@@ -224,6 +225,76 @@ class VerificationEngineTest {
         assertThat(second.id).isEqualTo(first.id)
         assertThat(second.grade).isEqualTo(Grade.VERIFIED)
         assertThat(rowCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a passing record reused by another task is recorded for that task once`() {
+        val engine = engine()
+        val first = engine.verify(request(taskId = "T10"))
+        events.clear()
+
+        val reused = engine.verify(request(taskId = "T11"))
+        val again = engine.verify(request(taskId = "T11"))
+
+        assertThat(runCount()).isEqualTo(1)
+        assertThat(reused.reused).isTrue()
+        assertThat(reused.id).isNotEqualTo(first.id)
+        val row = storedRow(reused.id)
+        assertThat(row["task_id"]).isEqualTo("T11")
+        assertThat(row["grade"]).isEqualTo("verified")
+        assertThat(row["exit_code"]).isEqualTo(0)
+        assertThat(row["tree_hash"]).isEqualTo(first.treeHash)
+        assertThat(row["output_tail"] as String).contains(first.id)
+        assertThat(events.filterIsInstance<VerificationFinished>().map { it.taskId }).containsExactly("T11")
+        assertThat(again.id).isEqualTo(reused.id)
+        assertThat(rowCount()).isEqualTo(2)
+    }
+
+    @Test
+    fun `a folder inside the repository is verified at the repository root`() {
+        val nested = Files.createDirectories(repository.resolve("server/src"))
+
+        val result = engine(fast = sh("pwd >> '$runLog'")).verify(request(repositoryPath = nested))
+
+        assertThat(result.grade).isEqualTo(Grade.VERIFIED)
+        assertThat(Files.readAllLines(runLog)).containsExactly(repository.toString())
+        assertThat(storedRow(result.id)["repo_path"]).isEqualTo(repository.toString())
+    }
+
+    @Test
+    fun `approving a decrease makes that count the new baseline`() {
+        val countFile = scratch.resolve("test-count")
+        val engine = engine(fast = reportingTests(countFile))
+        verifyWithTests(engine, countFile, 5, "v1\n")
+        val decreased = verifyWithTests(engine, countFile, 3, "v2\n")
+        assertThat(decreased.testCountDecreased).isTrue()
+
+        val accepted = engine.acceptTestCountBaseline(PROJECT, "T32")
+
+        assertThat(accepted).singleElement().satisfies({
+            assertThat(it.grade).isEqualTo(Grade.VERIFIED)
+            assertThat(it.testCount).isEqualTo(3)
+            assertThat(storedRow(it.id)["output_tail"] as String).contains(decreased.id)
+        })
+        assertThat(verifyWithTests(engine, countFile, 3, "v3\n").grade).isEqualTo(Grade.VERIFIED)
+        assertThat(verifyWithTests(engine, countFile, 2, "v4\n").grade).isEqualTo(Grade.INSUFFICIENT)
+    }
+
+    @Test
+    fun `only a decrease is turned into a baseline`() {
+        val countFile = scratch.resolve("test-count")
+        val passing = engine(fast = reportingTests(countFile))
+        verifyWithTests(passing, countFile, 5, "v1\n")
+        assertThat(passing.acceptTestCountBaseline(PROJECT, "T32")).isEmpty()
+
+        val failing = engine(fast = sh("exit 3"))
+        failing.verify(request())
+        val timedOut = engine(fast = sh("sleep 5"))
+        Files.writeString(repository.resolve("a.txt"), "slow\n")
+        timedOut.verify(request(deadline = Instant.now().plusMillis(300)))
+
+        assertThat(failing.acceptTestCountBaseline(PROJECT, "T32")).isEmpty()
+        assertThat(rowCount()).isEqualTo(3)
     }
 
     @Test

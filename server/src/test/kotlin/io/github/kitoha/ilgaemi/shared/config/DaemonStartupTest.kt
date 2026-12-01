@@ -104,6 +104,28 @@ class DaemonStartupTest {
         }
     }
 
+    @Test
+    fun `daemon removes its port file on a normal shutdown`() {
+        val portFile = userHome.resolve(".ilgaemi/port")
+
+        startDaemon("--ilgaemi.port=0").use {
+            assertThat(Files.exists(portFile)).isTrue()
+        }
+
+        assertThat(Files.exists(portFile)).isFalse()
+    }
+
+    @Test
+    fun `daemon leaves a port file that another daemon has since rewritten`() {
+        val portFile = userHome.resolve(".ilgaemi/port")
+
+        startDaemon("--ilgaemi.port=0").use {
+            Files.writeString(portFile, "1")
+        }
+
+        assertThat(Files.readString(portFile)).isEqualTo("1")
+    }
+
     private fun startDaemon(vararg extraArgs: String) =
         SpringApplicationBuilder(IlgaemiApplication::class.java)
             .run("--user.home=$userHome", *extraArgs)

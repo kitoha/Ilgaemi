@@ -119,7 +119,8 @@ class HookSettingsInstaller(
         hook.get("url")?.asString() == hookUrl(event) &&
             hook.get("headers")?.get("Authorization")?.asString() == bearer() &&
             hook.get("headers")?.get(TASK_HEADER)?.asString() == TASK_HEADER_VALUE &&
-            hook.get("allowedEnvVars")?.any { it.asString() == TASK_ENV_VAR } == true
+            hook.get("allowedEnvVars")?.any { it.asString() == TASK_ENV_VAR } == true &&
+            (event != STOP_EVENT || hook.get("timeout")?.asInt() == STOP_TIMEOUT_SECONDS)
 
     private fun refresh(hook: ObjectNode, desired: ObjectNode) {
         hook.put("type", "http")
@@ -129,6 +130,7 @@ class HookSettingsInstaller(
         headers.put(TASK_HEADER, TASK_HEADER_VALUE)
         val allowed = hook.get("allowedEnvVars") as? ArrayNode ?: hook.putArray("allowedEnvVars")
         if (allowed.none { it.asString() == TASK_ENV_VAR }) allowed.add(TASK_ENV_VAR)
+        desired.get("timeout")?.let { hook.put("timeout", it.asInt()) }
     }
 
     private fun hookUrl(event: String) = "http://127.0.0.1:$port/hooks/$event"
@@ -142,6 +144,7 @@ class HookSettingsInstaller(
             .put("Authorization", bearer())
             .put(TASK_HEADER, TASK_HEADER_VALUE)
         putArray("allowedEnvVars").add(TASK_ENV_VAR)
+        if (event == STOP_EVENT) put("timeout", STOP_TIMEOUT_SECONDS)
     }
 
     private fun backUp(): Path {
@@ -179,6 +182,8 @@ class HookSettingsInstaller(
             "SubagentStop",
             "SessionEnd",
         )
+        private const val STOP_EVENT = "Stop"
+        private const val STOP_TIMEOUT_SECONDS = 600
         private const val TASK_HEADER = "X-Ilgaemi-Task"
         private const val TASK_ENV_VAR = "ILGAEMI_TASK"
         private const val TASK_HEADER_VALUE = "\$$TASK_ENV_VAR"

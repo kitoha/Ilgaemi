@@ -66,7 +66,7 @@ class TaskStateMachineTest {
             TaskEvent.Ask("범위가 애매해요", listOf("A", "B")),
             TaskEvent.Wait(TaskId.of("T18")),
             TaskEvent.Done,
-            TaskEvent.VerifyPassed,
+            TaskEvent.VerifyPassed(),
             TaskEvent.Fail("빌드가 깨져요"),
             TaskEvent.Resolve,
             TaskEvent.Answer("A로 가요"),

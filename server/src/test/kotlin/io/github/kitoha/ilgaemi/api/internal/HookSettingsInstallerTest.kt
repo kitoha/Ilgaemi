@@ -215,13 +215,35 @@ class HookSettingsInstallerTest {
     fun `reinstalling keeps extra fields the user added to an ilgaemi hook`() {
         installer(token = "old").install()
         val edited = settings()
-        (edited["hooks"]["Stop"][0]["hooks"][0] as tools.jackson.databind.node.ObjectNode).put("timeout", 5)
+        (edited["hooks"]["PostToolUse"][0]["hooks"][0] as tools.jackson.databind.node.ObjectNode).put("timeout", 5)
         Files.writeString(settingsFile, mapper.writeValueAsString(edited))
 
         installer(token = "new").install()
 
-        assertThat(settings()["hooks"]["Stop"][0]["hooks"][0]["timeout"].asInt()).isEqualTo(5)
+        assertThat(settings()["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"].asInt()).isEqualTo(5)
         assertThat(installer(token = "new").inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `the stop hook waits longer than the 540 second verification deadline`() {
+        installer().install()
+
+        assertThat(ilgaemiEntries("Stop").single()["timeout"].asInt()).isEqualTo(600)
+        assertThat(ilgaemiEntries("PreToolUse").single().has("timeout")).isFalse()
+    }
+
+    @Test
+    fun `a stop hook with a shorter timeout is treated as outdated and fixed`() {
+        installer().install()
+        val edited = settings()
+        (edited["hooks"]["Stop"][0]["hooks"][0] as tools.jackson.databind.node.ObjectNode).put("timeout", 30)
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        assertThat(installer().inspect().installed).isFalse()
+        installer().install()
+
+        assertThat(ilgaemiEntries("Stop").single()["timeout"].asInt()).isEqualTo(600)
+        assertThat(installer().inspect().installed).isTrue()
     }
 
     @Test

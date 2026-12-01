@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.session.internal
 
 import io.github.kitoha.ilgaemi.session.SessionQuery
 import io.github.kitoha.ilgaemi.session.SessionSummary
+import io.github.kitoha.ilgaemi.session.StopGateState
 import io.github.kitoha.ilgaemi.session.ToolActivity
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -29,6 +30,31 @@ class JdbcSessionQuery(
             .query { rs, _ -> summaryOf(rs, now) }
             .list()
     }
+
+    override fun stopGateState(sessionId: String): StopGateState? =
+        readerJdbcClient.sql("select id, project_id, task_id, cwd, stop_blocks from sessions where id = :id")
+            .param("id", sessionId)
+            .query { rs, _ ->
+                StopGateState(
+                    sessionId = rs.getString("id"),
+                    projectId = rs.getString("project_id"),
+                    taskId = rs.getString("task_id"),
+                    cwd = rs.getString("cwd"),
+                    stopBlocks = rs.getInt("stop_blocks"),
+                )
+            }
+            .optional()
+            .orElse(null)
+
+    override fun lastWorkingDirectory(projectId: String, taskId: String): String? =
+        readerJdbcClient.sql(
+            "select cwd from sessions where project_id = :projectId and task_id = :taskId order by last_event_at desc, started_at desc limit 1",
+        )
+            .param("projectId", projectId)
+            .param("taskId", taskId)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
 
     private fun summaryOf(rs: ResultSet, now: Instant): SessionSummary {
         val startedAt = Instant.ofEpochMilli(rs.getLong("started_at"))

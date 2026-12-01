@@ -1,6 +1,8 @@
 package io.github.kitoha.ilgaemi.verify.internal
 
 import com.github.f4b6a3.ulid.UlidCreator
+import io.github.kitoha.ilgaemi.git.Git
+import io.github.kitoha.ilgaemi.git.GitCommandException
 import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.Verification
 import io.github.kitoha.ilgaemi.verify.VerificationFinished
@@ -34,6 +36,7 @@ class VerificationEngine(
     private val events: ApplicationEventPublisher,
     private val clock: Clock,
     private val metrics: VerificationMetrics,
+    private val git: Git,
 ) : Verifier {
 
     private val transactions = TransactionTemplate(transactionManager)
@@ -53,7 +56,7 @@ class VerificationEngine(
         val owner = VerificationOwner(request.projectId, request.taskId, request.sessionId)
         val command = commands.commandFor(request.projectId, request.kind)
         val repository = try {
-            request.repository.toRealPath()
+            repositoryRoot(request.repository)
         } catch (missing: IOException) {
             val key = CacheKey(request.repository.toAbsolutePath().toString(), UNKNOWN_TREE, request.kind, CommandHash.of(command.argv))
             return recordInsufficient(key, owner, "저장소 폴더를 찾지 못함: ${request.repository}")
@@ -70,14 +73,15 @@ class VerificationEngine(
         }
         store.findPassed(key)?.let { passed ->
             metrics.recordCache(CacheResult.HIT)
-            return passed
+            return reuseFor(owner, key, passed)
         }
 
         val mine = CompletableFuture<Verification>()
         val shared = inFlight.putIfAbsent(key, mine)
         if (shared != null) {
             metrics.recordCache(CacheResult.SHARED)
-            return awaitShared(shared, key, owner, request.deadline)
+            val result = awaitShared(shared, key, owner, request.deadline)
+            return if (result.grade == Grade.VERIFIED) reuseFor(owner, key, result) else result
         }
         try {
             val result = runHoldingRepositoryLock(key, owner, command, repository, request.deadline)
@@ -94,9 +98,56 @@ class VerificationEngine(
     override fun currentGrade(projectId: String, repository: Path, kind: VerificationKind): Grade {
         val command = commands.commandFor(projectId, kind)
         if (command.argv.isEmpty()) return Grade.NONE
-        val realRepository = repository.toRealPath()
+        val realRepository = repositoryRoot(repository)
         val key = CacheKey(realRepository.toString(), treeHasher.hash(realRepository), kind, CommandHash.of(command.argv))
         return store.latestGrade(key)
+    }
+
+    override fun acceptTestCountBaseline(projectId: String, taskId: String): List<Verification> =
+        store.latestFinishedPerKind(projectId, taskId)
+            .filter { it.grade == Grade.INSUFFICIENT && it.exitCode == 0 && it.testCount != null }
+            .map { source ->
+                recordPassedCopy(
+                    source.key,
+                    VerificationOwner(projectId, taskId, null),
+                    exitCode = source.exitCode,
+                    testCount = source.testCount,
+                    note = "디렉터 승인으로 테스트 수 기준을 ${source.testCount}개로 다시 잡음 (원래 기록 ${source.id})",
+                )
+            }
+
+    private fun reuseFor(owner: VerificationOwner, key: CacheKey, passed: Verification): Verification {
+        val taskId = owner.taskId ?: return passed
+        if (store.hasPassedFor(key, taskId)) return passed
+        return recordPassedCopy(key, owner, passed.exitCode, passed.testCount, "같은 트리의 통과 기록 ${passed.id}을(를) 재사용")
+    }
+
+    private fun recordPassedCopy(key: CacheKey, owner: VerificationOwner, exitCode: Int?, testCount: Int?, note: String): Verification {
+        val verification = Verification(
+            id = newId(),
+            kind = key.kind,
+            grade = Grade.VERIFIED,
+            treeHash = key.treeHash,
+            exitCode = exitCode,
+            testCount = testCount,
+            elapsed = null,
+            reason = note,
+            reused = true,
+        )
+        transactions.executeWithoutResult {
+            store.insertPassedCopy(verification.id, key, owner, exitCode, testCount, clock.instant(), note)
+            events.publishEvent(VerificationFinished(verification, owner.projectId, owner.taskId, owner.sessionId))
+        }
+        return verification
+    }
+
+    private fun repositoryRoot(directory: Path): Path {
+        val realDirectory = directory.toRealPath()
+        return try {
+            Path.of(git.run(realDirectory, listOf("rev-parse", "--show-toplevel"))).toRealPath()
+        } catch (notRepository: GitCommandException) {
+            realDirectory
+        }
     }
 
     private fun awaitShared(
@@ -128,7 +179,7 @@ class VerificationEngine(
         try {
             store.findPassed(key)?.let { passed ->
                 metrics.recordCache(CacheResult.HIT)
-                return passed
+                return reuseFor(owner, key, passed)
             }
             metrics.recordCache(CacheResult.MISS)
             return run(key, owner, command, repository, deadline)
