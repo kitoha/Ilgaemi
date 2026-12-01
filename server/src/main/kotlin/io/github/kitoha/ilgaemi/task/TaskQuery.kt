@@ -17,6 +17,8 @@ interface TaskQuery {
     fun detail(projectId: String, id: TaskId): TaskDetail
 
     fun history(projectId: String, filter: HistoryFilter, days: Int): History?
+
+    fun stateOf(projectId: String, id: TaskId): String?
 }
 
 enum class HistoryFilter(val code: String) {

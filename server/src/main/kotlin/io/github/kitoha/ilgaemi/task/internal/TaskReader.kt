@@ -113,6 +113,8 @@ class TaskReader(
         return snapshot.summarize(snapshot.find(id) ?: throw TaskNotFoundException(id, projectId))
     }
 
+    override fun stateOf(projectId: String, id: TaskId): String? = documents.read(projectId, id)?.document?.state
+
     override fun detail(projectId: String, id: TaskId): TaskDetail {
         val snapshot = Snapshot(projectId, documents.scan(projectId).tasks)
         val stored = snapshot.find(id) ?: throw TaskNotFoundException(id, projectId)
