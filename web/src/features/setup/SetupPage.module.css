@@ -1,0 +1,198 @@
+.page {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-lg);
+}
+
+.card {
+  width: 100%;
+  max-width: 680px;
+  padding: var(--space-xl);
+  border-radius: var(--radius-xl);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.title {
+  font-size: var(--text-headline-lg-size);
+  font-weight: var(--text-headline-lg-weight);
+  line-height: var(--text-headline-lg-line);
+  letter-spacing: var(--text-headline-lg-tracking);
+}
+
+.subtitle {
+  margin-top: var(--space-xs);
+  margin-bottom: var(--space-lg);
+  color: var(--color-ink-2);
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+
+.step[data-status='done'] {
+  border-color: transparent;
+  background: var(--color-sidebar);
+}
+
+.step[data-status='current'] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--color-control);
+  color: var(--color-ink-2);
+  font-size: var(--text-label-md-size);
+  font-weight: 600;
+}
+
+.marker[data-status='done'] {
+  background: var(--status-done-fg);
+  color: var(--color-card);
+}
+
+.marker[data-status='current'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 28px;
+}
+
+.stepTitle {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+  line-height: var(--text-title-md-line);
+  letter-spacing: var(--text-title-md-tracking);
+}
+
+.stepAction {
+  margin-left: auto;
+}
+
+.badgeDone,
+.badgeCurrent {
+  font-size: var(--text-label-md-size);
+  font-weight: var(--text-label-md-weight);
+  line-height: var(--text-label-md-line);
+  border-radius: var(--radius-full);
+}
+
+.badgeDone {
+  padding: 0 var(--space-sm);
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+
+.badgeCurrent {
+  color: var(--color-accent);
+}
+
+.text {
+  margin-top: var(--space-xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+  overflow-wrap: anywhere;
+}
+
+.text code {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-md-size);
+}
+
+.error {
+  margin-top: var(--space-sm);
+  color: var(--status-blocked-fg);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+}
+
+.code {
+  margin-top: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-md-size);
+  line-height: var(--text-mono-md-line);
+  overflow-x: auto;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--color-sunken);
+}
+
+.command code {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-md-size);
+}
+
+.copy {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-control);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-label-md-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.copy:focus-visible {
+  outline: 3px solid var(--color-focus);
+}
+
+.footnote {
+  margin-top: var(--space-md);
+  color: var(--color-ink-3);
+  font-size: var(--text-body-sm-size);
+  text-align: center;
+}
+
+.status {
+  color: var(--color-ink-3);
+}
