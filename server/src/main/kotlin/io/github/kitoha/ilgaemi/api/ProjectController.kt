@@ -1,7 +1,10 @@
 package io.github.kitoha.ilgaemi.api
 
 import io.github.kitoha.ilgaemi.task.Board
-import io.github.kitoha.ilgaemi.task.Inbox
+import io.github.kitoha.ilgaemi.session.SessionAttention
+import io.github.kitoha.ilgaemi.session.SessionAttentions
+import io.github.kitoha.ilgaemi.task.ProjectError
+import io.github.kitoha.ilgaemi.task.TaskSummary
 import io.github.kitoha.ilgaemi.task.ProjectSummary
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import org.springframework.http.HttpStatus
@@ -13,7 +16,10 @@ import org.springframework.web.bind.annotation.RestController
 import java.net.URI
 
 @RestController
-class ProjectController(private val query: TaskQuery) {
+class ProjectController(
+    private val query: TaskQuery,
+    private val sessionAttentions: SessionAttentions,
+) {
 
     @GetMapping("/api/projects")
     fun projects(): List<ProjectSummary> = query.projects()
@@ -25,7 +31,10 @@ class ProjectController(private val query: TaskQuery) {
     }
 
     @GetMapping("/api/inbox")
-    fun inbox(): Inbox = query.inbox()
+    fun inbox(): InboxResponse {
+        val inbox = query.inbox()
+        return InboxResponse(inbox.items, inbox.counts, inbox.projectErrors, sessionAttentions.current().map(::AttentionItem))
+    }
 
     private fun unknownProject(id: String): ResponseEntity<Any> {
         val problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "등록되지 않은 프로젝트예요: '$id'").apply {
@@ -33,4 +42,31 @@ class ProjectController(private val query: TaskQuery) {
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem)
     }
+}
+
+data class InboxResponse(
+    val items: List<TaskSummary>,
+    val counts: Map<String, Int>,
+    val projectErrors: List<ProjectError>,
+    val attention: List<AttentionItem>,
+)
+
+data class AttentionItem(
+    val kind: String,
+    val sessionId: String,
+    val projectId: String,
+    val taskId: String?,
+    val role: String?,
+    val reason: String,
+    val at: Long,
+) {
+    constructor(source: SessionAttention) : this(
+        source.kind.code,
+        source.sessionId,
+        source.projectId,
+        source.taskId,
+        source.role,
+        source.reason,
+        source.at.toEpochMilli(),
+    )
 }
