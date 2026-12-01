@@ -96,6 +96,12 @@ Ilgaemi is in early development and runs from source.
    cli/ilgaemi open
    ```
 
+   To start the daemon at every login on macOS, register it with launchd. Use `cli/ilgaemi uninstall-launchd` to remove it. Logs go to `~/.ilgaemi/daemon.log`.
+
+   ```bash
+   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
+   ```
+
 4. Start an ant on a task.
 
    ```bash
