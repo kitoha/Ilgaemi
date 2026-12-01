@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { isApiError } from '../../api/client'
 import { useSessions } from '../../api/queries'
+import { ErrorState } from '../../ui/ErrorState'
 import { groupSessions, readSessions } from './grouping'
 import { formatAgo, formatClock, formatDuration, shortSessionId } from './format'
 import type { SessionSummary } from './types'
@@ -169,9 +170,11 @@ export function SessionsPage() {
     body = <p className={styles.notice} role="status">세션을 불러오는 중이에요.</p>
   } else if (query.isError && query.data === undefined) {
     body = (
-      <p className={styles.notice} role="alert">
-        {isApiError(query.error) ? query.error.detail : '세션을 불러오지 못했어요.'}
-      </p>
+      <ErrorState
+        title="세션을 불러오지 못했어요"
+        message={isApiError(query.error) && query.error.detail !== '' ? query.error.detail : '일개미 데몬에 연결할 수 없어요. 데몬이 켜져 있는지 확인해 주세요.'}
+        onRetry={() => void query.refetch()}
+      />
     )
   } else if (total === 0) {
     body = <EmptyNotice />

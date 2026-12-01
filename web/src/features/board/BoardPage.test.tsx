@@ -18,13 +18,13 @@ interface Calls {
   reject: unknown[]
 }
 
-function serve(tasks: BoardTask[]): Calls {
+function serve(tasks: BoardTask[], invalidDocuments: unknown[] = []): Calls {
   const calls: Calls = { approve: 0, reject: [] }
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (url.startsWith('/api/projects/ilgaemi/tasks')) {
-        return Promise.resolve(new Response(JSON.stringify({ projectId: 'ilgaemi', tasks, invalidDocuments: [] })))
+        return Promise.resolve(new Response(JSON.stringify({ projectId: 'ilgaemi', tasks, invalidDocuments })))
       }
       if (url.includes('/approve')) {
         calls.approve += 1
@@ -155,5 +155,67 @@ describe('업무 보드', () => {
 
     expect(await screen.findByText('아직 업무가 없어요')).toBeInTheDocument()
     expect(screen.getByText('볼트에 업무 문서를 추가하면 여기에 나타나요.')).toBeInTheDocument()
+  })
+
+  it('문서 오류는 보드 위에 카드로 모아 위치와 고칠 방법을 보이고 경로를 복사한다', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText)
+    serve(
+      [
+        task({ id: 'T19', title: '볼트 감시', state: '완료됨', docPath: '업무/T19-볼트.md', documentError: "state '완료됨'는 알 수 없는 상태예요. 할 일 | 완료 중 하나로 고쳐 주세요" }),
+        task({ id: 'T09', title: 'hooks 수신', docPath: '업무/T09-훅.md' }),
+      ],
+      [{ docPath: '업무/T09-훅 2.md', reason: 'id T09가 업무/T09-훅.md 와 겹쳐요' }],
+    )
+    renderBoard()
+
+    const problems = await screen.findByRole('region', { name: /^문서 오류/ })
+    expect(within(problems).getAllByText('문서 오류').length).toBeGreaterThanOrEqual(2)
+    expect(within(problems).getByText('없는 state 값이에요: "완료됨". 할 일, 완료 중 하나로 고쳐 주세요.')).toBeInTheDocument()
+    expect(within(problems).getByText('업무/T19-볼트.md')).toBeInTheDocument()
+    expect(within(problems).getByText(/같은 ID가 두 문서에 있어요/)).toBeInTheDocument()
+
+    await user.click(within(problems).getByRole('button', { name: '두 문서 경로 복사' }))
+    expect(writeText).toHaveBeenCalledWith('업무/T09-훅.md\n업무/T09-훅 2.md')
+  })
+
+  it('문서 오류가 없으면 문서 오류 영역이 없다', async () => {
+    serve([task({ id: 'T01' })])
+    renderBoard()
+
+    await column('할 일')
+    expect(screen.queryByRole('region', { name: /^문서 오류/ })).not.toBeInTheDocument()
+  })
+
+  it('프로젝트가 없으면 오늘 볼 것으로 돌아가는 링크를 준다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 404, detail: '등록되지 않은 프로젝트예요' }), { status: 404 }))),
+    )
+    renderBoard()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('이 프로젝트를 찾을 수 없어요')
+    expect(screen.getByRole('link', { name: '오늘 볼 것으로 돌아가기' })).toHaveAttribute('href', '/')
+  })
+
+  it('데몬에 닿지 않으면 다시 불러오기 버튼으로 다시 읽는다', async () => {
+    const user = userEvent.setup()
+    let reachable = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        reachable
+          ? Promise.resolve(new Response(JSON.stringify({ projectId: 'ilgaemi', tasks: [task({ id: 'T01' })], invalidDocuments: [] })))
+          : Promise.resolve(new Response(JSON.stringify({ status: 400, detail: '요청 오류' }), { status: 400 })),
+      ),
+    )
+    renderBoard()
+
+    await user.click(await screen.findByRole('button', { name: '다시 불러오기' }))
+    reachable = true
+    await user.click(screen.getByRole('button', { name: '다시 불러오기' }))
+
+    expect(await column('할 일')).toBeInTheDocument()
   })
 })
