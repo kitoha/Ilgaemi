@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch } from 'react-router'
 import { useStreamState } from '../../api/StreamProvider'
 import { queryOptions } from '../../api/queries'
+import { CharacterDialog } from '../characters/CharacterDialog'
+import { pendingRoles } from '../characters/roleCharacters'
+import { useRoleCharacters } from '../characters/useRoleCharacters'
 import { readInbox, readProjects } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import { useShellBanner, type Banner } from './banners'
@@ -59,6 +62,7 @@ export function Shell() {
   }
 
   const onSetupPage = useMatch('/setup') !== null
+  const newRoles = pendingRoles(useRoleCharacters())
   useShellBanner(useHooksOffBanner(!onSetupPage))
   useShellBanner(useMemo(() => (updateAvailable ? updateBanner(() => window.location.reload()) : null), [updateAvailable]))
 
@@ -74,6 +78,7 @@ export function Shell() {
           <Outlet />
         </div>
       </main>
+      {newRoles.length > 0 && !onSetupPage ? <CharacterDialog mode="new" roles={newRoles} onClose={() => undefined} /> : null}
     </div>
   )
 }

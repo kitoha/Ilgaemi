@@ -78,6 +78,32 @@ describe('세션 목록 화면', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('데몬 오류')
   })
 
+  it('세션 줄의 동그라미 자리에 그 역할의 캐릭터 얼굴을 보여준다', async () => {
+    const sessions = [session({ id: 'w1', role: '백엔드' }), session({ id: 'w2', role: '프런트', taskId: 'T14' }), session({ id: 'e1', state: 'ended', role: '문서', endedAt: new Date().toISOString() })]
+    const roles = [
+      { projectId: 'ilgaemi', role: '백엔드', character: 'shiba', chosen: true, pending: false },
+      { projectId: 'ilgaemi', role: '프런트', character: 'penguin', chosen: false, pending: false },
+      { projectId: 'ilgaemi', role: '문서', character: 'cat', chosen: false, pending: false },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(new Response(JSON.stringify(url.includes('role-characters') ? { options: [], roles } : { sessions }), { status: 200 })),
+      ),
+    )
+
+    renderPage()
+
+    const working = await screen.findByRole('region', { name: '일하는 중' })
+    await waitFor(() => {
+      expect(working.querySelectorAll('[data-character]')).toHaveLength(2)
+    })
+    expect(working.querySelector('[data-character="shiba"]')).not.toBeNull()
+    expect(working.querySelector('[data-character="penguin"]')).not.toBeNull()
+    const ended = screen.getByRole('region', { name: '오늘 끝남' })
+    expect(ended.querySelector('[data-character="cat"]')).not.toBeNull()
+  })
+
   it('세 묶음과 개수, 합계 요약을 보여준다', async () => {
     respondWith([
       session({ id: 'w1' }),

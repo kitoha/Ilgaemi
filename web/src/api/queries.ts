@@ -13,6 +13,7 @@ export const queryKeys = {
   taskFiles: (taskId: string) => ['task-files', taskId] as const,
   taskDiff: (taskId: string, path: string) => ['task-diff', taskId, path] as const,
   sessions: () => ['sessions'] as const,
+  roleCharacters: () => ['role-characters'] as const,
   setup: () => ['setup'] as const,
 }
 
@@ -55,6 +56,10 @@ export const queryOptions = {
   sessions: () => ({
     queryKey: queryKeys.sessions(),
     queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<SessionList>('/api/sessions', undefined, signal),
+  }),
+  roleCharacters: () => ({
+    queryKey: queryKeys.roleCharacters(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<unknown>('/api/role-characters', undefined, signal),
   }),
   setup: () => ({
     queryKey: queryKeys.setup(),

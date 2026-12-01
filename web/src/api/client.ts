@@ -73,7 +73,7 @@ export function buildPath(path: string, params?: QueryParams): string {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT'
   params?: QueryParams
   json?: unknown
   signal?: AbortSignal

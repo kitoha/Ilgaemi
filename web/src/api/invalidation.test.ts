@@ -11,9 +11,10 @@ describe('keysToInvalidate', () => {
     ])
   })
 
-  it('session.updated는 세션과 인박스를 무효화한다', () => {
+  it('session.updated는 세션, 역할 캐릭터, 인박스를 무효화한다', () => {
     expect(keysToInvalidate({ name: 'session.updated', data: { sessionId: 'S1' } })).toEqual([
       ['sessions'],
+      ['role-characters'],
       ['inbox'],
     ])
   })
