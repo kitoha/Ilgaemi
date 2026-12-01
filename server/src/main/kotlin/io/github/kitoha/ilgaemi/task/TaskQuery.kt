@@ -15,7 +15,48 @@ interface TaskQuery {
     fun summary(projectId: String, id: TaskId): TaskSummary
 
     fun detail(projectId: String, id: TaskId): TaskDetail
+
+    fun history(projectId: String, filter: HistoryFilter, days: Int): History?
 }
+
+enum class HistoryFilter(val code: String) {
+    ALL("all"),
+    DIRECTOR("director"),
+    FAILED("failed"),
+    APPROVED("approved"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): HistoryFilter? = entries.firstOrNull { it.code == code }
+    }
+}
+
+data class History(
+    val projectId: String,
+    val filter: String,
+    val days: Int,
+    val counts: Map<String, Int>,
+    val items: List<HistoryItem>,
+    val error: String? = null,
+)
+
+data class HistoryItem(
+    val id: Long,
+    val at: Long,
+    val actor: String,
+    val role: String?,
+    val taskId: String,
+    val taskTitle: String?,
+    val from: String,
+    val to: String,
+    val kind: String,
+    val lines: List<SummaryLine>,
+    val commit: String?,
+    val grade: String?,
+    val gradeReason: String?,
+)
+
+data class SummaryLine(val label: String, val text: String)
 
 data class ProjectSummary(
     val id: String,
