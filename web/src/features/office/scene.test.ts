@@ -5,7 +5,11 @@ import { spriteFor } from './characters'
 import { officeLayout } from './layout'
 import { isMoving, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
 
-const now = new Date('2026-12-02T10:00:00+09:00')
+function localTime(day: number, hour: number, minute: number): string {
+  return new Date(2026, 11, day, hour, minute).toISOString()
+}
+
+const now = new Date(2026, 11, 2, 10, 0)
 
 function session(overrides: Partial<SessionSummary>): SessionSummary {
   return {
@@ -16,8 +20,8 @@ function session(overrides: Partial<SessionSummary>): SessionSummary {
     taskTitle: null,
     role: '백엔드',
     branch: null,
-    startedAt: '2026-12-02T09:00:00+09:00',
-    lastEventAt: '2026-12-02T09:30:00+09:00',
+    startedAt: localTime(2, 9, 0),
+    lastEventAt: localTime(2, 9, 30),
     endedAt: null,
     elapsedMillis: 0,
     lastTool: null,
@@ -35,7 +39,7 @@ const projects = ['p1', 'p2']
 describe('세션 배치', () => {
   it('일하는 세션은 프로젝트의 업무 공간에, 오늘 끝난 세션은 휴게실에 앉는다', () => {
     const placements = placeSessions(
-      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: '2026-12-02T08:00:00+09:00' })],
+      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: localTime(2, 8, 0) })],
       [],
       projects,
       officeLayout,
@@ -51,7 +55,7 @@ describe('세션 배치', () => {
 
   it('같은 방의 세션은 시작 순서대로 다른 자리를 차지한다', () => {
     const placements = placeSessions(
-      [session({ id: 'late', startedAt: '2026-12-02T09:30:00+09:00' }), session({ id: 'early' })],
+      [session({ id: 'late', startedAt: localTime(2, 9, 30) }), session({ id: 'early' })],
       [],
       projects,
       officeLayout,
@@ -64,7 +68,7 @@ describe('세션 배치', () => {
 
   it('어제 끝난 세션과 방이 없는 프로젝트의 세션은 그리지 않는다', () => {
     const placements = placeSessions(
-      [session({ id: 'old', state: 'ended', endedAt: '2026-12-01T20:00:00+09:00' }), session({ id: 'x', projectId: 'p9' })],
+      [session({ id: 'old', state: 'ended', endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
       [],
       projects,
       officeLayout,
@@ -82,7 +86,7 @@ describe('세션 배치', () => {
 
   it('말풍선 문구는 마지막 도구와 업무를 담는다', () => {
     const [placement] = placeSessions(
-      [session({ taskId: 'T09', taskTitle: 'hooks 수신', lastTool: { tool: 'Read', target: '/repo/docs/README.md', at: '2026-12-02T09:59:00+09:00' } })],
+      [session({ taskId: 'T09', taskTitle: 'hooks 수신', lastTool: { tool: 'Read', target: '/repo/docs/README.md', at: localTime(2, 9, 59) } })],
       [],
       projects,
       officeLayout,
@@ -179,7 +183,7 @@ describe('이동', () => {
   it('퇴근하면 책상에서 복도를 지나 휴게실 자리로 걸어간다', () => {
     const working = placeSessions([session({})], [], projects, officeLayout, now)
     const [sitting] = reconcileActors([], working, officeLayout, true)
-    const ended = placeSessions([session({ state: 'ended', endedAt: '2026-12-02T09:50:00+09:00' })], [], projects, officeLayout, now)
+    const ended = placeSessions([session({ state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
 
     const [leaving] = reconcileActors([sitting as Actor], ended, officeLayout, false)
 
@@ -208,7 +212,7 @@ describe('이동', () => {
   it('얼린 프로젝트의 세션은 새 목적지로 움직이지 않는다', () => {
     const working = placeSessions([session({})], [], projects, officeLayout, now)
     const [sitting] = reconcileActors([], working, officeLayout, true)
-    const ended = placeSessions([session({ state: 'ended', endedAt: '2026-12-02T09:50:00+09:00' })], [], projects, officeLayout, now)
+    const ended = placeSessions([session({ state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
 
     const [held] = reconcileActors([sitting as Actor], ended, officeLayout, false, new Set(['s1']))
 
