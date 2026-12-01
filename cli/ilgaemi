@@ -188,13 +188,20 @@ install_launchd() {
   case "$java" in /*) ;; *) java="$(cd "$(dirname "$java")" && pwd -P)/$(basename "$java")" ;; esac
 
   mkdir -p "$launch_agents_dir" "$home_dir" || fail "폴더를 만들 수 없어요"
-  local home_environment=""
-  if [ -n "${ILGAEMI_HOME:-}" ]; then
-    home_environment="    <key>EnvironmentVariables</key>
+  local environment_entries=""
+  add_environment_entry() {
+    environment_entries="$environment_entries      <key>$1</key>
+      <string>$(xml_escape "$2")</string>
+"
+  }
+  [ -n "${ILGAEMI_HOME:-}" ] && add_environment_entry ILGAEMI_HOME "$home_dir"
+  [ -n "${PATH:-}" ] && add_environment_entry PATH "$PATH"
+  [ -n "${JAVA_HOME:-}" ] && add_environment_entry JAVA_HOME "$JAVA_HOME"
+  local environment_block=""
+  if [ -n "$environment_entries" ]; then
+    environment_block="    <key>EnvironmentVariables</key>
     <dict>
-      <key>ILGAEMI_HOME</key>
-      <string>$(xml_escape "$home_dir")</string>
-    </dict>
+$environment_entries    </dict>
 "
   fi
   cat > "$launchd_plist" <<PLIST
@@ -210,7 +217,7 @@ install_launchd() {
       <string>-jar</string>
       <string>$(xml_escape "$jar")</string>
     </array>
-$home_environment    <key>RunAtLoad</key>
+$environment_block    <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <dict>

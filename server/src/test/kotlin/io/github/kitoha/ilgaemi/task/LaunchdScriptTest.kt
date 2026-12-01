@@ -48,11 +48,25 @@ class LaunchdScriptTest {
         assertThat(plist).contains("<key>RunAtLoad</key>\n    <true/>")
         assertThat(plist).contains("<key>StandardOutPath</key>\n    <string>$ilgaemiHome/daemon.log</string>")
         assertThat(plist).contains("<key>ILGAEMI_HOME</key>\n      <string>$ilgaemiHome</string>")
+        assertThat(plist).contains("<key>PATH</key>\n      <string>/opt/test-bin:/usr/bin:/bin</string>")
+        assertThat(plist).contains("<key>JAVA_HOME</key>\n      <string>/opt/test-jdk</string>")
         assertThat(lines(launchctlCalls)).containsExactly(
             "bootout gui/${uid()}/$label",
             "bootstrap gui/${uid()} ${launchAgents.resolve("$label.plist")}",
         )
         assertThat(Files.isDirectory(ilgaemiHome)).isTrue()
+    }
+
+    @Test
+    fun `install leaves out java home when it is not set`() {
+        val result = run(
+            listOf("install-launchd", "--jar", jar.toString(), "--java", java.toString()),
+            "JAVA_HOME" to "",
+        )
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        val plist = Files.readString(launchAgents.resolve("$label.plist"))
+        assertThat(plist).contains("<key>PATH</key>").doesNotContain("JAVA_HOME")
     }
 
     @Test
@@ -130,6 +144,8 @@ class LaunchdScriptTest {
                 "ILGAEMI_HOME" to ilgaemiHome.toString(),
                 "ILGAEMI_LAUNCH_AGENTS_DIR" to launchAgents.toString(),
                 "ILGAEMI_LAUNCHCTL" to launchctl.toString(),
+                "PATH" to "/opt/test-bin:/usr/bin:/bin",
+                "JAVA_HOME" to "/opt/test-jdk",
             ) + environment,
         )
 
