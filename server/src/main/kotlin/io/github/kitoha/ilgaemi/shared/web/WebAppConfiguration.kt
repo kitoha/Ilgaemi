@@ -1,18 +1,24 @@
 package io.github.kitoha.ilgaemi.shared.web
 
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.CacheControl
 import org.springframework.core.io.ClassPathResource
 import org.springframework.core.io.Resource
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.resource.PathResourceResolver
+import java.time.Duration
 
 @Configuration(proxyBeanMethods = false)
 class WebAppConfiguration : WebMvcConfigurer {
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
+        registry.addResourceHandler("/assets/**")
+            .addResourceLocations("classpath:/static/assets/")
+            .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
         registry.addResourceHandler("/**")
             .addResourceLocations("classpath:/static/")
+            .setCacheControl(CacheControl.noCache())
             .resourceChain(true)
             .addResolver(WebAppResourceResolver())
     }

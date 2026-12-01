@@ -69,6 +69,25 @@ class StaticWebTest {
     }
 
     @Test
+    fun `index html and client routes must be revalidated on every load`() {
+        listOf("/", "/index.html", "/sessions", "/projects/ilgaemi/tasks/T09").forEach { path ->
+            val cacheControl = get(path).headers().firstValue("Cache-Control").orElse("")
+            assertThat(cacheControl).`as`(path).contains("no-cache")
+            assertThat(cacheControl).`as`(path).doesNotContain("max-age=3")
+        }
+    }
+
+    @Test
+    fun `hashed assets are cached for a long time`() {
+        val assetPath = Regex("""(/assets/[^"']+)""").find(get("/").body())?.groupValues?.get(1)
+        assertThat(assetPath).isNotNull()
+
+        val cacheControl = get(assetPath!!).headers().firstValue("Cache-Control").orElse("")
+
+        assertThat(cacheControl).contains("max-age=31536000").contains("immutable").contains("public")
+    }
+
+    @Test
     fun `build id is the same in the page and in the server`() {
         val serverBuildId = context.getBean(BuildProperties::class.java).get("buildId")
         val pageBuildId = Regex("""<meta name="ilgaemi-build-id" content="([^"]*)"""")

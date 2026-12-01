@@ -122,7 +122,7 @@ test('일회용 URL 없이 열면 인증이 필요하다고 안내한다', async
   await page.goto(`${daemon.baseUrl}/sessions`)
 
   await expect(page).toHaveURL(/\/auth-required$/)
-  await expect(page.getByText('인증이 필요해요')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '다시 열어 주세요' })).toBeVisible()
 })
 
 test('이미 쓴 일회용 URL로는 다시 들어갈 수 없다', async ({ browser }) => {

@@ -1,0 +1,12 @@
+{
+  "name": "states",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T09", "title": "hooks 수신", "role": "백엔드", "state": "진행 중" },
+    { "id": "T09", "title": "hooks 수신 복사본", "role": "백엔드", "state": "진행 중" },
+    { "id": "T19", "title": "볼트 감시와 재스캔", "role": "백엔드", "state": "완료됨" },
+    { "id": "T05", "title": "GitHub Actions CI", "role": "인프라", "state": "할 일" }
+  ],
+  "sessions": {},
+  "steps": []
+}

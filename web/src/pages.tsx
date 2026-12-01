@@ -1,17 +1,6 @@
 import { Link } from 'react-router'
 import styles from './pages.module.css'
 
-export function AuthRequiredPage() {
-  return (
-    <section>
-      <h1 className={styles.title}>인증이 필요해요</h1>
-      <p className={styles.empty}>
-        <code>ilgaemi open</code>으로 다시 열어 주세요.
-      </p>
-    </section>
-  )
-}
-
 export function NotFoundPage() {
   return (
     <section>
