@@ -1,10 +1,12 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../api/client'
 import { queryKeys, queryOptions } from '../../api/queries'
 import { readRoleCharacters, type CharacterDecision, type RoleCharacter } from './roleCharacters'
 
 export function useRoleCharacters(): RoleCharacter[] {
-  return readRoleCharacters(useQuery(queryOptions.roleCharacters()).data)
+  const data = useQuery(queryOptions.roleCharacters()).data
+  return useMemo(() => readRoleCharacters(data), [data])
 }
 
 export function useDecideCharacters() {

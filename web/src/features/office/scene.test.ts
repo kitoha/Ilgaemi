@@ -1,0 +1,226 @@
+import type { InboxTask } from '../home/inbox'
+import type { SessionSummary } from '../sessions/types'
+import type { RoleCharacter } from '../characters/roleCharacters'
+import { spriteFor } from './characters'
+import { officeLayout } from './layout'
+import { isMoving, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
+
+const now = new Date('2026-12-02T10:00:00+09:00')
+
+function session(overrides: Partial<SessionSummary>): SessionSummary {
+  return {
+    id: 's1',
+    projectId: 'p1',
+    state: 'active',
+    taskId: null,
+    taskTitle: null,
+    role: '백엔드',
+    branch: null,
+    startedAt: '2026-12-02T09:00:00+09:00',
+    lastEventAt: '2026-12-02T09:30:00+09:00',
+    endedAt: null,
+    elapsedMillis: 0,
+    lastTool: null,
+    filesEditedWithoutTask: 0,
+    ...overrides,
+  }
+}
+
+function inboxTask(overrides: Partial<InboxTask>): InboxTask {
+  return { projectId: 'p1', id: 'T09', title: 't', state: '질문 있음', role: null, docPath: 'd', deps: [], ...overrides } as InboxTask
+}
+
+const projects = ['p1', 'p2']
+
+describe('세션 배치', () => {
+  it('일하는 세션은 프로젝트의 업무 공간에, 오늘 끝난 세션은 휴게실에 앉는다', () => {
+    const placements = placeSessions(
+      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: '2026-12-02T08:00:00+09:00' })],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+
+    expect(placements.map((placement) => [placement.id, placement.roomId, placement.working])).toEqual([
+      ['a', 'workspace-1', true],
+      ['b', 'workspace-2', true],
+      ['c', 'lounge', false],
+    ])
+  })
+
+  it('같은 방의 세션은 시작 순서대로 다른 자리를 차지한다', () => {
+    const placements = placeSessions(
+      [session({ id: 'late', startedAt: '2026-12-02T09:30:00+09:00' }), session({ id: 'early' })],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+
+    expect(placements.map((placement) => placement.id)).toEqual(['early', 'late'])
+    expect(placements[0]?.seat).not.toEqual(placements[1]?.seat)
+  })
+
+  it('어제 끝난 세션과 방이 없는 프로젝트의 세션은 그리지 않는다', () => {
+    const placements = placeSessions(
+      [session({ id: 'old', state: 'ended', endedAt: '2026-12-01T20:00:00+09:00' }), session({ id: 'x', projectId: 'p9' })],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+
+    expect(placements).toEqual([])
+  })
+
+  it('자리보다 세션이 많으면 남는 세션은 그리지 않는다', () => {
+    const many = Array.from({ length: 12 }, (_, index) => session({ id: `s${String(index).padStart(2, '0')}` }))
+
+    expect(placeSessions(many, [], projects, officeLayout, now)).toHaveLength(6)
+  })
+
+  it('말풍선 문구는 마지막 도구와 업무를 담는다', () => {
+    const [placement] = placeSessions(
+      [session({ taskId: 'T09', taskTitle: 'hooks 수신', lastTool: { tool: 'Read', target: '/repo/docs/README.md', at: '2026-12-02T09:59:00+09:00' } })],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+
+    expect(placement?.toolLine).toBe('Read · README.md')
+    expect(placement?.taskLine).toBe('T09 hooks 수신')
+  })
+
+  it('디렉터를 기다리는 업무(질문 있음·리뷰 대기)의 세션만 느낌표가 붙는다', () => {
+    const sessions = [
+      session({ id: 'q', taskId: 'T09' }),
+      session({ id: 'r', taskId: 'T11' }),
+      session({ id: 'w', taskId: 'T12' }),
+      session({ id: 'n', taskId: null }),
+    ]
+    const inbox = [inboxTask({ id: 'T09', state: '질문 있음' }), inboxTask({ id: 'T11', state: '리뷰 대기' }), inboxTask({ id: 'T12', state: '막힘' })]
+
+    const placements = placeSessions(sessions, inbox, projects, officeLayout, now)
+
+    expect(placements.map((placement) => [placement.id, placement.attention])).toEqual([
+      ['n', false],
+      ['q', true],
+      ['r', true],
+      ['w', false],
+    ])
+  })
+})
+
+describe('캐릭터', () => {
+  it('방 안 캐릭터는 저장된 역할 대응을 따르고 프로젝트가 다르면 따로 찾는다', () => {
+    const stored: RoleCharacter[] = [
+      { projectId: 'p1', role: '백엔드', character: 'shiba', chosen: true, pending: false },
+      { projectId: 'p2', role: '백엔드', character: 'penguin', chosen: true, pending: false },
+    ]
+    const sessions = [session({ id: 'a', projectId: 'p1', role: '백엔드' }), session({ id: 'b', projectId: 'p2', role: '백엔드', startedAt: '2026-12-02T09:10:00+09:00' })]
+
+    const placements = placeSessions(sessions, [], ['p1', 'p2'], officeLayout, now, stored)
+
+    expect(placements.map((placement) => [placement.id, placement.character])).toEqual([
+      ['a', 'shiba'],
+      ['b', 'penguin'],
+    ])
+  })
+
+  it('저장된 대응이 없거나 역할이 없으면 고양이로 그린다', () => {
+    const placements = placeSessions([session({ id: 'a', role: '문서' }), session({ id: 'b', role: null })], [], ['p1'], officeLayout, now, [])
+
+    expect(placements.map((placement) => placement.character)).toEqual(['cat', 'cat'])
+  })
+
+  it('펭귄은 방향 프레임을 [0,1,0,2] 순서로 걷는다', () => {
+    const names = [0, 1, 2, 3].map((clock) => spriteFor({ character: 'penguin', facing: 'left', moving: true, working: false, clock }).name)
+    expect(names).toEqual(['penguin_left_idle', 'penguin_left_walk_1', 'penguin_left_idle', 'penguin_left_walk_2'])
+  })
+
+  it('고양이와 시바는 걷기 포즈를 오른쪽으로 갈 때 좌우 반전한다', () => {
+    expect(spriteFor({ character: 'cat', facing: 'right', moving: true, working: false, clock: 0 })).toMatchObject({ name: 'cat_walk', flip: true })
+    expect(spriteFor({ character: 'shiba', facing: 'left', moving: true, working: false, clock: 0 })).toMatchObject({ name: 'shiba_walk', flip: false })
+  })
+
+  it('앉아 있을 때 일하는 중이면 작업 포즈, 쉬는 중이면 대기 포즈다', () => {
+    expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: true, clock: 0 }).name).toBe('cat_work')
+    expect(spriteFor({ character: 'shiba', facing: 'down', moving: false, working: false, clock: 0 }).name).toBe('shiba_idle')
+    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: true, clock: 0 }).name).toBe('penguin_work')
+  })
+})
+
+describe('이동', () => {
+  const [workspace, , , lounge] = officeLayout.rooms
+
+  it('새 세션은 방 입구에서 나타나 자리까지 걸어간다', () => {
+    const placements = placeSessions([session({})], [], projects, officeLayout, now)
+    const [actor] = reconcileActors([], placements, officeLayout, false)
+
+    expect(actor && isMoving(actor)).toBe(true)
+    let walker = actor as Actor
+    for (let index = 0; index < 400 && isMoving(walker); index += 1) {
+      walker = stepActor(walker, 0.1)
+    }
+    expect([walker.x, walker.y]).toEqual([placements[0]?.seat.x, placements[0]?.seat.y])
+    expect(isMoving(walker)).toBe(false)
+  })
+
+  it('움직임을 줄이는 설정이면 바로 자리에 앉는다', () => {
+    const placements = placeSessions([session({})], [], projects, officeLayout, now)
+    const [actor] = reconcileActors([], placements, officeLayout, true)
+
+    expect(actor && isMoving(actor)).toBe(false)
+    expect([actor?.x, actor?.y]).toEqual([placements[0]?.seat.x, placements[0]?.seat.y])
+  })
+
+  it('퇴근하면 책상에서 복도를 지나 휴게실 자리로 걸어간다', () => {
+    const working = placeSessions([session({})], [], projects, officeLayout, now)
+    const [sitting] = reconcileActors([], working, officeLayout, true)
+    const ended = placeSessions([session({ state: 'ended', endedAt: '2026-12-02T09:50:00+09:00' })], [], projects, officeLayout, now)
+
+    const [leaving] = reconcileActors([sitting as Actor], ended, officeLayout, false)
+
+    expect(leaving?.roomId).toBe('lounge')
+    expect(leaving && isMoving(leaving)).toBe(true)
+    const corridorY = 9 * 48
+    expect(leaving?.path.some((point) => point.y === corridorY)).toBe(true)
+    let walker = leaving as Actor
+    for (let index = 0; index < 1000 && isMoving(walker); index += 1) {
+      walker = stepActor(walker, 0.1)
+    }
+    expect([walker.x, walker.y]).toEqual([ended[0]?.seat.x, ended[0]?.seat.y])
+  })
+
+  it('걷는 방향이 바뀌면 바라보는 방향도 바뀌고 서면 걸음 시계가 멈춘다', () => {
+    const actor = { id: 'a', x: 0, y: 0, facing: 'down', path: [{ x: 10, y: 0 }, { x: 10, y: 10 }], clock: 0 } as Actor
+    const first = stepActor(actor, 0.05)
+    expect(first.facing).toBe('right')
+    expect(first.clock).toBeGreaterThan(0)
+    const done = stepActor(first, 5)
+    expect(done.facing).toBe('down')
+    expect([done.x, done.y]).toEqual([10, 10])
+    expect(done.clock).toBe(0)
+  })
+
+  it('얼린 프로젝트의 세션은 새 목적지로 움직이지 않는다', () => {
+    const working = placeSessions([session({})], [], projects, officeLayout, now)
+    const [sitting] = reconcileActors([], working, officeLayout, true)
+    const ended = placeSessions([session({ state: 'ended', endedAt: '2026-12-02T09:50:00+09:00' })], [], projects, officeLayout, now)
+
+    const [held] = reconcileActors([sitting as Actor], ended, officeLayout, false, new Set(['s1']))
+
+    expect(held?.roomId).toBe('workspace-1')
+    expect(held && isMoving(held)).toBe(false)
+  })
+
+  it('방 안에서 자리를 옮길 때는 방을 나가지 않는다', () => {
+    const seat = { x: workspace ? 100 : 0, y: workspace ? 200 : 0 }
+    const path = planPath({ x: 150, y: 250 }, workspace ?? null, workspace as NonNullable<typeof workspace>, seat, officeLayout)
+    expect(path.at(-1)).toEqual(seat)
+    expect(lounge).toBeDefined()
+    expect(path.length).toBeLessThanOrEqual(2)
+  })
+})
