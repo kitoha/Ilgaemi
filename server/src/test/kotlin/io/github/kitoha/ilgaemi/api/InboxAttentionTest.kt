@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -145,7 +146,7 @@ class InboxAttentionTest {
     }
 
     private fun attention(): List<JsonNode> {
-        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/inbox")).GET().build()
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/inbox")).asDirector(port, ilgaemiHome).GET().build()
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
         assertThat(response.statusCode()).isEqualTo(200)
         return objectMapper.readTree(response.body())["attention"].values().toList()

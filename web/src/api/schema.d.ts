@@ -347,6 +347,16 @@ export interface components {
         AnswerRequest: {
             text?: string | null;
         };
+        AttentionItem: {
+            /** Format: int64 */
+            at: number;
+            kind: string;
+            projectId: string;
+            reason: string;
+            role?: string | null;
+            sessionId: string;
+            taskId?: string | null;
+        };
         BaseCommit: {
             commit: string;
             ref?: string | null;
@@ -381,7 +391,8 @@ export interface components {
             missingEvents: string[];
             settingsPath: string;
         };
-        Inbox: {
+        InboxResponse: {
+            attention: components["schemas"]["AttentionItem"][];
             counts: {
                 [key: string]: number;
             };
@@ -753,7 +764,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Inbox"];
+                    "*/*": components["schemas"]["InboxResponse"];
                 };
             };
         };
