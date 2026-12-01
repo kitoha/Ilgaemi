@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { TaskDetail } from '../features/board/columns'
 import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
 import { apiGet, apiPost } from './client'
@@ -7,8 +8,6 @@ export const queryKeys = {
   inbox: () => ['inbox'] as const,
   projects: () => ['projects'] as const,
   board: (projectId: string) => ['board', projectId] as const,
-  historyOf: (projectId: string) => ['history', projectId] as const,
-  history: (projectId: string, filter: string) => ['history', projectId, filter] as const,
   task: (taskId: string) => ['task', taskId] as const,
   taskFiles: (taskId: string) => ['task-files', taskId] as const,
   taskDiff: (taskId: string, path: string) => ['task-diff', taskId, path] as const,
@@ -32,15 +31,10 @@ export const queryOptions = {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<unknown>(`/api/projects/${encodeURIComponent(projectId)}/tasks`, undefined, signal),
   }),
-  history: (projectId: string, filter: string, days: number) => ({
-    queryKey: queryKeys.history(projectId, filter),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<unknown>(`/api/projects/${encodeURIComponent(projectId)}/history`, { filter, days }, signal),
-  }),
-  task: (taskId: string) => ({
+  task: (taskId: string, projectId?: string) => ({
     queryKey: queryKeys.task(taskId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, undefined, signal),
+      apiGet<TaskDetail>(`/api/tasks/${encodeURIComponent(taskId)}`, projectId === undefined ? undefined : { project: projectId }, signal),
   }),
   taskFiles: (taskId: string) => ({
     queryKey: queryKeys.taskFiles(taskId),
@@ -81,8 +75,7 @@ export const installHooks = () => apiPost<InstallHooksResult>('/api/admin/instal
 export const useInbox = () => useQuery(queryOptions.inbox())
 export const useProjects = () => useQuery(queryOptions.projects())
 export const useBoard = (projectId: string) => useQuery(queryOptions.board(projectId))
-export const useHistory = (projectId: string, filter: string, days: number) => useQuery(queryOptions.history(projectId, filter, days))
-export const useTask = (taskId: string) => useQuery(queryOptions.task(taskId))
+export const useTask = (taskId: string, projectId?: string) => useQuery(queryOptions.task(taskId, projectId))
 export const useTaskFiles = (taskId: string) => useQuery(queryOptions.taskFiles(taskId))
 export const useTaskDiff = (taskId: string, path: string) => useQuery(queryOptions.taskDiff(taskId, path))
 export const useSessions = () => useQuery(queryOptions.sessions())
