@@ -133,7 +133,7 @@ export function splitSolution(blocks: readonly Block[]): { blocks: Block[]; conf
     }
     const kept = block.items.filter((item) => {
       const match = confirmation.exec(item.text)
-      if (match !== null && found === null) {
+      if (match !== null) {
         found = (match[1] ?? '').trim()
         return false
       }
@@ -144,4 +144,17 @@ export function splitSolution(blocks: readonly Block[]): { blocks: Block[]; conf
     }
   }
   return { blocks: rest, confirmation: found }
+}
+
+export function mergeSameTitle(sections: readonly Section[]): Section[] {
+  const merged: Section[] = []
+  for (const section of sections) {
+    const existing = merged.find((candidate) => candidate.title === section.title)
+    if (existing === undefined) {
+      merged.push({ title: section.title, blocks: [...section.blocks] })
+    } else {
+      existing.blocks.push(...section.blocks)
+    }
+  }
+  return merged
 }

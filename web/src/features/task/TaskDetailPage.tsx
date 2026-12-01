@@ -12,7 +12,7 @@ import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
 import { AnswerPanel } from './AnswerPanel'
-import { checklistProgress, parseBody, splitSolution, type Section } from './body'
+import { checklistProgress, mergeSameTitle, parseBody, splitSolution, type Section } from './body'
 import { approvalGate, buildTimeline, machineLine } from './detail'
 import { Blocks } from './Rich'
 import { InfoPanel, TimelinePanel } from './SidePanels'
@@ -91,7 +91,10 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   }, [loaded, taskId])
 
   const detail: TaskDetail | undefined = task.data
-  const parsed = useMemo(() => parseBody(detail?.body ?? ''), [detail?.body])
+  const parsed = useMemo(() => {
+    const body = parseBody(detail?.body ?? '')
+    return { ...body, sections: mergeSameTitle(body.sections) }
+  }, [detail?.body])
 
   if (task.isError && detail === undefined) {
     if (isApiError(task.error) && task.error.status === 404) {

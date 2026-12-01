@@ -1,4 +1,4 @@
-import { parseBody, splitSolution, checklistProgress } from './body'
+import { mergeSameTitle, parseBody, splitSolution, checklistProgress } from './body'
 
 const body = [
   '# 훅 수신',
@@ -66,5 +66,17 @@ describe('업무 문서 본문 읽기', () => {
   it('제목이나 절이 없는 본문도 읽는다', () => {
     expect(parseBody('')).toEqual({ meta: null, sections: [] })
     expect(parseBody('# 제목만').sections).toEqual([])
+  })
+
+  it('반려 뒤 해결이 다시 쓰이면 절을 합치고 확인은 마지막 것을 쓴다', () => {
+    const reworked = ['## 문제', '- 문제', '## 해결', '- 옛 해결', '- 확인: 옛 확인', '## 반려', '사유', '## 해결', '- 새 해결', '- 확인: 새 확인'].join('\n')
+    const merged = mergeSameTitle(parseBody(reworked).sections)
+    const solution = merged.find((section) => section.title === '해결')
+    const split = splitSolution(solution?.blocks ?? [])
+
+    expect(merged.map((section) => section.title)).toEqual(['문제', '해결', '반려'])
+    expect(split.confirmation).toBe('새 확인')
+    expect(JSON.stringify(split.blocks)).toContain('새 해결')
+    expect(JSON.stringify(split.blocks)).toContain('옛 해결')
   })
 })
