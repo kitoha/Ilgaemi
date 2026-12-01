@@ -123,7 +123,7 @@ describe('캐릭터', () => {
       { projectId: 'p1', role: '백엔드', character: 'shiba', chosen: true, pending: false },
       { projectId: 'p2', role: '백엔드', character: 'penguin', chosen: true, pending: false },
     ]
-    const sessions = [session({ id: 'a', projectId: 'p1', role: '백엔드' }), session({ id: 'b', projectId: 'p2', role: '백엔드', startedAt: '2026-12-02T09:10:00+09:00' })]
+    const sessions = [session({ id: 'a', projectId: 'p1', role: '백엔드' }), session({ id: 'b', projectId: 'p2', role: '백엔드', startedAt: localTime(2, 9, 10) })]
 
     const placements = placeSessions(sessions, [], ['p1', 'p2'], officeLayout, now, stored)
 
