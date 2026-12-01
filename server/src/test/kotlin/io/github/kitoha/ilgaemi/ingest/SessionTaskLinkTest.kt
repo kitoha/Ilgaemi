@@ -248,7 +248,13 @@ class SessionTaskLinkTest {
             .build()
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
         assertThat(response.statusCode()).isEqualTo(200)
-        assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+        val answer = objectMapper.readTree(response.body())
+        if (event == "SessionStart") {
+            assertThat(answer.propertyNames().asSequence().toList()).isSubsetOf("hookSpecificOutput")
+            answer["hookSpecificOutput"]?.let { assertThat(it["hookEventName"].stringValue()).isEqualTo("SessionStart") }
+        } else {
+            assertThat(answer).isEqualTo(objectMapper.readTree("{}"))
+        }
     }
 
     private fun eventOf(fixture: String): String =
