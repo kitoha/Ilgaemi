@@ -44,10 +44,11 @@ try {
   process.exit(1)
 }
 
-const sessionsUrl = `${daemon.baseUrl}/sessions`
-console.log(`일개미가 떴어요: ${sessionsUrl}`)
+const openUrl = await daemon.openUrl('/sessions')
+console.log(`일개미가 떴어요: ${daemon.baseUrl}/sessions`)
 console.log('(임시 홈에서 돌아요. 실제 ~/.ilgaemi와 ~/.claude는 건드리지 않아요.)')
-openBrowser(sessionsUrl)
+console.log(`화면은 일회용 주소로 열어요. 브라우저가 안 열리면 2분 안에 이 주소를 직접 열어 주세요: ${openUrl}`)
+openBrowser(openUrl)
 
 await new Promise((resolve) => setTimeout(resolve, 3000))
 const target: ReplayTarget = { baseUrl: daemon.baseUrl, token: daemon.token, projectRoot: daemon.projectRoot }

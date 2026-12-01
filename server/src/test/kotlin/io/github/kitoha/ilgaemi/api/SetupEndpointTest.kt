@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.api.internal.HookSettingsInstaller
 import io.github.kitoha.ilgaemi.api.internal.HookStatusWatcher
 import io.github.kitoha.ilgaemi.shared.config.ConfigReloader
@@ -56,7 +57,7 @@ class SetupEndpointTest {
 
     private fun get(): JsonNode {
         val response = httpClient.send(
-            HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/setup")).GET().build(),
+            HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/setup")).asDirector(port, ilgaemiHome).GET().build(),
             HttpResponse.BodyHandlers.ofString(),
         )
         assertThat(response.statusCode()).isEqualTo(200)
@@ -65,6 +66,7 @@ class SetupEndpointTest {
 
     private fun installHooks() = httpClient.send(
         HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/admin/install-hooks"))
+            .asDirector(port, ilgaemiHome)
             .POST(HttpRequest.BodyPublishers.noBody()).build(),
         HttpResponse.BodyHandlers.ofString(),
     )
@@ -130,7 +132,7 @@ class SetupEndpointTest {
     fun `installing the hooks is announced to connected screens as setup updated`() {
         val streamed = CompletableFuture.supplyAsync {
             val response = httpClient.send(
-                HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/stream")).GET().build(),
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/stream")).asDirector(port, ilgaemiHome).GET().build(),
                 HttpResponse.BodyHandlers.ofInputStream(),
             )
             BufferedReader(InputStreamReader(response.body())).use { reader ->
@@ -148,7 +150,7 @@ class SetupEndpointTest {
     fun `saving the config file announces setup updated to connected screens`() {
         val streamed = CompletableFuture.supplyAsync {
             val response = httpClient.send(
-                HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/stream")).GET().build(),
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/stream")).asDirector(port, ilgaemiHome).GET().build(),
                 HttpResponse.BodyHandlers.ofInputStream(),
             )
             BufferedReader(InputStreamReader(response.body())).use { reader ->
