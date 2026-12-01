@@ -43,6 +43,30 @@ class DoneVerification(
         }
     }
 
+    fun reverify(projectId: String, id: TaskId): Future<*> {
+        val requestedAt = clock.instant()
+        return executor.submit {
+            try {
+                val workingDirectory = workingDirectoryOf(projectId, id) ?: run {
+                    log.warn("업무 {}/{} 를 다시 검증할 폴더를 찾지 못했어요 (등록되지 않은 프로젝트)", projectId, id)
+                    return@submit
+                }
+                val verification = verifier.verify(
+                    VerificationRequest(
+                        projectId,
+                        workingDirectory,
+                        VerificationKind.FULL,
+                        VerificationRequest.doneDeadline(requestedAt),
+                        taskId = id.value,
+                    ),
+                )
+                log.info("업무 {}/{} 다시 검증 결과는 {}예요: {}", projectId, id, verification.grade.label, verification.reason)
+            } catch (exception: RuntimeException) {
+                log.warn("업무 {}/{} 다시 검증을 끝내지 못했어요", projectId, id, exception)
+            }
+        }
+    }
+
     private fun verifyAndAdvance(projectId: String, id: TaskId, deadline: Instant) {
         val workingDirectory = workingDirectoryOf(projectId, id) ?: run {
             log.warn("업무 {}/{} 를 검증할 폴더를 찾지 못했어요 (등록되지 않은 프로젝트)", projectId, id)
