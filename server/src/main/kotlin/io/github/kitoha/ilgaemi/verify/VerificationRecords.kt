@@ -9,7 +9,11 @@ interface VerificationRecords {
     fun latestGrades(projectId: String): Map<String, String>
 
     fun currentTree(repository: Path): String?
+
+    fun finishedRuns(projectId: String): Map<String, List<FinishedRun>>
 }
+
+data class FinishedRun(val finishedAt: Long, val grade: String, val reason: String?)
 
 data class VerificationRecord(
     val id: String,

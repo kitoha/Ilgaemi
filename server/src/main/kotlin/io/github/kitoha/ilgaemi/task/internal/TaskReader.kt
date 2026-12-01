@@ -4,6 +4,8 @@ import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
 import io.github.kitoha.ilgaemi.task.Board
 import io.github.kitoha.ilgaemi.task.DocumentError
+import io.github.kitoha.ilgaemi.task.History
+import io.github.kitoha.ilgaemi.task.HistoryFilter
 import io.github.kitoha.ilgaemi.task.Inbox
 import io.github.kitoha.ilgaemi.task.ProjectError
 import io.github.kitoha.ilgaemi.task.ProjectSummary
@@ -33,6 +35,7 @@ class TaskReader(
     private val activeConfig: ActiveConfig,
     private val documents: TaskDocuments,
     private val verifications: VerificationRecords,
+    private val historyReader: HistoryReader,
     @Qualifier("readerJdbcClient") private val reader: JdbcClient,
 ) : TaskQuery {
 
@@ -132,6 +135,11 @@ class TaskReader(
         val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }
         val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
         return TreeComparison(verified = lastVerified?.treeHash, current = current)
+    }
+
+    override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {
+        if (projectId !in projectIds()) return null
+        return historyReader.read(projectId, filter, days)
     }
 
     private inner class Snapshot(val projectId: String, val tasks: List<StoredTaskDocument>) {
