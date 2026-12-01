@@ -2,7 +2,7 @@ import type { components } from '../../api/schema'
 import { formatDuration } from '../sessions/format'
 
 export type InboxTask = components['schemas']['TaskSummary']
-export type InboxReport = components['schemas']['Inbox']
+export type InboxReport = components['schemas']['InboxResponse']
 export type ProjectSummary = components['schemas']['ProjectSummary']
 
 export type Tone = 'question' | 'blocked' | 'review' | 'warn' | 'done' | 'neutral'

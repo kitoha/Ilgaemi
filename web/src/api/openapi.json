@@ -9,6 +9,34 @@
         },
         "type" : "object"
       },
+      "AttentionItem" : {
+        "properties" : {
+          "at" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "sessionId" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "at", "kind", "projectId", "reason", "sessionId" ],
+        "type" : "object"
+      },
       "BaseCommit" : {
         "properties" : {
           "commit" : {
@@ -111,8 +139,14 @@
         "required" : [ "installed", "missingEvents", "settingsPath" ],
         "type" : "object"
       },
-      "Inbox" : {
+      "InboxResponse" : {
         "properties" : {
+          "attention" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AttentionItem"
+            },
+            "type" : "array"
+          },
           "counts" : {
             "additionalProperties" : {
               "format" : "int32",
@@ -133,7 +167,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "counts", "items", "projectErrors" ],
+        "required" : [ "attention", "counts", "items", "projectErrors" ],
         "type" : "object"
       },
       "InstallHooksResponse" : {
@@ -882,7 +916,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Inbox"
+                  "$ref" : "#/components/schemas/InboxResponse"
                 }
               }
             },
