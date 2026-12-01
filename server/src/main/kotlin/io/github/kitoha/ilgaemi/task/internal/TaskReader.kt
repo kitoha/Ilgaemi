@@ -21,6 +21,7 @@ import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import io.github.kitoha.ilgaemi.verify.Grade
+import io.github.kitoha.ilgaemi.verify.VerificationRecord
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -113,8 +114,6 @@ class TaskReader(
         val snapshot = Snapshot(projectId, documents.scan(projectId).tasks)
         val stored = snapshot.find(id) ?: throw TaskNotFoundException(id, projectId)
         val records = verifications.forTask(projectId, id.value)
-        val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }
-        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
         return TaskDetail(
             task = snapshot.summarize(stored),
             body = stored.document.body,
@@ -125,8 +124,14 @@ class TaskReader(
             verifications = records.map {
                 VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
             },
-            tree = TreeComparison(verified = lastVerified?.treeHash, current = current),
+            tree = treeComparison(records),
         )
+    }
+
+    private fun treeComparison(records: List<VerificationRecord>): TreeComparison {
+        val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }
+        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
+        return TreeComparison(verified = lastVerified?.treeHash, current = current)
     }
 
     private inner class Snapshot(val projectId: String, val tasks: List<StoredTaskDocument>) {
@@ -134,6 +139,11 @@ class TaskReader(
         private val byId = tasks.associateBy { it.document.id }
         private val latestEntries = latestEntries(projectId)
         private val grades = verifications.latestGrades(projectId)
+
+        private fun treeSameIfReviewable(taskId: String, state: String): Boolean? {
+            if (state != TaskState.REVIEW.label || grades[taskId] != Grade.VERIFIED.code) return null
+            return treeComparison(verifications.forTask(projectId, taskId)).same
+        }
 
         fun find(id: TaskId): StoredTaskDocument? = byId[id]
 
@@ -151,6 +161,7 @@ class TaskReader(
                 waitingSince = entry?.at,
                 summary = entry?.reason,
                 grade = grades[document.id.value],
+                treeSame = treeSameIfReviewable(document.id.value, document.state),
                 documentError = if (TaskState.fromLabel(document.state) == null) {
                     "state '${document.state}'는 알 수 없는 상태예요. ${TaskState.entries.joinToString(" | ") { it.label }} 중 하나로 고쳐 주세요"
                 } else {

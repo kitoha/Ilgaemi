@@ -1,0 +1,10 @@
+{
+  "name": "board-reject",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T14", "title": "Vite·React·TS 뼈대", "role": "프런트", "state": "리뷰 대기" },
+    { "id": "T05", "title": "GitHub Actions CI", "role": "인프라", "state": "할 일" }
+  ],
+  "sessions": {},
+  "steps": []
+}

@@ -7,6 +7,7 @@ export interface ScenarioTask {
   title: string
   role: string
   state: string
+  deps?: string[]
 }
 
 export interface ScenarioSession {

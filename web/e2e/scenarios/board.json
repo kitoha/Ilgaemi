@@ -1,0 +1,20 @@
+{
+  "name": "board",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T03", "title": "Gradle 모노레포 뼈대", "role": "백엔드", "state": "완료" },
+    { "id": "T09", "title": "hooks 수신", "role": "백엔드", "state": "진행 중" },
+    { "id": "T10", "title": "세션과 업무 연결", "role": "백엔드", "state": "선행 대기", "deps": ["T09"] },
+    { "id": "T12", "title": "Modulith verify", "role": "백엔드", "state": "질문 있음" },
+    { "id": "T30", "title": "TreeHasher", "role": "백엔드", "state": "막힘" },
+    { "id": "T31", "title": "ProcessRunner", "role": "백엔드", "state": "진행 중" },
+    { "id": "T14", "title": "Vite·React·TS 뼈대", "role": "프런트", "state": "리뷰 대기" },
+    { "id": "T05", "title": "GitHub Actions CI", "role": "인프라", "state": "할 일" },
+    { "id": "T06", "title": "릴리스 스크립트", "role": "인프라", "state": "할 일" },
+    { "id": "T07", "title": "문서 정리", "role": "인프라", "state": "할 일" },
+    { "id": "T08", "title": "샘플 데이터", "role": "인프라", "state": "할 일" },
+    { "id": "T15", "title": "아이콘 정리", "role": "프런트", "state": "할 일" }
+  ],
+  "sessions": {},
+  "steps": []
+}

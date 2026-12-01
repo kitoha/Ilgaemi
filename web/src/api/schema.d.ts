@@ -502,6 +502,7 @@ export interface components {
             state: string;
             summary?: string | null;
             title: string;
+            treeSame?: boolean | null;
             /** Format: int64 */
             waitingSince?: number | null;
         };

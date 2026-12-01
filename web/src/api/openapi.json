@@ -496,6 +496,9 @@
           "title" : {
             "type" : "string"
           },
+          "treeSame" : {
+            "type" : [ "boolean", "null" ]
+          },
           "waitingSince" : {
             "format" : "int64",
             "type" : [ "integer", "null" ]

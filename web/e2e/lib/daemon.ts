@@ -84,7 +84,7 @@ export function prepareProject(scenario: Scenario, projectRoot: string): void {
   for (const task of scenario.tasks) {
     writeFileSync(
       join(vault, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
-      ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, 'deps: []', '---', '', `# ${task.title}`, ''].join('\n'),
+      ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, `deps: [${(task.deps ?? []).join(', ')}]`, '---', '', `# ${task.title}`, ''].join('\n'),
     )
   }
   for (const session of Object.values(scenario.sessions)) {
