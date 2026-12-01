@@ -61,6 +61,14 @@ export function ChevronLeftIcon() {
   )
 }
 
+export function ChevronRightIcon() {
+  return (
+    <Icon>
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </Icon>
+  )
+}
+
 export function CloseIcon() {
   return (
     <Icon>

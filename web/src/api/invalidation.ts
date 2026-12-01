@@ -10,6 +10,7 @@ export function keysToInvalidate(event: StreamEvent): QueryKey[] {
       return [
         queryKeys.task(event.data.taskId),
         queryKeys.board(event.data.projectId),
+        queryKeys.historyOf(event.data.projectId),
         queryKeys.inbox(),
       ]
     case 'session.updated':
