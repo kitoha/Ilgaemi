@@ -12,15 +12,9 @@ const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario
 let daemon: RunningDaemon
 let target: ReplayTarget
 
-test.beforeAll(async () => {
+test.beforeEach(async () => {
   daemon = await startDaemon(scenario, { logDirectory: resultsDirectory })
   target = { baseUrl: daemon.baseUrl, token: daemon.token, projectRoot: daemon.projectRoot }
-})
-
-test.afterAll(async () => {
-  if (daemon !== undefined) {
-    await daemon.stop()
-  }
 })
 
 test.afterEach(async ({ page }, testInfo) => {
@@ -33,6 +27,7 @@ test.afterEach(async ({ page }, testInfo) => {
   if (testInfo.status !== testInfo.expectedStatus) {
     await testInfo.attach('server.log', { path: daemon.logFile })
   }
+  await daemon.stop()
 })
 
 async function send(page: Page, stepIndex: number): Promise<void> {
