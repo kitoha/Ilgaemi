@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.verify.internal
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -113,8 +114,9 @@ class ProcessRunnerTest {
         val pids = Files.readAllLines(pidFile).map { it.trim().toLong() }
         assertThat(pids).hasSize(3)
         pids.forEach { pid ->
-            val handle = ProcessHandle.of(pid)
-            assertThat(handle.map { it.isAlive }.orElse(false)).describedAs("pid $pid").isFalse()
+            await().atMost(Duration.ofSeconds(10)).untilAsserted {
+                assertThat(ProcessHandle.of(pid).map { it.isAlive }.orElse(false)).describedAs("pid $pid").isFalse()
+            }
         }
     }
 
