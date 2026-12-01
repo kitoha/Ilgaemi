@@ -174,7 +174,7 @@ class SessionTaskLinkTest {
         postHook("SessionStart", "session-start", alphaRoot, task = "T10")
 
         postHook("PostToolUse", "post-tool-use-bash", alphaRoot)
-        postHook("Stop", "stop", alphaRoot)
+        postHook("Stop", "stop", alphaRoot, stopHookActive = true)
 
         assertThat(sessionRow()["task_id"]).isEqualTo("T10")
         assertThat(sessionRow()["role"]).isEqualTo("백엔드")
@@ -228,9 +228,17 @@ class SessionTaskLinkTest {
         assertThat(session["branch"]).isNull()
     }
 
-    private fun postHook(event: String, fixture: String, cwd: Path, task: String? = null, source: String? = null) {
+    private fun postHook(
+        event: String,
+        fixture: String,
+        cwd: Path,
+        task: String? = null,
+        source: String? = null,
+        stopHookActive: Boolean? = null,
+    ) {
         val node = ClassPathResource("hooks/$fixture.json").inputStream.use { objectMapper.readTree(it) } as ObjectNode
         node.put("cwd", cwd.toString())
+        stopHookActive?.let { node.put("stop_hook_active", it) }
         source?.let { node.put("source", it) }
         val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/hooks/$event"))
             .header("Content-Type", "application/json")

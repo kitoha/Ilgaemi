@@ -40,6 +40,13 @@ class JdbcSessionRecorder(
         }
     }
 
+    override fun recordStopBlock(sessionId: String): Int =
+        jdbcClient.sql("update sessions set stop_blocks = stop_blocks + 1 where id = :id returning stop_blocks")
+            .param("id", sessionId)
+            .query(Int::class.java)
+            .optional()
+            .orElse(0)
+
     private fun linkUpdates(link: SessionLink): String =
         when (link) {
             is SessionLink.Established -> "$TASK_UPDATE, branch = excluded.branch"
