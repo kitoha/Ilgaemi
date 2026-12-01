@@ -1,45 +1,191 @@
-# 일개미 (Ilgaemi)
+# Ilgaemi
 
-AI와 함께하는 **일의 흐름을 관리**하는 도구.
-작업마다 문제·해결·다음을 간결한 문서로 남겨, 사람과 다음 AI가 흐름을 끊기지 않고 이어간다.
+[![CI](https://github.com/kitoha/Ilgaemi/actions/workflows/ci.yml/badge.svg)](https://github.com/kitoha/Ilgaemi/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Runs on macOS | Linux](https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux-blue)
+![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
+
+**Ilgaemi** (일개미, Korean for *worker ant*) is a local director's desk for Claude Code. Your Claude sessions are the ants: they pick up tasks, do the work, and leave a short record of what they solved and how they checked it. You are the director: you see every ant at a glance, answer their questions, and approve only work that comes with evidence.
+
+![Two real Claude Code sessions showing up, working and clocking out](docs/demo/m1-real-sessions.gif)
+
+<sub>Two real Claude Code sessions, each on its own task branch, appear on the session screen, update live as they use tools, and move to "ended today" when they finish.</sub>
+
+## Why
+
+Running several Claude sessions at once is fast until you lose the thread.
+
+- You stop knowing which session is doing what, and which one is waiting for you.
+- The next session has no clean notes, so it re-reads the code from scratch.
+- Reasons behind decisions are lost, so a new session walks back into an approach you already rejected.
+- "Done" is just a claim. Nothing shows that the build and tests actually passed.
+
+Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence is a passing verification run and the director's approval.**
+
+## Features
+
+- **One session, one ant.** Claude Code HTTP hooks report every session to a local daemon. Each session is linked to its task and role, and the session screen updates live as it reads, edits and runs commands. No AI is used to judge status.
+- **Tasks are Markdown.** Tasks live as plain files in your vault (`업무/T01-*.md`). The daemon reads them and edits only the lines it changes, so your notes and formatting stay intact. If you change a task in your editor, the daemon picks it up.
+- **A real state machine.** Seven states (to do, question, waiting, in progress, blocked, review, done) with an explicit transition table. Finishing a task automatically releases the tasks waiting on it.
+- **A verification gate.** When an ant tries to stop, Ilgaemi checks the task record and runs your fast verification command. If it fails, the ant is told to keep going. After `ilgaemi done`, the full verification runs in the background, and only a pass moves the task to review. Results are cached by working-tree hash, and a drop in the test count is flagged.
+- **Briefings at clock-in.** When a session starts, it receives the project overview, its task, linked decisions and recent notes, capped so they stay in context.
+- **Guardrails.** A `PreToolUse` hook stops ants from reading the director's credentials, merging to `main`, editing `.env` files or editing tasks that are still waiting on a question.
+- **A director's inbox.** Home shows what is waiting for you, longest first. The task board groups the seven states into four columns, and you can approve or reject (with a reason) right from the card when the verified tree still matches.
+- **Local and private.** The daemon listens on `127.0.0.1` only. Ants authenticate with a hook token. The director logs in separately through a one-time link, so an ant's token can never approve its own work.
+
+## How It Works
+
+```
+Claude Code sessions (your terminals)
+   │  HTTP hooks: SessionStart, PreToolUse, PostToolUse, Stop, SessionEnd ...
+   ▼
+Ilgaemi daemon (127.0.0.1)
+   ingest   receive hooks, check the token and the project folder
+   session  link a session to its task by header or branch
+   task     state machine, ant declarations, director actions
+   vault    read and write task Markdown safely
+   verify   run build and test commands, grade the result
+   api      REST and server-sent events for the screen
+   │                    │                         │
+   ▼                    ▼                         ▼
+SQLite (derived)   Vault Markdown (source)   Browser (live updates)
+```
+
+- A session is linked to a task by the `X-Ilgaemi-Task` header (set by `ilgaemi start`) or by working on an `ilgaemi/<task-id>` branch.
+- The vault is the source of truth. SQLite only holds events and caches that can be rebuilt from it.
+- Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. Ilgaemi's own data lives in `~/.ilgaemi/`.
+
+## Requirements
+
+- macOS or Linux
+- Java 25
+- Node.js 24 and pnpm (to build the web app)
+- Git
+- Claude Code
+
+## Getting Started
+
+Ilgaemi is in early development and runs from source.
+
+1. Build the daemon. The web app is built into the same jar.
+
+   ```bash
+   ./gradlew build
+   ```
+
+2. Register a project in `~/.ilgaemi/config.yml`.
+
+   ```yaml
+   ilgaemi:
+     schema: 1
+     port: 7420
+     projects:
+       - name: my-app
+         root: ~/code/my-app
+         vault: ~/code/my-app/vault
+         verify:
+           fast: ["./gradlew", "test", "--offline", "--no-daemon"]
+           full: ["./gradlew", "build", "--no-daemon"]
+   ```
+
+3. Start the daemon, install the hooks and open the screen.
+
+   ```bash
+   java -jar server/build/libs/server.jar
+   cli/ilgaemi install-hooks
+   cli/ilgaemi open
+   ```
+
+4. Start an ant on a task.
+
+   ```bash
+   cli/ilgaemi start T01
+   ```
+
+The ant declares its progress from inside the session:
+
+| Command | What it does |
+| --- | --- |
+| `ilgaemi claim` | Start working on the task |
+| `ilgaemi ask "question" --option "A" --option "B"` | Stop and ask the director, with the options the ant considered |
+| `ilgaemi wait T02` | Wait until another task is done |
+| `ilgaemi done` | Declare the work finished and start the full verification |
+
+### Try it without Claude
+
+`scripts/demo.sh` starts a throwaway daemon in a temporary home, replays recorded hook events from a few fake sessions and opens the browser. Your real `~/.ilgaemi` and `~/.claude` are left alone.
+
+```bash
+scripts/demo.sh
+```
+
+## Task Documents
+
+A task is one Markdown file. The front matter is the source of truth for its state.
+
+```markdown
+---
+id: T01
+schema: 1
+state: 할 일
+role: 백엔드
+deps: []
+---
+
+# Show the greeting
 
 ## 문제
+- Why this task exists.
 
-핵심은 **일의 흐름이 끊긴다**는 것이다.
+## 완료 기준
+- [ ] A result you can check.
+```
 
-- Claude 세션을 여러 개 돌리면 문제점과 진행 현황을 놓친다.
-- 다음 세션은 정리된 문서가 없어 코드를 처음부터 다시 읽는다.
-- 결정의 이유가 남지 않아, 새 AI가 이미 버린 방법으로 되돌아간다.
+When the work is done, the ant adds a short record: the problem, what it changed, how it checked it, and what is left. If the record is missing, the stop gate asks the ant to write it before clocking out.
 
-## 해결
+## Where This Is Going
 
-- **상태**: Claude Code 훅으로 세션의 출근·작업·대기·퇴근을 받는다. 상태 판단에 AI를 쓰지 않는다.
-- **기록**: 세션이 퇴근할 때 문제·해결·다음을 마크다운으로 남기고, 다음 세션은 출근할 때 읽는다.
-- **화면**: 프로젝트 방과 개미 캐릭터로 지금 누가 무엇을 하는지, 나를 기다리는 일이 무엇인지 보여준다.
+Phase 1 is about trust: seeing every session, keeping tasks in plain Markdown, and accepting only verified work. Next on the list:
 
-## 구조
+- Task detail with verification output and per-file diffs
+- A history view of every state change
+- **A live pixel office**: one room per project, one ant per role, speech bubbles when an ant needs you
+- A reviewer ant that checks another ant's work, night shifts and a morning report
+
+## Development
+
+```bash
+./gradlew build             # server build and tests (also builds the web app)
+cd web && pnpm test         # web unit tests
+cd web && pnpm e2e          # end-to-end tests against the real jar
+cd web && pnpm e2e:gif      # the same tests, recorded as GIFs
+cd web && pnpm gen:api      # regenerate API types from the server's OpenAPI spec
+```
 
 ```
 ilgaemi/
-  server/   로컬 데몬 (Kotlin + Spring Boot)
-  web/      화면 (React + TypeScript)
+  server/    Kotlin + Spring Boot daemon (module boundaries checked by Spring Modulith)
+  web/       React + TypeScript screen, served by the daemon
+  cli/       ilgaemi shell script for ants and the director
+  scripts/   demo.sh
+  docs/      demo recordings
 ```
 
-## 기술 스택
-
-| 영역 | 선택 |
+| Area | Choice |
 | --- | --- |
-| 서버 | Kotlin, Spring Boot, 가상 스레드 |
-| 저장 | SQLite (이벤트·상태), 마크다운 볼트 (기록 원본) |
-| 화면 | React, TypeScript, Vite |
-| 실시간 | SSE |
+| Daemon | Kotlin 2.4, Java 25, Spring Boot 4.2, virtual threads |
+| Storage | SQLite (WAL) for events and caches, Markdown vault as the source of truth |
+| Screen | React 19, TypeScript, Vite, TanStack Query |
+| Live updates | Server-sent events |
+| Tests | JUnit, Vitest, Playwright |
 
-## 원칙
+## Principles
 
-- 마크다운이 원본이고 DB는 파생 데이터다. 사람이 고친 내용이 항상 우선한다.
-- 구독형 Claude만으로 운영한다. 앱은 Claude를 직접 호출하지 않는다.
-- 기록은 간결하게. 짧은 것이 아니라 핵심이 바로 전달되는 것.
+- Markdown is the source of truth and the database is derived. A human edit always wins.
+- No AI in the loop for judging state. Status comes from hooks, rules and verification results.
+- Runs on a Claude subscription alone. Ilgaemi never calls Claude itself.
+- Records are short. Not short for its own sake, but so the point lands at once.
 
-## 라이선스
+## License
 
 MIT
