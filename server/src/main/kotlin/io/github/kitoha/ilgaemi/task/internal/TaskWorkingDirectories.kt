@@ -51,7 +51,12 @@ object TaskBranches {
     fun of(id: TaskId): String = "ilgaemi/${id.value}"
 }
 
-class VerificationFolderNotFoundException(val id: TaskId) :
+class VerificationFolderNotFoundException(val id: TaskId, purpose: String = "이 업무를 검증할") :
     RuntimeException(
-        "이 업무를 검증할 작업 폴더를 찾지 못했어요. `ilgaemi start ${id.value}`로 띄운 세션이나 `${TaskBranches.of(id)}` worktree가 필요해요",
-    )
+        "$purpose 작업 폴더를 찾지 못했어요. `ilgaemi start ${id.value}`로 띄운 세션이나 `${TaskBranches.of(id)}` worktree가 필요해요",
+    ) {
+
+    companion object {
+        fun forChangedFiles(id: TaskId) = VerificationFolderNotFoundException(id, "이 업무의 변경 파일을 볼")
+    }
+}
