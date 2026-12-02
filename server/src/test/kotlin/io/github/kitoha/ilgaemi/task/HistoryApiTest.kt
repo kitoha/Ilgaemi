@@ -120,8 +120,25 @@ class HistoryApiTest {
 
         assertThat(byTask.getValue("T11")["grade"].stringValue()).isEqualTo("insufficient")
         assertThat(byTask.getValue("T11")["gradeReason"].stringValue()).isEqualTo("건너뛴 테스트가 1개 늘었어요")
-        assertThat(byTask.getValue("T30")["grade"].stringValue()).isEqualTo("failed")
+        assertThat(byTask.getValue("T30")["grade"].isNull).isTrue()
         assertThat(byTask.getValue("T30")["gradeReason"].isNull).isTrue()
+    }
+
+    @Test
+    fun `a blocked entry after a reject does not borrow the older verified run and stays under failures`() {
+        writeTask("T30", "막힘")
+        verification("v1", "T30", "verified", ago(Duration.ofHours(5)))
+        transition("T30", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(4)))
+        transition("T30", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(3)), "다시")
+        verification("v2", "T30", "failed", ago(Duration.ofHours(2)), kind = "fast")
+        transition("T30", "진행 중", "막힘", "ant", ago(Duration.ofHours(1)), "빠른 검증이 계속 실패해요")
+
+        val blocked = history("")["items"][0]
+        val failures = history("?filter=failed")["items"].items()
+
+        assertThat(blocked["to"].stringValue()).isEqualTo("막힘")
+        assertThat(blocked["grade"].isNull).isTrue()
+        assertThat(failures.map { it["to"].stringValue() }).containsExactly("막힘")
     }
 
     @Test
