@@ -1,6 +1,6 @@
 package io.github.kitoha.ilgaemi.task.internal
 
-import io.github.kitoha.ilgaemi.git.Git
+import io.github.kitoha.ilgaemi.task.FolderPurpose
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.verify.BaseCommit
 import io.github.kitoha.ilgaemi.verify.ChangedFile
@@ -24,7 +24,6 @@ data class TaskFileList(
 @Component
 class TaskFiles(
     private val workingDirectories: TaskWorkingDirectories,
-    private val git: Git,
     private val records: VerificationRecords,
     private val changedFiles: ChangedFiles,
 ) {
@@ -50,16 +49,12 @@ class TaskFiles(
     }
 
     private fun workplaceOf(projectId: String, taskId: TaskId): Workplace {
-        val folder = workingDirectories.require(projectId, taskId, FolderPurpose.CHANGED_FILES)
-        val repository = worktreeRoot(folder)
+        val repository = workingDirectories.requireRepository(projectId, taskId, FolderPurpose.CHANGED_FILES)
         val verifiedTree = records.forTask(projectId, taskId.value)
             .firstOrNull { it.grade == Grade.VERIFIED.code && Path.of(it.repoPath) == repository }
             ?.treeHash
         return Workplace(repository, verifiedTree)
     }
-
-    private fun worktreeRoot(folder: Path): Path =
-        runCatching { Path.of(git.run(folder, listOf("rev-parse", "--show-toplevel"))).toRealPath() }.getOrDefault(folder)
 
     private class Workplace(val repository: Path, val verifiedTree: String?)
 }

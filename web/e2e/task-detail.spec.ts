@@ -30,6 +30,11 @@ function seedVerifiedRun(): void {
        values ('e2e-v1', 'demo', 'T09', ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
     )
     .run(repository, currentTree(repository))
+  database
+    .prepare(
+      `insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) values ('e2e-session-T09', 'demo', 'T09', ?, 'ended', 1000, 2000)`,
+    )
+    .run(repository)
   database.close()
 }
 
@@ -51,7 +56,7 @@ test.beforeAll(async () => {
   daemon = await startDaemon(scenario, { logDirectory: resultsDirectory })
   repository = join(daemon.projectRoot, 'review-repo')
   mkdirSync(repository, { recursive: true })
-  execFileSync('git', ['init', '--quiet'], { cwd: repository })
+  execFileSync('git', ['init', '--quiet', '--initial-branch', 'ilgaemi/T09'], { cwd: repository })
   writeFileSync(join(repository, 'work.txt'), 'done')
   seedVerifiedRun()
 })

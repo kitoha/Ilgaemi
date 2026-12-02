@@ -95,6 +95,9 @@ class VerificationEngine(
         }
     }
 
+    override fun hasCommand(projectId: String, kind: VerificationKind): Boolean =
+        commands.commandFor(projectId, kind).argv.isNotEmpty()
+
     override fun currentGrade(projectId: String, repository: Path, kind: VerificationKind): Grade {
         val command = commands.commandFor(projectId, kind)
         if (command.argv.isEmpty()) return Grade.NONE

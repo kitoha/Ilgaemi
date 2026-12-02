@@ -4,12 +4,15 @@ import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
 import io.github.kitoha.ilgaemi.task.Board
 import io.github.kitoha.ilgaemi.task.DocumentError
+import io.github.kitoha.ilgaemi.task.FolderPurpose
 import io.github.kitoha.ilgaemi.task.History
 import io.github.kitoha.ilgaemi.task.HistoryFilter
 import io.github.kitoha.ilgaemi.task.Inbox
 import io.github.kitoha.ilgaemi.task.ProjectError
 import io.github.kitoha.ilgaemi.task.ProjectSummary
 import io.github.kitoha.ilgaemi.task.TaskDetail
+import io.github.kitoha.ilgaemi.task.TaskFolder
+import io.github.kitoha.ilgaemi.task.TaskFolders
 import io.github.kitoha.ilgaemi.task.TaskLink
 import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.TaskQuery
@@ -36,6 +39,7 @@ class TaskReader(
     private val documents: TaskDocuments,
     private val verifications: VerificationRecords,
     private val historyReader: HistoryReader,
+    private val folders: TaskFolders,
     @Qualifier("readerJdbcClient") private val reader: JdbcClient,
 ) : TaskQuery {
 
@@ -119,6 +123,7 @@ class TaskReader(
         val snapshot = Snapshot(projectId, documents.scan(projectId).tasks)
         val stored = snapshot.find(id) ?: throw TaskNotFoundException(id, projectId)
         val records = verifications.forTask(projectId, id.value)
+        val evidence = evidenceOf(projectId, id, stored.document.state, records)
         return TaskDetail(
             task = snapshot.summarize(stored),
             body = stored.document.body,
@@ -129,15 +134,26 @@ class TaskReader(
             verifications = records.map {
                 VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
             },
-            tree = treeComparison(records),
+            tree = treeComparison(evidence),
         )
     }
 
-    private fun treeComparison(records: List<VerificationRecord>): TreeComparison {
-        val lastVerified = records.firstOrNull { it.grade == Grade.VERIFIED.code }
-        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
-        return TreeComparison(verified = lastVerified?.treeHash, current = current)
+    private fun evidenceOf(projectId: String, id: TaskId, state: String, records: List<VerificationRecord>): Evidence {
+        val reviewable = state == TaskState.REVIEW.label
+        if (state == TaskState.DONE.label || (!reviewable && records.isEmpty())) return Evidence(records)
+        return when (val folder = folders.find(projectId, id, FolderPurpose.APPROVAL)) {
+            is TaskFolder.Found -> Evidence(records.filter { Path.of(it.repoPath) == folder.repository })
+            is TaskFolder.Missing -> Evidence(emptyList(), folder.reason.takeIf { reviewable })
+        }
     }
+
+    private fun treeComparison(evidence: Evidence): TreeComparison {
+        val lastVerified = evidence.records.firstOrNull { it.grade == Grade.VERIFIED.code }
+        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
+        return TreeComparison(verified = lastVerified?.treeHash, current = current, folderProblem = evidence.folderProblem)
+    }
+
+    private class Evidence(val records: List<VerificationRecord>, val folderProblem: String? = null)
 
     override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {
         if (projectId !in projectIds()) return null
@@ -150,16 +166,18 @@ class TaskReader(
         private val latestEntries = latestEntries(projectId)
         private val grades = verifications.latestGrades(projectId)
 
-        private fun treeSameIfReviewable(taskId: String, state: String): Boolean? {
-            if (state != TaskState.REVIEW.label || grades[taskId] != Grade.VERIFIED.code) return null
-            return treeComparison(verifications.forTask(projectId, taskId)).same
-        }
-
         fun find(id: TaskId): StoredTaskDocument? = byId[id]
 
         fun summarize(stored: StoredTaskDocument): TaskSummary {
             val document = stored.document
             val entry = latestEntries[document.id.value]?.takeIf { it.to == document.state }
+            val closed = document.state == TaskState.DONE.label
+            val evidence = if (!closed && grades.containsKey(document.id.value)) {
+                evidenceOf(projectId, document.id, document.state, verifications.forTask(projectId, document.id.value))
+            } else {
+                null
+            }
+            val grade = if (closed) grades[document.id.value] else evidence?.records?.firstOrNull { it.finishedAt != null }?.grade
             return TaskSummary(
                 projectId = projectId,
                 id = document.id.value,
@@ -170,8 +188,10 @@ class TaskReader(
                 deps = document.deps.map { dep -> byId[dep]?.link() ?: TaskLink(dep.value, null, null) },
                 waitingSince = entry?.at,
                 summary = entry?.reason,
-                grade = grades[document.id.value],
-                treeSame = treeSameIfReviewable(document.id.value, document.state),
+                grade = grade,
+                treeSame = evidence
+                    ?.takeIf { document.state == TaskState.REVIEW.label && grade == Grade.VERIFIED.code }
+                    ?.let { treeComparison(it).same },
                 documentError = if (TaskState.fromLabel(document.state) == null) {
                     "state '${document.state}'는 알 수 없는 상태예요. ${TaskState.entries.joinToString(" | ") { it.label }} 중 하나로 고쳐 주세요"
                 } else {

@@ -133,7 +133,7 @@ data class VerificationView(
     val finishedAt: Long?,
 )
 
-data class TreeComparison(val verified: String?, val current: String?) {
+data class TreeComparison(val verified: String?, val current: String?, val folderProblem: String? = null) {
     val same: Boolean
         get() = verified != null && verified == current
 }

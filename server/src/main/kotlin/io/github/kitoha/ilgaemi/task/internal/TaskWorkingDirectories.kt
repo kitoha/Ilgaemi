@@ -4,6 +4,9 @@ import io.github.kitoha.ilgaemi.git.Git
 import io.github.kitoha.ilgaemi.git.GitCommandException
 import io.github.kitoha.ilgaemi.session.SessionQuery
 import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
+import io.github.kitoha.ilgaemi.task.FolderPurpose
+import io.github.kitoha.ilgaemi.task.TaskFolder
+import io.github.kitoha.ilgaemi.task.TaskFolders
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.verify.RepositoryUnavailableException
 import org.springframework.stereotype.Component
@@ -15,7 +18,20 @@ class TaskWorkingDirectories(
     private val sessions: SessionQuery,
     private val config: ActiveConfig,
     private val git: Git,
-) {
+) : TaskFolders {
+
+    override fun find(projectId: String, id: TaskId, purpose: FolderPurpose): TaskFolder = try {
+        TaskFolder.Found(requireRepository(projectId, id, purpose))
+    } catch (missing: VerificationFolderNotFoundException) {
+        TaskFolder.Missing(missing.message.orEmpty())
+    } catch (unavailable: RepositoryUnavailableException) {
+        TaskFolder.Missing(unavailable.message.orEmpty())
+    }
+
+    fun requireRepository(projectId: String, id: TaskId, purpose: FolderPurpose): Path {
+        val folder = require(projectId, id, purpose)
+        return repositoryRootOf(folder) ?: folder
+    }
 
     fun require(projectId: String, id: TaskId, purpose: FolderPurpose = FolderPurpose.VERIFICATION): Path {
         val root = config.projects().firstOrNull { it.name == projectId }?.root
@@ -37,8 +53,14 @@ class TaskWorkingDirectories(
             .firstOrNull { it["branch"] == branch && "prunable" !in it }
             ?.get("worktree")
             ?.let(Path::of)
-            ?.takeIf(Files::isDirectory)
+            ?.takeIf { Files.isDirectory(it) && isCheckoutOfTaskBranch(it, id) }
     }
+
+    private fun isCheckoutOfTaskBranch(worktree: Path, id: TaskId): Boolean =
+        currentBranch(worktree) == TaskBranches.of(id) && repositoryRootOf(worktree) == worktree.toRealPath()
+
+    private fun repositoryRootOf(folder: Path): Path? =
+        runCatching { Path.of(git.run(folder, listOf("rev-parse", "--show-toplevel"))).toRealPath() }.getOrNull()
 
     private fun currentBranch(folder: Path): String? =
         runCatching { git.run(folder, listOf("branch", "--show-current")) }.getOrNull()?.takeIf(String::isNotBlank)
@@ -55,11 +77,6 @@ class TaskWorkingDirectories(
 
 object TaskBranches {
     fun of(id: TaskId): String = "ilgaemi/${id.value}"
-}
-
-enum class FolderPurpose(val label: String) {
-    VERIFICATION("이 업무를 검증할"),
-    CHANGED_FILES("이 업무의 변경 파일을 볼"),
 }
 
 class VerificationFolderNotFoundException(id: TaskId, purpose: FolderPurpose, cause: String) :
