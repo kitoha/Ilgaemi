@@ -43,7 +43,7 @@ function routeTo(actor: Actor, spot: Point): Point[] {
 function wander(actor: Actor, others: readonly Actor[], room: Room, env: AmbientEnv): Actor {
   const spots = spotsOf(room, env.layout)
   const candidates: { point: Point; seat: boolean }[] = spots.map((point) => ({ point, seat: false }))
-  if (actor.away) {
+  if (actor.away && !actor.working) {
     candidates.push({ point: actor.seat, seat: true })
   }
   const free = candidates.filter(

@@ -3,6 +3,7 @@ import type { Atlas } from './atlas'
 import { officeLayout, type Room } from './layout'
 import { renderOffice } from './render'
 import { advanceActors } from './ambient'
+import { stackBubbles } from './bubbles'
 import { isMoving, reconcileActors, type Actor, type Placement } from './scene'
 import styles from './OfficePage.module.css'
 
@@ -61,11 +62,20 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
       return
     }
     renderOffice(context, assets.image, assets.atlas, officeLayout, actorsRef.current)
+    const canvas = canvasRef.current
+    const scale = canvas === null || canvas.clientWidth === 0 ? 1 : canvas.clientWidth / width
+    const boxes = actorsRef.current.flatMap((actor) => {
+      const bubble = bubbleRefs.current.get(actor.id)
+      return bubble === undefined
+        ? []
+        : [{ id: actor.id, x: actor.x * scale, y: (actor.y - BUBBLE_LIFT) * scale, width: bubble.offsetWidth, height: bubble.offsetHeight }]
+    })
+    const lifts = stackBubbles(boxes)
     for (const actor of actorsRef.current) {
       const bubble = bubbleRefs.current.get(actor.id)
       if (bubble !== undefined) {
         bubble.style.left = `${(actor.x / width) * 100}%`
-        bubble.style.top = `${((actor.y - BUBBLE_LIFT) / height) * 100}%`
+        bubble.style.top = `calc(${((actor.y - BUBBLE_LIFT) / height) * 100}% - ${lifts.get(actor.id) ?? 0}px)`
       }
     }
   }, [assets, width, height])

@@ -96,6 +96,20 @@ test('문서에 기록하면 말풍선에 기록 중이 뜨고, 가만히 있어
   await expect(frontend).toContainText('Bash · pnpm build')
   await expect(frontend.getByRole('img', { name: '문서에 기록 중' })).toHaveCount(0)
 
+  await expect
+    .poll(async () => {
+      const first = await backend.boundingBox()
+      const second = await frontend.boundingBox()
+      if (first === null || second === null) {
+        return false
+      }
+      const apartHorizontally = first.x + first.width <= second.x || second.x + second.width <= first.x
+      const apartVertically = first.y + first.height <= second.y || second.y + second.height <= first.y
+      return apartHorizontally || apartVertically
+    })
+    .toBe(true)
+  await expect(backend.getByRole('img', { name: '문서에 기록 중' })).toBeVisible()
+
   await expect.poll(() => bubbleBox(page, '프런트 개미').then((box) => box.y), { timeout: 20_000 }).toBeGreaterThan(0)
   expect(await distinctFingerprints(page, 8, 600)).toBeGreaterThan(1)
 

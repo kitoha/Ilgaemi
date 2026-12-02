@@ -151,6 +151,17 @@ describe('어슬렁', () => {
     expect(workspaceSpots).toContainEqual([wandered[0]?.x, wandered[0]?.y])
   })
 
+  it('활동이 없는 동안에는 돌아다니기만 하고 자리로 돌아가 앉았다 다시 일어나지 않는다', () => {
+    let current = run(seated([session({ lastEventAt: at(5) })]), 1, env(), 0.05)
+    expect(current[0]?.away).toBe(true)
+    const seat = current[0]?.seat
+    for (let index = 0; index < 20000; index += 1) {
+      current = advanceActors(current, 0.05, env({ random: sequence(0, 0.99, 0.5, 0.2, 0.8) }))
+      expect(current[0]?.x === seat?.x && current[0]?.y === seat?.y).toBe(false)
+      expect(current[0]?.away).toBe(true)
+    }
+  })
+
   it('활동이 다시 오면 자리로 걸어 돌아와 앉는다', () => {
     const active = seated([session({ lastEventAt: at(5) })])
     const away = run(active, 12, env(), 0.05)
