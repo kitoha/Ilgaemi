@@ -50,7 +50,7 @@ class TaskFiles(
     }
 
     private fun workplaceOf(projectId: String, taskId: TaskId): Workplace {
-        val folder = workingDirectories.find(projectId, taskId) ?: throw VerificationFolderNotFoundException.forChangedFiles(taskId)
+        val folder = workingDirectories.require(projectId, taskId, FolderPurpose.CHANGED_FILES)
         val repository = worktreeRoot(folder)
         val verifiedTree = records.forTask(projectId, taskId.value)
             .firstOrNull { it.grade == Grade.VERIFIED.code && Path.of(it.repoPath) == repository }

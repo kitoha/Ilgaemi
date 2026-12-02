@@ -76,24 +76,10 @@ class TaskVerifyApiTest {
     }
 
     @Test
-    fun `verify runs in the folder of the linked session before looking at worktrees`() {
-        writeTask("T20", "리뷰 대기")
-        val sessionFolder = Files.createDirectories(scratch.resolve("session-folder"))
-        insertSession("s1", "T20", sessionFolder.toString())
-
-        val response = postVerify("T20")
-
-        assertThat(response.statusCode()).isEqualTo(202)
-        await().atMost(Duration.ofSeconds(10)).untilAsserted {
-            assertThat(verificationRepoPaths("T20")).containsExactly(sessionFolder.toRealPath().toString())
-        }
-    }
-
-    @Test
-    fun `verify falls back to the worktree on the task branch when the session folder is gone`() {
+    fun `the task worktree is verified even when the linked session started on main`() {
         writeTask("T20", "리뷰 대기")
         val worktree = addTaskWorktree("T20")
-        insertSession("s1", "T20", scratch.resolve("deleted-folder").toString())
+        insertSession("s1", "T20", project.toString())
 
         val response = postVerify("T20")
 
@@ -101,6 +87,47 @@ class TaskVerifyApiTest {
         await().atMost(Duration.ofSeconds(10)).untilAsserted {
             assertThat(verificationRepoPaths("T20")).containsExactly(worktree.toRealPath().toString())
         }
+    }
+
+    @Test
+    fun `a session folder on the task branch is verified when the project has no such worktree`() {
+        writeTask("T20", "리뷰 대기")
+        val clone = cloneOnBranch("ilgaemi/T20")
+        insertSession("s1", "T20", clone.toString())
+
+        val response = postVerify("T20")
+
+        assertThat(response.statusCode()).isEqualTo(202)
+        await().atMost(Duration.ofSeconds(10)).untilAsserted {
+            assertThat(verificationRepoPaths("T20")).containsExactly(clone.toRealPath().toString())
+        }
+    }
+
+    @Test
+    fun `a session folder on main is refused with the branch as the reason`() {
+        writeTask("T20", "리뷰 대기")
+        insertSession("s1", "T20", project.toString())
+
+        assertRefused(postVerify("T20"), "T20", "작업 폴더가 ilgaemi/T20 브랜치가 아니에요", project.toString())
+    }
+
+    @Test
+    fun `a session folder on another task's branch is refused`() {
+        writeTask("T20", "리뷰 대기")
+        val otherWorktree = addTaskWorktree("T21")
+        insertSession("s1", "T20", otherWorktree.toString())
+
+        assertRefused(postVerify("T20"), "T20", "작업 폴더가 ilgaemi/T20 브랜치가 아니에요", "ilgaemi/T21")
+    }
+
+    @Test
+    @OptIn(kotlin.io.path.ExperimentalPathApi::class)
+    fun `a deleted task worktree does not fall back to main`() {
+        writeTask("T20", "리뷰 대기")
+        addTaskWorktree("T20").deleteRecursively()
+        insertSession("s1", "T20", project.toString())
+
+        assertRefused(postVerify("T20"), "T20", "작업 폴더가 ilgaemi/T20 브랜치가 아니에요")
     }
 
     @Test
@@ -196,6 +223,23 @@ class TaskVerifyApiTest {
         Thread.sleep(300)
         assertThat(verificationRows("T20")).isEmpty()
         verify(streamHub, never()).broadcast("verification.started", mapOf("taskId" to "T20"))
+    }
+
+    private fun assertRefused(response: HttpResponse<String>, taskId: String, vararg reasons: String) {
+        assertThat(response.statusCode()).describedAs(response.body()).isEqualTo(409)
+        assertThat(json(response)["type"].stringValue()).isEqualTo("/problems/verification-folder-not-found")
+        assertThat(json(response)["detail"].stringValue()).contains(*reasons)
+        Thread.sleep(300)
+        assertThat(verificationRows(taskId)).isEmpty()
+    }
+
+    @OptIn(kotlin.io.path.ExperimentalPathApi::class)
+    private fun cloneOnBranch(branch: String): Path {
+        val clone = scratch.resolve("clone")
+        clone.deleteRecursively()
+        git("clone", "-q", project.toString(), clone.toString())
+        git("-C", clone.toString(), "switch", "-q", "-c", branch)
+        return clone
     }
 
     private fun verificationRows(taskId: String): List<Pair<String, String>> =

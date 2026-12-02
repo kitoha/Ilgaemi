@@ -41,6 +41,7 @@ class StopGateTest {
 
     @BeforeEach
     fun reset() {
+        git("symbolic-ref", "HEAD", "refs/heads/main")
         Files.list(vault.resolve("업무")).use { files -> files.forEach(Files::delete) }
         listOf("task_transitions", "task_deps", "tasks", "verifications", "events", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
@@ -126,6 +127,7 @@ class StopGateTest {
 
     @Test
     fun `done answers at once and a passing full check moves the task to review`() {
+        git("symbolic-ref", "HEAD", "refs/heads/ilgaemi/T20")
         writeTask("T20", "진행 중")
         startSession("T20", cwd = repository.resolve("server"))
 
@@ -170,6 +172,7 @@ class StopGateTest {
 
     @Test
     fun `a failing full check keeps the task in progress and records the failure`() {
+        git("symbolic-ref", "HEAD", "refs/heads/ilgaemi/T20")
         writeTask("T20", "진행 중")
         startSession("T20")
         Files.writeString(fullStatus, "2")
@@ -184,6 +187,7 @@ class StopGateTest {
 
     @Test
     fun `fewer tests reach review with the reason and approving makes the new baseline`() {
+        git("symbolic-ref", "HEAD", "refs/heads/ilgaemi/T20")
         writeTask("T20", "진행 중")
         startSession("T20")
         ant("T20", "done")
@@ -209,12 +213,14 @@ class StopGateTest {
 
     @Test
     fun `a task whose tree already passed for another task still gets its own record`() {
+        git("symbolic-ref", "HEAD", "refs/heads/ilgaemi/T20")
         writeTask("T20", "진행 중")
         writeTask("T21", "진행 중")
         startSession("T20")
         startSession("T21")
         ant("T20", "done")
         awaitState("T20", "리뷰 대기")
+        git("symbolic-ref", "HEAD", "refs/heads/ilgaemi/T21")
 
         ant("T21", "done")
 

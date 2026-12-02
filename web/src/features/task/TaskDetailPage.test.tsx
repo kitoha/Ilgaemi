@@ -7,30 +7,23 @@ import type { TaskDetail } from '../board/columns'
 import reviewBody from '../../../e2e/scenarios/documents/hook-receipt-review.md?raw'
 import diffText from '../../test/fixtures/skipped-test.diff?raw'
 import { TaskDetailPage } from './TaskDetailPage'
+import { taskDetail, type TaskDetailOverrides } from '../../test/taskDetail'
 
 const defaultVerifications = [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }] as TaskDetail['verifications']
 
 function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question']; verifications?: TaskDetail['verifications'] } = {}): TaskDetail {
   const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null, verifications = defaultVerifications } = overrides
-  return {
-    task: {
-      projectId: 'ilgaemi',
-      id: 'T09',
-      title: '훅 수신',
-      state,
-      role: '백엔드',
-      docPath: 'vault/업무/T09-훅-수신.md',
-      deps: [{ id: 'T07', title: '부트', state: '완료' }],
-      grade,
-      waitingSince: Date.now() - 3 * 3_600_000,
-    },
+  return taskDetail({
+    state,
+    grade,
+    task: { deps: [{ id: 'T07', title: '부트', state: '완료' }], waitingSince: Date.now() - 3 * 3_600_000 },
     body,
     question,
     waitingTasks: [{ id: 'T10', title: null, state: null }],
     transitions: [{ from: '할 일', to: '진행 중', actor: 'ant', reason: null, at: 1_000 }],
     verifications,
     tree: { verified: '3f9a1c2d', current: same ? '3f9a1c2d' : 'ffffffff', same },
-  } as TaskDetail
+  } as TaskDetailOverrides)
 }
 
 interface Server {
