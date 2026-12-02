@@ -379,6 +379,11 @@ export interface components {
         AnswerRequest: {
             text?: string | null;
         };
+        Approval: {
+            blockedReason?: string | null;
+            /** Format: int32 */
+            newTestBaseline?: number | null;
+        };
         AttentionItem: {
             /** Format: int64 */
             at: number;
@@ -536,6 +541,7 @@ export interface components {
             title?: string | null;
         };
         TaskSummary: {
+            approval?: components["schemas"]["Approval"] | null;
             deps: components["schemas"]["TaskLink"][];
             docPath: string;
             documentError?: string | null;

@@ -341,8 +341,11 @@ class StopGateTest {
         ant("T20", "done")
         awaitState("T20", "리뷰 대기")
         val reason = detail("T20")["transitions"].items().mapNotNull { it["reason"]?.takeIf(JsonNode::isString)?.stringValue() }.first { it.contains("근거 부족") }
+        val approval = detail("T20")["task"]["approval"]
         val approved = postDirector("/api/tasks/T20/approve", null)
 
+        assertThat(approval["blockedReason"].isNull).isTrue()
+        assertThat(approval["newTestBaseline"].intValue()).isEqualTo(3)
         assertThat(reason).contains("5").contains("3").contains("승인")
         assertThat(approved.statusCode()).isEqualTo(200)
         val latest = jdbcClient.sql(
