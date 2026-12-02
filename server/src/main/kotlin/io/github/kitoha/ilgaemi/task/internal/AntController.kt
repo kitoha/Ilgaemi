@@ -5,6 +5,7 @@ import io.github.kitoha.ilgaemi.task.InvalidTaskRequestException
 import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.task.TaskQuery
+import io.github.kitoha.ilgaemi.task.TaskState
 import io.github.kitoha.ilgaemi.task.TaskSummary
 import io.github.kitoha.ilgaemi.vault.TaskId
 import org.springframework.http.HttpHeaders
@@ -61,7 +62,11 @@ class AntController(
         authorization,
         id,
         project,
-        beforehand = { projectId, taskId -> doneVerification.requireWorkingDirectory(projectId, taskId) },
+        beforehand = { projectId, taskId ->
+            if (query.stateOf(projectId, taskId) == TaskState.IN_PROGRESS.label) {
+                doneVerification.requireWorkingDirectory(projectId, taskId)
+            }
+        },
         afterwards = { projectId, taskId -> doneVerification.start(projectId, taskId) },
     ) { TaskEvent.Done }
 
