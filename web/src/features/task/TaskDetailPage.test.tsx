@@ -8,12 +8,12 @@ import reviewBody from '../../../e2e/scenarios/documents/hook-receipt-review.md?
 import { TaskDetailPage } from './TaskDetailPage'
 import { taskDetail, type TaskDetailOverrides } from '../../test/taskDetail'
 
-function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question'] } = {}): TaskDetail {
-  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null } = overrides
+function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question']; approval?: TaskDetail['task']['approval'] } = {}): TaskDetail {
+  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null, approval } = overrides
   return taskDetail({
     state,
     grade,
-    task: { deps: [{ id: 'T07', title: '부트', state: '완료' }], waitingSince: Date.now() - 3 * 3_600_000 },
+    task: { deps: [{ id: 'T07', title: '부트', state: '완료' }], waitingSince: Date.now() - 3 * 3_600_000, ...(approval === undefined ? {} : { approval }) },
     body,
     question,
     waitingTasks: [{ id: 'T10', title: null, state: null }],
@@ -127,7 +127,7 @@ describe('업무 상세', () => {
   })
 
   it('검증 뒤 파일이 바뀌었으면 승인 버튼을 끄고 이유를 보인다', async () => {
-    serve(detail({ same: false }))
+    serve(detail({ same: false, approval: { blockedReason: '검증한 뒤 파일이 바뀌었어요. 다시 검증해야 승인할 수 있어요.' } }))
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
@@ -135,8 +135,17 @@ describe('업무 상세', () => {
     expect(screen.getByRole('button', { name: '반려' })).toBeEnabled()
   })
 
+  it('테스트 수가 줄어든 업무는 새 기준을 알리고 승인할 수 있다', async () => {
+    serve(detail({ grade: 'insufficient', approval: { blockedReason: null, newTestBaseline: 3 } }))
+    renderDetail()
+
+    expect(await screen.findByText('승인하면 테스트 3개가 새 기준이 돼요')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '승인' })).toBeEnabled()
+    expect(screen.queryByText(/검증한 트리와 지금 트리가 같아요/)).not.toBeInTheDocument()
+  })
+
   it('근거 부족 등급이면 승인 버튼을 끈다', async () => {
-    serve(detail({ grade: 'insufficient' }))
+    serve(detail({ grade: 'insufficient', approval: { blockedReason: '근거 부족이라 승인할 수 없어요.' } }))
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()

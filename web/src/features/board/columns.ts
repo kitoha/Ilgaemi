@@ -71,7 +71,7 @@ export function progressSummary(tasks: readonly BoardTask[]): string {
 }
 
 export function canDecideOnCard(task: BoardTask): boolean {
-  return task.state === '리뷰 대기' && task.grade === 'verified' && task.treeSame === true
+  return task.grade === 'verified' && task.approval != null && (task.approval.blockedReason ?? null) === null
 }
 
 export function blockedReason(task: BoardTask): string | null {

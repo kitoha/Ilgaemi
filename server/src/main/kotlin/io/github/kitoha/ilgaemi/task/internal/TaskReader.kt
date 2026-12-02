@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.task.internal
 
 import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
+import io.github.kitoha.ilgaemi.task.Approval
 import io.github.kitoha.ilgaemi.task.Board
 import io.github.kitoha.ilgaemi.task.DocumentError
 import io.github.kitoha.ilgaemi.task.FolderPurpose
@@ -142,12 +143,21 @@ class TaskReader(
 
     private fun evidenceOf(projectId: String, id: TaskId, state: String, records: List<VerificationRecord>): Evidence {
         val reviewable = state == TaskState.REVIEW.label
-        if (state == TaskState.DONE.label || (!reviewable && records.isEmpty())) return Evidence(records)
+        val verifying = records.any { it.kind == VerificationKind.FULL.code && it.finishedAt == null }
+        if (state == TaskState.DONE.label || (!reviewable && records.isEmpty())) return Evidence(records, verifying)
         return when (val folder = folders.find(projectId, id, FolderPurpose.APPROVAL)) {
-            is TaskFolder.Found -> Evidence(records.filter { Path.of(it.repoPath) == folder.repository })
-            is TaskFolder.Missing -> Evidence(emptyList(), folder.reason.takeIf { reviewable })
+            is TaskFolder.Found -> Evidence(records.filter { Path.of(it.repoPath) == folder.repository }, verifying)
+            is TaskFolder.Missing -> Evidence(emptyList(), verifying, folder.reason.takeIf { reviewable })
         }
     }
+
+    private fun approvalOf(evidence: Evidence, comparison: TreeComparison?): Approval =
+        ApprovalRules.judge(evidence.verifying, evidence.folderProblem, evidence.gradeRecord) {
+            evidence.gradeRecord?.let { record ->
+                comparison?.current?.takeIf { record.grade == Grade.VERIFIED.code }
+                    ?: verifications.currentTree(Path.of(record.repoPath))
+            }
+        }
 
     private fun treeComparison(evidence: Evidence): TreeComparison {
         val lastVerified = evidence.fullRecords.firstOrNull { it.grade == Grade.VERIFIED.code }
@@ -155,7 +165,7 @@ class TaskReader(
         return TreeComparison(verified = lastVerified?.treeHash, current = current, folderProblem = evidence.folderProblem)
     }
 
-    private class Evidence(records: List<VerificationRecord>, val folderProblem: String? = null) {
+    private class Evidence(records: List<VerificationRecord>, val verifying: Boolean, val folderProblem: String? = null) {
 
         val fullRecords: List<VerificationRecord> = records.filter { it.kind == VerificationKind.FULL.code }
 
@@ -179,12 +189,16 @@ class TaskReader(
             val document = stored.document
             val entry = latestEntries[document.id.value]?.takeIf { it.to == document.state }
             val closed = document.state == TaskState.DONE.label
-            val evidence = if (!closed && grades.containsKey(document.id.value)) {
+            val reviewing = document.state == TaskState.REVIEW.label
+            val evidence = if (reviewing || (!closed && grades.containsKey(document.id.value))) {
                 evidenceOf(projectId, document.id, document.state, verifications.forTask(projectId, document.id.value))
             } else {
                 null
             }
             val grade = if (closed) grades[document.id.value] else evidence?.gradeRecord?.grade
+            val comparison = evidence
+                ?.takeIf { reviewing && grade == Grade.VERIFIED.code }
+                ?.let { treeComparison(it) }
             return TaskSummary(
                 projectId = projectId,
                 id = document.id.value,
@@ -196,9 +210,8 @@ class TaskReader(
                 waitingSince = entry?.at,
                 summary = entry?.reason,
                 grade = grade,
-                treeSame = evidence
-                    ?.takeIf { document.state == TaskState.REVIEW.label && grade == Grade.VERIFIED.code }
-                    ?.let { treeComparison(it).same },
+                treeSame = comparison?.same,
+                approval = evidence?.takeIf { reviewing }?.let { approvalOf(it, comparison) },
                 documentError = if (TaskState.fromLabel(document.state) == null) {
                     "state '${document.state}'는 알 수 없는 상태예요. ${TaskState.entries.joinToString(" | ") { it.label }} 중 하나로 고쳐 주세요"
                 } else {

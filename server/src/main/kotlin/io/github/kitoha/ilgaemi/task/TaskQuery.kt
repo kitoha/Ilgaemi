@@ -100,7 +100,10 @@ data class TaskSummary(
     val grade: String?,
     val documentError: String?,
     val treeSame: Boolean? = null,
+    val approval: Approval? = null,
 )
+
+data class Approval(val blockedReason: String?, val newTestBaseline: Int? = null)
 
 data class TaskDetail(
     val task: TaskSummary,
