@@ -37,7 +37,7 @@ Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence i
 
 ```
 Claude Code sessions (your terminals)
-   │  HTTP hooks: SessionStart, PreToolUse, PostToolUse, Stop, SessionEnd ...
+   │  hooks: PreToolUse, PostToolUse, Stop, SessionEnd ... (HTTP), SessionStart (curl command)
    ▼
 Ilgaemi daemon (127.0.0.1)
    ingest   receive hooks, check the token and the project folder
