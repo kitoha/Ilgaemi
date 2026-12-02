@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import org.springframework.core.io.ClassPathResource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -24,6 +25,9 @@ class HookSettingsInstallerTest {
 
     private fun installer(port: Int = 7420, token: String = "secret-token") =
         HookSettingsInstaller(settingsFile, port, token, clock, mapper)
+
+    private fun fixture(name: String): String =
+        ClassPathResource("hooks/$name").inputStream.use { it.readAllBytes().toString(Charsets.UTF_8) }
 
     private fun settings(): JsonNode = mapper.readTree(Files.readString(settingsFile))
 
@@ -86,15 +90,7 @@ class HookSettingsInstallerTest {
 
     @Test
     fun `an old http session start hook is replaced by the command hook`() {
-        Files.writeString(
-            settingsFile,
-            """
-            {"hooks":{"SessionStart":[{"hooks":[
-              {"type":"command","command":"keep.sh"},
-              {"type":"http","url":"http://127.0.0.1:7420/hooks/SessionStart","headers":{"Authorization":"Bearer secret-token","X-Ilgaemi-Task":"${'$'}ILGAEMI_TASK"},"allowedEnvVars":["ILGAEMI_TASK"]}
-            ]}]}}
-            """.trimIndent(),
-        )
+        Files.writeString(settingsFile, fixture("settings/old-http-session-start.json"))
 
         assertThat(installer().inspect().missingEvents).contains("SessionStart")
         val result = installer().install()
@@ -151,21 +147,13 @@ class HookSettingsInstallerTest {
 
     @Test
     fun `a session start command from the previous format is updated in place`() {
-        val previous = "curl --silent --max-time 10 --request POST --header 'Content-Type: application/json' " +
-            "--header 'Authorization: Bearer secret-token' --header \"X-Ilgaemi-Task: \${ILGAEMI_TASK:-}\" " +
-            "--data-binary @- 'http://127.0.0.1:7420/hooks/SessionStart' 2>/dev/null || true"
-        Files.writeString(
-            settingsFile,
-            mapper.writeValueAsString(
-                mapOf("hooks" to mapOf("SessionStart" to listOf(mapOf("hooks" to listOf(mapOf("type" to "command", "command" to previous)))))),
-            ),
-        )
+        Files.writeString(settingsFile, fixture("settings/previous-session-start-command.json"))
 
         val result = installer().install()
 
         assertThat(result.updated).contains("SessionStart")
         assertThat(ilgaemiEntries("SessionStart")).hasSize(1)
-        assertThat(sessionStartCommand()).startsWith("curl -q ").contains("--noproxy '*'")
+        assertThat(sessionStartCommand()).startsWith("curl -q ").contains("--noproxy '*'").contains("--fail")
     }
 
     @Test
@@ -216,7 +204,7 @@ class HookSettingsInstallerTest {
         server.createContext("/hooks/SessionStart") { exchange ->
             val body = exchange.requestBody.readAllBytes().toString(Charsets.UTF_8)
             received.set(Triple(exchange.requestHeaders.getFirst("Authorization"), exchange.requestHeaders.getFirst("X-Ilgaemi-Task"), body))
-            val answer = """{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"출근 문서"}}""".toByteArray()
+            val answer = fixture("responses/session-start-briefing.json").toByteArray()
             exchange.sendResponseHeaders(200, answer.size.toLong())
             exchange.responseBody.use { it.write(answer) }
         }
@@ -224,11 +212,51 @@ class HookSettingsInstallerTest {
         try {
             installer(port = server.address.port).install()
 
-            val (exitCode, output) = runSessionStartHook(sessionStartCommand(), """{"session_id":"s1","source":"startup"}""")
+            val payload = fixture("session-start.json")
+            val (exitCode, output) = runSessionStartHook(sessionStartCommand(), payload)
 
             assertThat(exitCode).isZero()
-            assertThat(output).isEqualTo("""{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"출근 문서"}}""")
-            assertThat(received.get()).isEqualTo(Triple("Bearer secret-token", "T31", """{"session_id":"s1","source":"startup"}"""))
+            assertThat(output).isEqualTo(fixture("responses/session-start-briefing.json"))
+            assertThat(received.get()).isEqualTo(Triple("Bearer secret-token", "T31", payload))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `the session start command prints nothing when the port answers with an error page`() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/hooks/SessionStart") { exchange ->
+            exchange.requestBody.readAllBytes()
+            val answer = fixture("responses/foreign-error-page.html").toByteArray()
+            exchange.responseHeaders.add("Content-Type", "text/html")
+            exchange.sendResponseHeaders(500, answer.size.toLong())
+            exchange.responseBody.use { it.write(answer) }
+        }
+        server.start()
+        try {
+            installer(port = server.address.port).install()
+
+            val (exitCode, output) = runSessionStartHook(sessionStartCommand(), fixture("session-start.json"))
+
+            assertThat(exitCode).isZero()
+            assertThat(output).isEmpty()
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `the session start command prints nothing when the port answers not found`() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.start()
+        try {
+            installer(port = server.address.port).install()
+
+            val (exitCode, output) = runSessionStartHook(sessionStartCommand(), fixture("session-start.json"))
+
+            assertThat(exitCode).isZero()
+            assertThat(output).isEmpty()
         } finally {
             server.stop(0)
         }
@@ -247,20 +275,7 @@ class HookSettingsInstallerTest {
 
     @Test
     fun `keeps every existing hook and unrelated setting`() {
-        Files.writeString(
-            settingsFile,
-            """
-            {
-              "model": "opus",
-              "permissions": {"allow": ["Bash(ls)"]},
-              "hooks": {
-                "Stop": [{"hooks": [{"type": "command", "command": "afplay done.aiff"}]}],
-                "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "lint.sh"}]}],
-                "Notification": [{"hooks": [{"type": "command", "command": "notify.sh"}]}]
-              }
-            }
-            """.trimIndent(),
-        )
+        Files.writeString(settingsFile, fixture("settings/existing-user-settings.json"))
 
         installer().install()
 
