@@ -179,11 +179,9 @@ class TaskReader(
 
         val gradeRecord: VerificationRecord? = fullRecords.firstOrNull { it.finishedAt != null }
 
-        private val passedRecords = fullRecords.filter { it.grade == Grade.VERIFIED.code }
+        val passedTrees: Set<String> = fullRecords.filter { it.grade == Grade.VERIFIED.code }.map { it.treeHash }.toSet()
 
-        val passedTrees: Set<String> = passedRecords.map { it.treeHash }.toSet()
-
-        val comparisonBaseline: VerificationRecord? = gradeRecord?.takeIf { it.testCountDecreased } ?: passedRecords.firstOrNull()
+        val comparisonBaseline: VerificationRecord? = ApprovalRules.comparisonBaseline(fullRecords)
     }
 
     override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {

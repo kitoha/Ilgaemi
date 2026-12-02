@@ -133,6 +133,20 @@ class TaskFilesApiTest {
     }
 
     @Test
+    fun `files are compared with the run approval is judged on when the test count dropped`() {
+        linkSession("T20", alphaRoot)
+        insertVerification("v0", alphaRoot, verificationRecords.currentTree(alphaRoot)!!, "verified", startedAt = 1)
+        Files.writeString(alphaRoot.resolve("task.txt"), "fewer tests\n")
+        val thinTree = verificationRecords.currentTree(alphaRoot)!!
+        insertVerification("v1", alphaRoot, thinTree, "insufficient", startedAt = 2, testCount = 3)
+
+        val files = getJson("/api/tasks/T20/files")
+
+        assertThat(files["verifiedTree"].stringValue()).isEqualTo(thinTree)
+        assertThat(files["files"].items().map { it["changedAfterVerification"].booleanValue() }).containsOnly(false)
+    }
+
+    @Test
     fun `a session folder on main shows the reason instead of main's changes`() {
         git(alphaRoot, "switch", "-q", "main")
         linkSession("T20", alphaRoot)
@@ -183,11 +197,11 @@ class TaskFilesApiTest {
         assertProblem(get("/api/tasks/T30/files/diff?project=plain&path=a.txt"), 409, "/problems/repository-unavailable")
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full") {
+    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full", testCount: Int? = null) {
         jdbcClient.sql(
-            "insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at) " +
-                "values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :grade, :startedAt, :startedAt)",
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).update()
+            "insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at) " +
+                "values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :testCount, :grade, :startedAt, :startedAt)",
+        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).param("testCount", testCount).update()
     }
 
     private fun linkSession(taskId: String, cwd: Path, projectId: String = "alpha") {

@@ -150,7 +150,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const changedAfterVerification = (files.data?.files ?? []).filter((file) => file.changedAfterVerification === true).length
   const reasonText =
     gate.reason !== null && !gate.verifying && summary.grade === 'verified' && changedAfterVerification > 0
-      ? `검증한 뒤 파일 ${changedAfterVerification}개가 바뀌었어요. 다시 검증해야 승인할 수 있어요.`
+      ? gate.reason.replace('파일이 바뀌었어요', `파일 ${changedAfterVerification}개가 바뀌었어요`)
       : gate.reason
   const firstSkip = skips[0]
   const showConfirmation = solution.confirmation !== null || detail.verifications.length > 0

@@ -378,6 +378,16 @@ describe('검증 기록과 변경 파일', () => {
     expect(requests.some((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt'))).toBe(true)
   })
 
+  it('되돌린 트리라서 막혔으면 바뀐 파일 수 안내로 덮지 않고 서버가 준 할 일을 보인다', async () => {
+    const reason = '예전에 통과한 상태로 되돌려서 다시 검증해도 새 기록이 남지 않아요. 반려하거나 파일을 바꾼 뒤 다시 검증해 주세요.'
+    serveWithFiles(detail({ grade: 'verified', same: false, approval: { blockedReason: reason } }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '변경 파일' })
+    expect(await within(card).findByText('검증 뒤 바뀜')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(reason)
+  })
+
   it('변경 파일을 볼 작업 폴더가 없으면 파일 목록 대신 서버가 준 이유를 보인다', async () => {
     const reason = '이 업무의 변경 파일을 볼 작업 폴더를 찾지 못했어요.'
     filesResponse = () =>

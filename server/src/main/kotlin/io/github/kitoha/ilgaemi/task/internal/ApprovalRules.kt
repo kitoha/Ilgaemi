@@ -27,6 +27,10 @@ object ApprovalRules {
         return Approval(blockedReason = null, newTestBaseline = newTestBaseline)
     }
 
+    fun comparisonBaseline(fullRecords: List<VerificationRecord>): VerificationRecord? =
+        fullRecords.firstOrNull { it.finishedAt != null }?.takeIf { it.testCountDecreased }
+            ?: fullRecords.firstOrNull { it.grade == Grade.VERIFIED.code }
+
     private fun reasonFor(grade: String): String = when (grade) {
         Grade.FAILED.code -> "검증이 실패해서 승인할 수 없어요."
         Grade.INSUFFICIENT.code -> "근거 부족이라 승인할 수 없어요."

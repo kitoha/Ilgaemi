@@ -6,7 +6,6 @@ import io.github.kitoha.ilgaemi.verify.BaseCommit
 import io.github.kitoha.ilgaemi.verify.ChangedFile
 import io.github.kitoha.ilgaemi.verify.ChangedFiles
 import io.github.kitoha.ilgaemi.verify.FileDiff
-import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.VerificationKind
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.springframework.stereotype.Component
@@ -51,10 +50,9 @@ class TaskFiles(
 
     private fun workplaceOf(projectId: String, taskId: TaskId): Workplace {
         val repository = workingDirectories.requireRepository(projectId, taskId, FolderPurpose.CHANGED_FILES)
-        val verifiedTree = records.forTask(projectId, taskId.value)
-            .firstOrNull { it.kind == VerificationKind.FULL.code && it.grade == Grade.VERIFIED.code && Path.of(it.repoPath) == repository }
-            ?.treeHash
-        return Workplace(repository, verifiedTree)
+        val fullRecords = records.forTask(projectId, taskId.value)
+            .filter { it.kind == VerificationKind.FULL.code && Path.of(it.repoPath) == repository }
+        return Workplace(repository, ApprovalRules.comparisonBaseline(fullRecords)?.treeHash)
     }
 
     private class Workplace(val repository: Path, val verifiedTree: String?)
