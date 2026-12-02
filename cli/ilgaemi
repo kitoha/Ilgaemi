@@ -8,7 +8,7 @@ usage() {
   cat <<'USAGE'
 사용법: ilgaemi <명령> [인자]
 
-  start <업무ID> [claude 인자...]      업무를 정해 두고 claude를 실행해요
+  start <업무ID> [claude 인자...]      업무 worktree(.worktrees/<업무ID>)를 만들고 그 안에서 claude를 실행해요
   claim [--task ID]                     착수를 선언해요
   ask "질문" [--option "선택지"]...     질문과 개미가 생각한 선택지를 보내요
   wait <기다릴 업무ID> [--task ID]      다른 업무가 끝나기를 기다린다고 선언해요
@@ -132,12 +132,103 @@ declare_task() {
   post hook-token "/api/ant/tasks/$task/$action" ${args[@]+"${args[@]}"}
 }
 
+worktree_on_branch() {
+  git -C "$1" worktree list --porcelain | awk -v RS= -F '\n' -v wanted="branch refs/heads/$2" '
+    {
+      matched = 0
+      stale = "ready"
+      for (i = 2; i <= NF; i++) {
+        if ($i == wanted) matched = 1
+        if ($i ~ /^prunable/) stale = "stale"
+      }
+      if (matched) {
+        print stale
+        print substr($1, 10)
+        exit
+      }
+    }'
+}
+
+describe_folder() {
+  local top
+  top="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)"
+  if [ "$top" != "$1" ]; then
+    echo "git worktree가 아니에요"
+    return
+  fi
+  local branch
+  branch="$(git -C "$1" branch --show-current)"
+  if [ -n "$branch" ]; then
+    echo "지금 브랜치는 ${branch}예요"
+  else
+    echo "지금 체크아웃한 브랜치가 없어요"
+  fi
+}
+
+enter_task_worktree() {
+  local task="$1"
+  local branch="ilgaemi/$task"
+
+  local listing root
+  listing="$(git worktree list --porcelain)" || fail "worktree 목록을 읽지 못했어요."
+  root="$(printf '%s\n' "$listing" | sed -n '1s/^worktree //p')"
+  [ "$(git -C "$root" rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] ||
+    fail "저장소의 주 worktree를 찾지 못했어요 (bare 저장소나 submodule은 지원하지 않아요): $root"
+
+  local found state="" folder=""
+  found="$(worktree_on_branch "$root" "$branch")"
+  if [ -n "$found" ]; then
+    state="${found%%$'\n'*}"
+    folder="${found#*$'\n'}"
+  fi
+  if [ "$state" = "stale" ]; then
+    git -C "$root" worktree remove "$folder" >&2 || fail "폴더가 없어진 worktree 등록을 지우지 못했어요: $folder"
+    folder=""
+  fi
+
+  if [ -n "$folder" ]; then
+    echo "기존 worktree를 써요: $folder ($branch)" >&2
+    case "$folder/" in
+      "$root"/*) ;;
+      *) echo "경고: 이 폴더는 프로젝트 루트 밖이라 일개미가 이 세션을 보지 못할 수 있어요: $root" >&2 ;;
+    esac
+  else
+    folder="$root/.worktrees/$task"
+    if [ -e "$folder" ] || [ -L "$folder" ]; then
+      fail "$folder 폴더가 이미 있는데 $branch 브랜치가 아니에요 ($(describe_folder "$folder")). 옮기거나 정리한 뒤 다시 시도해 주세요."
+    fi
+    if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+      git -C "$root" worktree add "$folder" "$branch" >&2 || fail "worktree를 만들지 못했어요: $folder"
+      echo "기존 $branch 브랜치로 worktree를 만들었어요: $folder" >&2
+    else
+      local start_name start_commit
+      start_name="$(git -C "$root" symbolic-ref --quiet refs/remotes/origin/HEAD)"
+      if [ -z "$start_name" ] || ! git -C "$root" rev-parse --verify --quiet "$start_name^{commit}" >/dev/null; then
+        start_name="$(git -C "$root" symbolic-ref --quiet HEAD || echo HEAD)"
+      fi
+      start_commit="$(git -C "$root" rev-parse --verify --quiet "$start_name^{commit}")" ||
+        fail "새 브랜치를 시작할 커밋이 없어요. 첫 커밋을 만든 뒤 다시 시도해 주세요."
+      git -C "$root" worktree add --no-track -b "$branch" "$folder" "$start_commit" >&2 ||
+        fail "worktree를 만들지 못했어요: $folder"
+      start_name="${start_name#refs/remotes/}"
+      echo "${start_name#refs/heads/}($(git -C "$root" rev-parse --short "$start_commit"))에서 $branch 브랜치와 worktree를 만들었어요: $folder" >&2
+    fi
+  fi
+
+  cd "$folder" || fail "폴더로 이동할 수 없어요: $folder"
+}
+
 start_task() {
   [ $# -ge 1 ] || fail "업무 ID가 필요해요: ilgaemi start T23"
   local task="$1"
   shift
   require_task_id "$task"
   command -v claude >/dev/null 2>&1 || fail "claude 명령을 찾을 수 없어요."
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    enter_task_worktree "$task"
+  else
+    echo "경고: git 저장소가 아니라서 업무 worktree 없이 지금 폴더에서 시작해요." >&2
+  fi
   ILGAEMI_TASK="$task" exec claude "$@"
 }
 

@@ -108,6 +108,8 @@ Ilgaemi is in early development and runs from source.
    cli/ilgaemi start T01
    ```
 
+   Run it anywhere inside the project's git repository. It prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Add `/.worktrees/` to your project's `.gitignore`. Outside a git repository, Claude starts in the current folder with a warning.
+
 The ant declares its progress from inside the session:
 
 | Command | What it does |

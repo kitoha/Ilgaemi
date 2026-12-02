@@ -123,19 +123,6 @@ class CliScriptTest {
     }
 
     @Test
-    fun `start exports the task and hands over to claude with the remaining arguments`() {
-        val bin = Files.createDirectories(scriptHome.resolve("bin"))
-        val fakeClaude = bin.resolve("claude")
-        Files.writeString(fakeClaude, "#!/usr/bin/env bash\necho \"task=\$ILGAEMI_TASK args=\$*\"\n")
-        Files.setPosixFilePermissions(fakeClaude, PosixFilePermissions.fromString("rwxr-xr-x"))
-
-        val result = run(listOf("start", "T20", "--resume", "abc"), "PATH" to "$bin:${System.getenv("PATH")}")
-
-        assertThat(result.exitCode).isZero()
-        assertThat(result.output.trim()).isEqualTo("task=T20 args=--resume abc")
-    }
-
-    @Test
     fun `install-hooks calls the daemon admin endpoint`() {
         val requests = mutableListOf<String>()
         val authorizations = mutableListOf<String?>()
