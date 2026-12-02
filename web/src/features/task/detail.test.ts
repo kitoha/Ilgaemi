@@ -93,30 +93,49 @@ describe('진행 기록', () => {
 })
 
 describe('기계 확인 줄', () => {
-  it('가장 최근 검증의 등급과 테스트 수를 말한다', () => {
+  const run = (id: string, kind: string, grade: string, testCount: number, startedAt: number) => ({
+    id,
+    kind,
+    grade,
+    treeHash: 'x',
+    exitCode: 0,
+    testCount,
+    startedAt,
+    finishedAt: startedAt + 1,
+  })
+  const unfinished = (id: string, kind: string) => ({ id, kind, grade: 'none', treeHash: 'x', exitCode: null, testCount: null, startedAt: 50, finishedAt: null })
+
+  it('나중에 돈 빠른 검증이 아니라 등급을 정한 전체 검증의 결과와 테스트 수를 말한다', () => {
     const line = machineLine(
       taskDetail({
-        verifications: [
-          { id: 'v2', kind: 'full', grade: 'verified', treeHash: 'x', exitCode: 0, testCount: 18, startedAt: 2, finishedAt: 3 },
-          { id: 'v1', kind: 'fast', grade: 'failed', treeHash: 'y', exitCode: 1, testCount: 17, startedAt: 0, finishedAt: 1 },
-        ],
+        grade: 'insufficient',
+        gradeVerificationId: 'v1',
+        verifications: [run('v2', 'fast', 'verified', 3, 20), run('v1', 'full', 'insufficient', 5, 10)],
       }),
     )
 
-    expect(line).toBe('검증됨 · 테스트 18개')
+    expect(line).toBe('근거 부족 · 테스트 5개')
   })
 
-  it('끝나지 않은 검증이 가장 최근이면 검증 중이라고 말한다', () => {
-    const line = machineLine(
-      taskDetail({
-        verifications: [
-          { id: 'v2', kind: 'full', grade: 'none', treeHash: 'x', exitCode: null, testCount: null, startedAt: 5, finishedAt: null },
-          { id: 'v1', kind: 'full', grade: 'insufficient', treeHash: 'y', exitCode: 0, testCount: 17, startedAt: 0, finishedAt: 1 },
-        ],
-      }),
-    )
+  it('빠른 검증만 있으면 전체 검증을 하지 않았다고 말한다', () => {
+    expect(machineLine(taskDetail({ grade: null, verifications: [run('v1', 'fast', 'verified', 3, 10)] }))).toBe('아직 전체 검증을 하지 않았어요')
+  })
+
+  it('전체 검증이 업무 폴더 밖에만 있으면 업무 폴더의 기록이 없다고 말한다', () => {
+    expect(machineLine(taskDetail({ grade: null, verifications: [run('v1', 'full', 'verified', 3, 10)] }))).toBe('업무 폴더의 전체 검증 기록이 없어요')
+  })
+
+  it('전체 검증이 끝나지 않았으면 검증 중이라고 말한다', () => {
+    const line = machineLine(taskDetail({ gradeVerificationId: 'v1', verifications: [unfinished('v2', 'full'), run('v1', 'full', 'insufficient', 17, 10)] }))
 
     expect(line).toBe('검증 중')
+  })
+
+  it('빠른 검증이 도는 것은 등급 줄을 바꾸지 않고 승인도 막지 않는다', () => {
+    const detail = taskDetail({ gradeVerificationId: 'v1', verifications: [unfinished('v2', 'fast'), run('v1', 'full', 'verified', 18, 10)] })
+
+    expect(machineLine(detail)).toBe('검증됨 · 테스트 18개')
+    expect(approvalGate(detail)).toMatchObject({ allowed: true, verifying: false })
   })
 
   it('검증이 없으면 없다고 말한다', () => {
