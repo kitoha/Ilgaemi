@@ -1,7 +1,6 @@
 package io.github.kitoha.ilgaemi.task.internal
 
-import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
-import io.github.kitoha.ilgaemi.task.TaskNotFoundException
+import io.github.kitoha.ilgaemi.git.Git
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.verify.BaseCommit
 import io.github.kitoha.ilgaemi.verify.ChangedFile
@@ -10,7 +9,6 @@ import io.github.kitoha.ilgaemi.verify.FileDiff
 import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.springframework.stereotype.Component
-import java.nio.file.Files
 import java.nio.file.Path
 
 data class TaskFileList(
@@ -25,7 +23,8 @@ data class TaskFileList(
 
 @Component
 class TaskFiles(
-    private val activeConfig: ActiveConfig,
+    private val workingDirectories: TaskWorkingDirectories,
+    private val git: Git,
     private val records: VerificationRecords,
     private val changedFiles: ChangedFiles,
 ) {
@@ -51,19 +50,16 @@ class TaskFiles(
     }
 
     private fun workplaceOf(projectId: String, taskId: TaskId): Workplace {
-        val history = records.forTask(projectId, taskId.value)
-        val latestFolder = history.asSequence()
-            .map { Path.of(it.repoPath) }
-            .firstOrNull { Files.isDirectory(it) }
-        val repository = latestFolder ?: projectRoot(projectId, taskId)
-        val verifiedTree = history
+        val folder = workingDirectories.find(projectId, taskId) ?: throw VerificationFolderNotFoundException.forChangedFiles(taskId)
+        val repository = worktreeRoot(folder)
+        val verifiedTree = records.forTask(projectId, taskId.value)
             .firstOrNull { it.grade == Grade.VERIFIED.code && Path.of(it.repoPath) == repository }
             ?.treeHash
         return Workplace(repository, verifiedTree)
     }
 
-    private fun projectRoot(projectId: String, taskId: TaskId): Path =
-        activeConfig.projects().firstOrNull { it.name == projectId }?.root ?: throw TaskNotFoundException(taskId, projectId)
+    private fun worktreeRoot(folder: Path): Path =
+        runCatching { Path.of(git.run(folder, listOf("rev-parse", "--show-toplevel"))).toRealPath() }.getOrDefault(folder)
 
     private class Workplace(val repository: Path, val verifiedTree: String?)
 }
