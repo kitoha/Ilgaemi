@@ -11,14 +11,27 @@ const scenario = loadScenario('task-detail')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
 const screenshotsDirectory = join(import.meta.dirname, '..', 'e2e-results', 'screenshots')
 
+const reviewTaskIds = ['T09', 'T10']
+
 let daemon: RunningDaemon
-let repository: string
 
 function currentTree(directory: string): string {
   const index = join(mkdtempSync(join(tmpdir(), 'ilgaemi-e2e-index-')), 'index')
   const environment = { ...process.env, GIT_INDEX_FILE: index }
   execFileSync('git', ['add', '-A'], { cwd: directory, env: environment, stdio: 'ignore' })
   return execFileSync('git', ['write-tree'], { cwd: directory, env: environment }).toString().trim()
+}
+
+function repositoryOf(taskId: string): string {
+  return join(daemon.projectRoot, `review-repo-${taskId}`)
+}
+
+function createTaskRepository(taskId: string): void {
+  const repository = repositoryOf(taskId)
+  mkdirSync(join(repository, 'src'), { recursive: true })
+  execFileSync('git', ['init', '--quiet', '--initial-branch', `ilgaemi/${taskId}`], { cwd: repository })
+  writeFileSync(join(repository, 'work.txt'), 'done')
+  copyFileSync(join(filesDir, 'SseStreamTest.kt'), join(repository, 'src', 'SseStreamTest.kt'))
 }
 
 function seedVerifiedRun(): void {
@@ -28,14 +41,12 @@ function seedVerifiedRun(): void {
       `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
        values (?, 'demo', ?, ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
   )
-  const tree = currentTree(repository)
-  for (const taskId of ['T09', 'T10']) {
-    insert.run(`e2e-${taskId}`, taskId, repository, tree)
-  }
   const insertSession = database.prepare(
     `insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) values (?, 'demo', ?, ?, 'ended', 1000, 2000)`,
   )
-  for (const taskId of ['T09', 'T10']) {
+  for (const taskId of reviewTaskIds) {
+    const repository = repositoryOf(taskId)
+    insert.run(`e2e-${taskId}`, taskId, repository, currentTree(repository))
     insertSession.run(`e2e-session-${taskId}`, taskId, repository)
   }
   database.close()
@@ -57,12 +68,7 @@ function writeDocument(id: string, frontmatter: string[], documentFile: string):
 
 test.beforeAll(async () => {
   daemon = await startDaemon(scenario, { logDirectory: resultsDirectory })
-  repository = join(daemon.projectRoot, 'review-repo')
-  mkdirSync(repository, { recursive: true })
-  execFileSync('git', ['init', '--quiet'], { cwd: repository })
-  writeFileSync(join(repository, 'work.txt'), 'done')
-  mkdirSync(join(repository, 'src'), { recursive: true })
-  copyFileSync(join(filesDir, 'SseStreamTest.kt'), join(repository, 'src', 'SseStreamTest.kt'))
+  reviewTaskIds.forEach(createTaskRepository)
   seedVerifiedRun()
 })
 
@@ -156,7 +162,7 @@ test('변경 파일을 펼칠 때만 diff를 읽고 건너뛰기 표식이 추�
 
 test('검증한 뒤 파일이 바뀌면 승인을 끄고 검증 뒤 바뀜을 표시하며 다시 검증을 시작할 수 있다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1700 })
-  writeFileSync(join(repository, 'work.txt'), 'changed after verification')
+  writeFileSync(join(repositoryOf('T10'), 'work.txt'), 'changed after verification')
   await page.goto(await daemon.openUrl('/projects/demo/tasks/T10'))
 
   await expect(page.getByRole('button', { name: '승인' })).toBeDisabled()
