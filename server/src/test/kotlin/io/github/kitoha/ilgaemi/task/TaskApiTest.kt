@@ -546,9 +546,36 @@ class TaskApiTest {
     }
 
     @Test
+    fun `a tree put back to an earlier pass is told to reject or change files instead of verifying again`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "two")
+        insertVerification("v2", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 2, testCount = 3)
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        assertApprovalBlocked(REVERTED)
+    }
+
+    @Test
+    fun `a tree put back to an earlier pass after a failed run gets the same advice`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "two")
+        insertVerification("v2", repo, verificationRecords.currentTree(repo)!!, "failed", startedAt = 2, exitCode = 1)
+
+        assertApprovalBlocked("검증이 실패해서 승인할 수 없어요.")
+
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        assertApprovalBlocked(REVERTED)
+    }
+
+    @Test
     fun `a drop in the test count can be approved only on the tree that was checked`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
         val repo = taskRepository("T20")
+        Files.writeString(repo.resolve("a.txt"), "zero")
+        insertVerification("v0", repo, verificationRecords.currentTree(repo)!!, "verified", startedAt = 0)
         Files.writeString(repo.resolve("a.txt"), "one")
         insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 1, testCount = 3)
         Files.writeString(repo.resolve("a.txt"), "two")
@@ -557,7 +584,10 @@ class TaskApiTest {
 
         Files.writeString(repo.resolve("a.txt"), "one")
 
-        val approval = getJson("/api/tasks/T20")["task"]["approval"]
+        val detail = getJson("/api/tasks/T20")
+        assertThat(detail["tree"]["verified"].stringValue()).isEqualTo(verificationRecords.currentTree(repo))
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+        val approval = detail["task"]["approval"]
         assertThat(approval["blockedReason"].isNull).isTrue()
         assertThat(approval["newTestBaseline"].intValue()).isEqualTo(3)
         assertThat(postJson("/api/tasks/T20/approve", "").statusCode()).isEqualTo(200)
@@ -685,6 +715,7 @@ class TaskApiTest {
     private fun docOf(vault: Path, id: String): Path = vault.resolve("업무/$id-업무.md")
 
     companion object {
+        private const val REVERTED = "예전에 통과한 상태로 되돌려서 다시 검증해도 새 기록이 남지 않아요. 반려하거나 파일을 바꾼 뒤 다시 검증해 주세요."
         private val scratch: Path = Files.createTempDirectory("ilgaemi-task-api-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val alphaVault: Path = Files.createDirectories(scratch.resolve("alpha/vault"))
