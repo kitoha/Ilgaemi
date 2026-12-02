@@ -152,7 +152,7 @@ class TaskReader(
     }
 
     private fun approvalOf(evidence: Evidence, comparison: TreeComparison?): Approval =
-        ApprovalRules.judge(evidence.verifying, evidence.folderProblem, evidence.gradeRecord) {
+        ApprovalRules.judge(evidence.verifying, evidence.folderProblem, evidence.gradeRecord, evidence.passedTrees) {
             evidence.gradeRecord?.let { record ->
                 comparison?.current?.takeIf { record.grade == Grade.VERIFIED.code }
                     ?: verifications.currentTree(Path.of(record.repoPath))
@@ -160,9 +160,9 @@ class TaskReader(
         }
 
     private fun treeComparison(evidence: Evidence): TreeComparison {
-        val lastVerified = evidence.fullRecords.firstOrNull { it.grade == Grade.VERIFIED.code }
-        val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
-        return TreeComparison(verified = lastVerified?.treeHash, current = current, folderProblem = evidence.folderProblem)
+        val baseline = evidence.comparisonBaseline
+        val current = baseline?.let { verifications.currentTree(Path.of(it.repoPath)) }
+        return TreeComparison(verified = baseline?.treeHash, current = current, folderProblem = evidence.folderProblem)
     }
 
     private class Evidence(records: List<VerificationRecord>, val verifying: Boolean, val folderProblem: String? = null) {
@@ -170,6 +170,12 @@ class TaskReader(
         val fullRecords: List<VerificationRecord> = records.filter { it.kind == VerificationKind.FULL.code }
 
         val gradeRecord: VerificationRecord? = fullRecords.firstOrNull { it.finishedAt != null }
+
+        private val passedRecords = fullRecords.filter { it.grade == Grade.VERIFIED.code }
+
+        val passedTrees: Set<String> = passedRecords.map { it.treeHash }.toSet()
+
+        val comparisonBaseline: VerificationRecord? = gradeRecord?.takeIf { it.testCountDecreased } ?: passedRecords.firstOrNull()
     }
 
     override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {
