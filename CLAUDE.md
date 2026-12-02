@@ -91,7 +91,7 @@ M1 관찰 · 크기 M
   - 웹 단위 테스트: `web/src/test/fixtures/*.md` 등, Vite `?raw` import로 읽는다
   - 서버 테스트: `server/src/test/resources/<주제>/*` (업무 문서는 `vault/`, 훅 페이로드는 `hooks/`). 업무 문서는 `TaskFixtures`(`server/src/test`)로 읽고 만든다
 - 같은 문서·객체를 여러 테스트가 쓰면 한 곳에 둔다. 객체를 만드는 도우미도 파일마다 복사하지 않고 공용 모듈 하나(`web/src/test/` 아래)에서 가져온다.
-- 예외: 그 테스트가 확인하려는 대상 자체인 한두 줄짜리 입력(깨진 frontmatter 한 줄 등)은 테스트 안에 그대로 둔다. 입력과 기대값을 한눈에 봐야 하기 때문이다.
+- 예외: 그 테스트가 확인하려는 대상인 짧은 입력(깨진 frontmatter 한 줄, 기록 형식 검사에 넣는 몇 줄 등)은 테스트 안에 그대로 둔다. 입력과 기대값을 한눈에 봐야 하기 때문이다.
 
 ## Pull Request
 

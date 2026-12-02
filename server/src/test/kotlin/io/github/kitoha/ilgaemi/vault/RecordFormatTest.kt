@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -11,22 +12,7 @@ class RecordFormatTest {
 
     @Test
     fun `a record with problem, solution and a confirmation line passes`() {
-        val result = check(
-            "# 기록 형식 검사",
-            "",
-            "## 문제",
-            "- 퇴근 기록이 빠지면 흐름을 놓친다",
-            "",
-            "## 완료 기준",
-            "- [x] 검사",
-            "",
-            "## 해결",
-            "- 본문 절을 읽어 검사함 · 커밋 a1b2c3d",
-            "- 확인: ./gradlew test --tests '*RecordFormatTest' 통과",
-            "",
-            "## 다음",
-            "- [ ] Stop 관문에 연결",
-        )
+        val result = RecordFormat.check(document(TaskFixtures.document("complete-record")))
 
         assertThat(result.passed).isTrue()
         assertThat(result.missing).isEmpty()
