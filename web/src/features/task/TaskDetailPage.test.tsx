@@ -261,9 +261,11 @@ describe('검증 기록과 변경 파일', () => {
   }
 
   let verifyResponse: Response
+  let filesResponse: () => Response
 
   beforeEach(() => {
     verifyResponse = new Response(null, { status: 202 })
+    filesResponse = () => new Response(JSON.stringify(fileList))
   })
 
   function serveWithFiles(initial: TaskDetail, requests: string[]) {
@@ -277,7 +279,7 @@ describe('검증 기록과 변경 파일', () => {
           return Promise.resolve(new Response(JSON.stringify({ path: 'x', text: diffText, truncated: false })))
         }
         if (url.startsWith('/api/tasks/T09/files')) {
-          return Promise.resolve(new Response(JSON.stringify(fileList)))
+          return Promise.resolve(filesResponse())
         }
         if (url.startsWith('/api/tasks/T09/verify')) {
           return Promise.resolve(verifyResponse)
@@ -343,6 +345,22 @@ describe('검증 기록과 변경 파일', () => {
     await user.click(within(card).getByRole('button', { name: /SseHub\.kt/ }))
     expect(await within(card).findByRole('group', { name: /SseHub\.kt 변경 내용/ })).toBeInTheDocument()
     expect(requests.some((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt'))).toBe(true)
+  })
+
+  it('변경 파일을 볼 작업 폴더가 없으면 파일 목록 대신 서버가 준 이유를 보인다', async () => {
+    const reason = '이 업무의 변경 파일을 볼 작업 폴더를 찾지 못했어요.'
+    filesResponse = () =>
+      new Response(JSON.stringify({ type: '/problems/verification-folder-not-found', detail: reason }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      })
+    serveWithFiles(detail(), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '변경 파일' })
+    expect(await within(card).findByRole('alert')).toHaveTextContent(reason)
+    expect(within(card).queryByRole('listitem')).not.toBeInTheDocument()
+    expect(within(card).queryByText('변경된 파일이 없어요.')).not.toBeInTheDocument()
   })
 
   it('diff에 건너뛰기 표식이 추가됐으면 경고하고 그 줄 보기로 파일을 펼친다', async () => {
