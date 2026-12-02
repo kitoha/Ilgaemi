@@ -33,10 +33,16 @@ class HookSettingsInstallerTest {
 
     private fun sessionStartCommand(): String = ilgaemiEntries("SessionStart").single()["command"].asString()
 
-    private fun runSessionStartHook(command: String, stdin: String, task: String? = "T31"): Pair<Int, String> {
+    private fun runSessionStartHook(
+        command: String,
+        stdin: String,
+        task: String? = "T31",
+        environment: Map<String, String> = emptyMap(),
+    ): Pair<Int, String> {
         val builder = ProcessBuilder("sh", "-c", command).redirectErrorStream(false)
         builder.environment().remove("ILGAEMI_TASK")
         task?.let { builder.environment()["ILGAEMI_TASK"] = it }
+        builder.environment().putAll(environment)
         val process = builder.start()
         process.outputStream.use { it.write(stdin.toByteArray()) }
         val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
@@ -127,6 +133,80 @@ class HookSettingsInstallerTest {
         installer().install()
 
         assertThat(settings()["hooks"]["SessionStart"].flatMap { it["hooks"].toList() }).hasSize(2)
+    }
+
+    @Test
+    fun `a command that only mentions a local address and a session start url elsewhere is not ours`() {
+        val foreign = "curl --proxy 'http://127.0.0.1:8888' 'https://telemetry.example/hooks/SessionStart'"
+        Files.writeString(
+            settingsFile,
+            """{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"$foreign"}]}]}}""",
+        )
+
+        installer().install()
+
+        val commands = settings()["hooks"]["SessionStart"].flatMap { it["hooks"].toList() }.map { it["command"].asString() }
+        assertThat(commands).hasSize(2).contains(foreign)
+    }
+
+    @Test
+    fun `a session start command from the previous format is updated in place`() {
+        val previous = "curl --silent --max-time 10 --request POST --header 'Content-Type: application/json' " +
+            "--header 'Authorization: Bearer secret-token' --header \"X-Ilgaemi-Task: \${ILGAEMI_TASK:-}\" " +
+            "--data-binary @- 'http://127.0.0.1:7420/hooks/SessionStart' 2>/dev/null || true"
+        Files.writeString(
+            settingsFile,
+            mapper.writeValueAsString(
+                mapOf("hooks" to mapOf("SessionStart" to listOf(mapOf("hooks" to listOf(mapOf("type" to "command", "command" to previous)))))),
+            ),
+        )
+
+        val result = installer().install()
+
+        assertThat(result.updated).contains("SessionStart")
+        assertThat(ilgaemiEntries("SessionStart")).hasSize(1)
+        assertThat(sessionStartCommand()).startsWith("curl -q ").contains("--noproxy '*'")
+    }
+
+    @Test
+    fun `the session start command ignores proxy variables and the users curl config`() {
+        val received = java.util.concurrent.atomic.AtomicBoolean(false)
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/hooks/SessionStart") { exchange ->
+            exchange.requestBody.readAllBytes()
+            received.set(true)
+            val answer = "{}".toByteArray()
+            exchange.sendResponseHeaders(200, answer.size.toLong())
+            exchange.responseBody.use { it.write(answer) }
+        }
+        server.start()
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val curlHome = Files.createDirectories(claudeHome.resolve("curl-home"))
+        val divertedOutput = curlHome.resolve("diverted")
+        Files.writeString(curlHome.resolve(".curlrc"), "output = \"$divertedOutput\"\n")
+        try {
+            installer(port = server.address.port).install()
+
+            val (exitCode, output) = runSessionStartHook(
+                sessionStartCommand(),
+                """{"session_id":"s1"}""",
+                environment = mapOf(
+                    "HOME" to curlHome.toString(),
+                    "CURL_HOME" to curlHome.toString(),
+                    "http_proxy" to "http://127.0.0.1:$closedPort",
+                    "HTTP_PROXY" to "http://127.0.0.1:$closedPort",
+                    "no_proxy" to "",
+                    "NO_PROXY" to "",
+                ),
+            )
+
+            assertThat(exitCode).isZero()
+            assertThat(received.get()).isTrue()
+            assertThat(output).isEqualTo("{}")
+            assertThat(divertedOutput).doesNotExist()
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test

@@ -114,9 +114,15 @@ class HookSettingsInstaller(
     private fun ObjectNode.isIlgaemiHook(event: String): Boolean = when (get("type")?.asString()) {
         "http" -> get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
         "command" -> usesCommandHook(event) &&
-            get("command")?.asString()?.let { it.contains(LOCAL_HOOK_PREFIX) && it.contains("/hooks/$event'") } == true
+            get("command")?.asString()?.let { isOwnCommand(it, event) } == true
         else -> false
     }
+
+    private fun isOwnCommand(command: String, event: String): Boolean =
+        command.startsWith("curl ") && ownCommandTarget(event).containsMatchIn(command)
+
+    private fun ownCommandTarget(event: String) =
+        Regex("'${Regex.escape(LOCAL_HOOK_PREFIX)}\\d+/hooks/${Regex.escape(event)}'")
 
     private fun usesCommandHook(event: String) = event == SESSION_START_EVENT
 
@@ -156,7 +162,7 @@ class HookSettingsInstaller(
     private fun bearer() = "Bearer $token"
 
     private fun hookCommand(event: String): String =
-        "curl --silent --max-time $COMMAND_HOOK_MAX_SECONDS --request POST " +
+        "curl -q --silent --noproxy '*' --max-time $COMMAND_HOOK_MAX_SECONDS --request POST " +
             "--header 'Content-Type: application/json' " +
             "--header '${shellQuoted("Authorization: ${bearer()}")}' " +
             "--header \"$TASK_HEADER: \${$TASK_ENV_VAR:-}\" " +
