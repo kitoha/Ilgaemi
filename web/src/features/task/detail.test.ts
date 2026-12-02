@@ -26,6 +26,15 @@ describe('승인 조건', () => {
     expect(gate.reason).toContain(expected)
   })
 
+  it('업무 폴더를 못 정했으면 서버가 준 이유로 막는다', () => {
+    const folderProblem = '이 업무의 승인 근거를 확인할 작업 폴더를 찾지 못했어요.'
+
+    const gate = approvalGate(taskDetail({ grade: null, tree: { verified: null, current: null, same: false, folderProblem } }))
+
+    expect(gate.allowed).toBe(false)
+    expect(gate.reason).toBe(folderProblem)
+  })
+
   it('근거 부족 이유는 실제 등급과 같은 말이다', () => {
     expect(approvalGate(taskDetail({ grade: 'insufficient' })).reason).toBe('근거 부족이라 승인할 수 없어요.')
   })

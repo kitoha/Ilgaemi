@@ -131,6 +131,24 @@ class TaskVerifyApiTest {
     }
 
     @Test
+    @OptIn(kotlin.io.path.ExperimentalPathApi::class)
+    fun `a locked worktree replaced by an empty folder does not verify the main checkout`() {
+        writeTask("T20", "리뷰 대기")
+        val worktree = project.resolve(".worktrees/T20")
+        git("worktree", "add", "-q", "-b", "ilgaemi/T20", worktree.toString())
+        git("worktree", "lock", worktree.toString())
+        try {
+            worktree.deleteRecursively()
+            Files.createDirectories(worktree)
+
+            assertRefused(postVerify("T20"), "T20", "ilgaemi/T20")
+        } finally {
+            git("worktree", "unlock", worktree.toString())
+            worktree.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `done is refused while the task stays in progress when no folder to verify exists`() {
         writeTask("T20", "진행 중")
 

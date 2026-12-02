@@ -567,6 +567,7 @@ export interface components {
         };
         TreeComparison: {
             current?: string | null;
+            folderProblem?: string | null;
             same: boolean;
             verified?: string | null;
         };
