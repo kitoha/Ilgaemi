@@ -58,7 +58,7 @@ class TaskFilesApiTest {
         Files.writeString(alphaRoot.resolve("same.txt"), "same\n")
         commit(alphaRoot, "init")
         base = git(alphaRoot, "rev-parse", "HEAD")
-        git(alphaRoot, "switch", "-q", "-c", "task/t20")
+        git(alphaRoot, "switch", "-q", "-c", "ilgaemi/T20")
         Files.writeString(alphaRoot.resolve("task.txt"), "task\n")
         commit(alphaRoot, "task work")
         Files.writeString(alphaRoot.resolve("a.txt"), "one\nTWO\n")
@@ -87,6 +87,7 @@ class TaskFilesApiTest {
 
     @Test
     fun `without a linked session or a task worktree the main checkout is not shown as the task's changes`() {
+        git(alphaRoot, "switch", "-q", "-c", "other")
         insertVerification("old", alphaRoot, verificationRecords.currentTree(alphaRoot)!!, "verified", startedAt = 1)
 
         listOf("/api/tasks/T20/files", "/api/tasks/T20/files/diff?path=a.txt").forEach { path ->
@@ -111,6 +112,8 @@ class TaskFilesApiTest {
 
     @Test
     fun `the worktree on the task branch is used and files changed after its verification are marked`() {
+        git(alphaRoot, "switch", "-q", "-c", "other")
+        git(alphaRoot, "branch", "-q", "-D", "ilgaemi/T20")
         val worktree = scratch.resolve("worktree-${System.nanoTime()}")
         git(alphaRoot, "worktree", "add", "-q", "-b", "ilgaemi/T20", worktree.toString(), base)
         val realWorktree = worktree.toRealPath()
@@ -127,6 +130,17 @@ class TaskFilesApiTest {
         assertThat(files["verifiedTree"].stringValue()).isEqualTo(verifiedTree)
         val marks = files["files"].items().associate { it["path"].stringValue() to it["changedAfterVerification"].booleanValue() }
         assertThat(marks).containsExactlyInAnyOrderEntriesOf(mapOf("verified.txt" to false, "later.txt" to true))
+    }
+
+    @Test
+    fun `a session folder on main shows the reason instead of main's changes`() {
+        git(alphaRoot, "switch", "-q", "main")
+        linkSession("T20", alphaRoot)
+
+        val response = get("/api/tasks/T20/files")
+
+        assertProblem(response, 409, "/problems/verification-folder-not-found")
+        assertThat(json(response)["detail"].stringValue()).contains("작업 폴더가 ilgaemi/T20 브랜치가 아니에요", "지금 브랜치 main")
     }
 
     @Test
