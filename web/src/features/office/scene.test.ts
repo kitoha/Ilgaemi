@@ -1,45 +1,24 @@
 import type { InboxTask } from '../home/inbox'
+import { localTime, sessionAt } from '../../test/sessions'
 import type { SessionSummary } from '../sessions/types'
 import type { RoleCharacter } from '../characters/roleCharacters'
 import { spriteFor } from './characters'
 import { officeLayout } from './layout'
 import { isMoving, phaseOf, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
 
-function localTime(day: number, hour: number, minute: number): string {
-  return new Date(2026, 11, day, hour, minute).toISOString()
-}
-
 const now = new Date(2026, 11, 2, 10, 0)
-
-function session(overrides: Partial<SessionSummary>): SessionSummary {
-  return {
-    id: 's1',
-    projectId: 'p1',
-    state: 'active',
-    taskId: null,
-    taskTitle: null,
-    role: '백엔드',
-    branch: null,
-    startedAt: localTime(2, 9, 0),
-    lastEventAt: localTime(2, 9, 30),
-    endedAt: null,
-    elapsedMillis: 0,
-    lastTool: null,
-    filesEditedWithoutTask: 0,
-    ...overrides,
-  }
-}
+const session = (overrides: Partial<SessionSummary> = {}): SessionSummary => sessionAt(now, overrides)
 
 function inboxTask(overrides: Partial<InboxTask>): InboxTask {
-  return { projectId: 'p1', id: 'T09', title: 't', state: '질문 있음', role: null, docPath: 'd', deps: [], ...overrides } as InboxTask
+  return { projectId: 'ilgaemi', id: 'T09', title: 't', state: '질문 있음', role: null, docPath: 'd', deps: [], ...overrides } as InboxTask
 }
 
-const projects = ['p1', 'p2']
+const projects = ['ilgaemi', 'p2']
 
 describe('세션 배치', () => {
   it('일하는 세션은 프로젝트의 업무 공간에, 오늘 끝난 세션은 휴게실에 앉는다', () => {
     const placements = placeSessions(
-      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: localTime(2, 8, 0) })],
+      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: localTime(2, 9, 30) })],
       [],
       projects,
       officeLayout,
@@ -55,7 +34,7 @@ describe('세션 배치', () => {
 
   it('같은 방의 세션은 시작 순서대로 다른 자리를 차지한다', () => {
     const placements = placeSessions(
-      [session({ id: 'late', startedAt: localTime(2, 9, 30) }), session({ id: 'early' })],
+      [session({ id: 'late', startedAt: localTime(2, 9, 30) }), session({ id: 'early', startedAt: localTime(2, 9, 0) })],
       [],
       projects,
       officeLayout,
@@ -68,7 +47,7 @@ describe('세션 배치', () => {
 
   it('어제 끝난 세션과 방이 없는 프로젝트의 세션은 그리지 않는다', () => {
     const placements = placeSessions(
-      [session({ id: 'old', state: 'ended', endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
+      [session({ id: 'old', state: 'ended', startedAt: localTime(1, 19, 0), lastEventAt: localTime(1, 20, 0), endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
       [],
       projects,
       officeLayout,
@@ -134,7 +113,7 @@ describe('캐릭터', () => {
   })
 
   it('저장된 대응이 없거나 역할이 없으면 고양이로 그린다', () => {
-    const placements = placeSessions([session({ id: 'a', role: '문서' }), session({ id: 'b', role: null })], [], ['p1'], officeLayout, now, [])
+    const placements = placeSessions([session({ id: 'a', role: '문서' }), session({ id: 'b', role: null })], [], ['ilgaemi'], officeLayout, now, [])
 
     expect(placements.map((placement) => placement.character)).toEqual(['cat', 'cat'])
   })
@@ -167,7 +146,7 @@ describe('이동', () => {
   const [workspace, , , lounge] = officeLayout.rooms
 
   it('새 세션은 방 입구에서 나타나 자리까지 걸어간다', () => {
-    const placements = placeSessions([session({})], [], projects, officeLayout, now)
+    const placements = placeSessions([session({ id: 's1' })], [], projects, officeLayout, now)
     const [actor] = reconcileActors([], placements, officeLayout, false)
 
     expect(actor && isMoving(actor)).toBe(true)
@@ -180,7 +159,7 @@ describe('이동', () => {
   })
 
   it('움직임을 줄이는 설정이면 바로 자리에 앉는다', () => {
-    const placements = placeSessions([session({})], [], projects, officeLayout, now)
+    const placements = placeSessions([session({ id: 's1' })], [], projects, officeLayout, now)
     const [actor] = reconcileActors([], placements, officeLayout, true)
 
     expect(actor && isMoving(actor)).toBe(false)
@@ -188,9 +167,9 @@ describe('이동', () => {
   })
 
   it('퇴근하면 책상에서 복도를 지나 휴게실 자리로 걸어간다', () => {
-    const working = placeSessions([session({})], [], projects, officeLayout, now)
+    const working = placeSessions([session({ id: 's1' })], [], projects, officeLayout, now)
     const [sitting] = reconcileActors([], working, officeLayout, true)
-    const ended = placeSessions([session({ state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
+    const ended = placeSessions([session({ id: 's1', state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
 
     const [leaving] = reconcileActors([sitting as Actor], ended, officeLayout, false)
 
@@ -217,9 +196,9 @@ describe('이동', () => {
   })
 
   it('얼린 프로젝트의 세션은 새 목적지로 움직이지 않는다', () => {
-    const working = placeSessions([session({})], [], projects, officeLayout, now)
+    const working = placeSessions([session({ id: 's1' })], [], projects, officeLayout, now)
     const [sitting] = reconcileActors([], working, officeLayout, true)
-    const ended = placeSessions([session({ state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
+    const ended = placeSessions([session({ id: 's1', state: 'ended', endedAt: localTime(2, 9, 50) })], [], projects, officeLayout, now)
 
     const [held] = reconcileActors([sitting as Actor], ended, officeLayout, false, new Set(['s1']))
 

@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/react'
 import { createQueryClient } from '../../api/queryClient'
+import { session } from '../../test/sessions'
 import { OfficePage } from './OfficePage'
 
 vi.mock('./atlas', () => ({ loadOfficeAssets: () => new Promise(() => {}) }))
@@ -55,21 +56,12 @@ describe('라이브 오피스 화면', () => {
     expect(await screen.findByText(/등록된 프로젝트가 없어요/)).toBeInTheDocument()
   })
 
-  const working = {
+  const working = session({
     id: 's1',
-    projectId: 'ilgaemi',
-    state: 'active',
     taskId: 'T09',
     taskTitle: 'hooks 수신',
-    role: '백엔드',
-    branch: null,
-    startedAt: new Date().toISOString(),
-    lastEventAt: new Date().toISOString(),
-    endedAt: null,
-    elapsedMillis: 0,
     lastTool: { tool: 'Read', target: '/repo/README.md', at: new Date().toISOString() },
-    filesEditedWithoutTask: 0,
-  }
+  })
 
   it('일하는 세션의 말풍선에 마지막 도구와 업무를 보이고 카드에 일하는 수를 보인다', async () => {
     renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working])
