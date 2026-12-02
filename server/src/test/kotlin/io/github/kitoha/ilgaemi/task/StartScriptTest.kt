@@ -363,6 +363,60 @@ class StartScriptTest {
         assertThat(result.output).contains(taskFolder.toString(), "폴더는 만들어졌", "post-checkout")
         assertThat(record).doesNotExist()
         assertThat(branchOf(taskFolder)).isEqualTo("ilgaemi/T20")
+        assertThat(git(root, "status", "--porcelain")).isEmpty()
+    }
+
+    @Test
+    fun `a task worktrees link leading outside the project root is refused`() {
+        val outside = Files.createDirectory(scratch.resolve("outside"))
+        Files.createSymbolicLink(root.resolve(".worktrees"), outside)
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(outside.toString(), "프로젝트 루트 밖", root.toString())
+        assertThat(record).doesNotExist()
+        assertThat(outside).isEmptyDirectory()
+        assertThat(git(root, "branch", "--list", "ilgaemi/T20")).isEmpty()
+    }
+
+    @Test
+    fun `a task worktrees link that points nowhere is refused`() {
+        val missing = scratch.resolve("missing")
+        Files.createSymbolicLink(root.resolve(".worktrees"), missing)
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(root.resolve(".worktrees").toString(), "폴더로 열 수 없")
+        assertThat(record).doesNotExist()
+        assertThat(missing).doesNotExist()
+        assertThat(git(root, "branch", "--list", "ilgaemi/T20")).isEmpty()
+    }
+
+    @Test
+    fun `an exported CDPATH does not move the exclude file`() {
+        val elsewhere = Files.createDirectories(scratch.resolve("elsewhere/.git")).parent
+        extraEnvironment["CDPATH"] = "$elsewhere:."
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(root.resolve(".git/info/exclude"))).contains("/.worktrees/")
+        assertThat(git(root, "status", "--porcelain")).isEmpty()
+        assertThat(elsewhere.toFile().list()).containsExactly(".git")
+    }
+
+    @Test
+    fun `a ceiling that hides the repository is named in the failure`() {
+        val subfolder = Files.createDirectory(root.resolve("src"))
+        extraEnvironment["GIT_CEILING_DIRECTORIES"] = root.toString()
+
+        val result = start(subfolder)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains("git이 저장소를 읽지 못", "GIT_CEILING_DIRECTORIES")
+        assertThat(record).doesNotExist()
     }
 
     @Test

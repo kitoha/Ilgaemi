@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+unset CDPATH
 
 home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
 host="127.0.0.1"
@@ -187,11 +188,28 @@ exclude_task_worktrees() {
 }
 
 fail_worktree_add() {
-  if [ "$(git -C "$1" symbolic-ref --quiet HEAD 2>/dev/null)" = "refs/heads/$2" ]; then
-    fail "폴더는 만들어졌는데 git이 실패를 알렸어요 (post-checkout 훅 등): $1
+  local root="$1" task="$2" folder="$3"
+  if [ "$(git -C "$folder" symbolic-ref --quiet HEAD 2>/dev/null)" = "refs/heads/ilgaemi/$task" ]; then
+    exclude_task_worktrees "$root" "$task"
+    fail "폴더는 만들어졌는데 git이 실패를 알렸어요 (post-checkout 훅 등): $folder
 폴더 내용을 확인한 뒤 다시 start하면 이 폴더를 써요."
   fi
-  fail "worktree를 만들지 못했어요: $1"
+  fail "worktree를 만들지 못했어요: $folder"
+}
+
+require_worktrees_inside_root() {
+  local root="$1"
+  local worktrees="$root/.worktrees"
+  [ -e "$worktrees" ] || [ -L "$worktrees" ] || return 0
+  local resolved
+  resolved="$(cd "$worktrees" 2>/dev/null && pwd -P)" ||
+    fail "$worktrees 를 폴더로 열 수 없어요. 옮기거나 정리한 뒤 다시 시도해 주세요."
+  case "$resolved/" in
+    "$root"/*) ;;
+    *) fail "$worktrees 가 프로젝트 루트 밖을 가리켜서 일개미가 세션을 볼 수 없어요: $resolved
+프로젝트 루트: $root
+링크를 정리한 뒤 다시 시도해 주세요." ;;
+  esac
 }
 
 clear_repository_variables() {
@@ -263,12 +281,13 @@ enter_task_worktree() {
     esac
     echo "기존 worktree를 써요: $folder ($branch)" >&2
   else
+    require_worktrees_inside_root "$root"
     folder="$root/.worktrees/$task"
     if [ -e "$folder" ] || [ -L "$folder" ]; then
       fail "$folder 폴더가 이미 있는데 $branch 브랜치가 아니에요 ($(describe_folder "$folder")). 옮기거나 정리한 뒤 다시 시도해 주세요."
     fi
     if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
-      LC_ALL=C git -C "$root" worktree add "$folder" "$branch" >&2 || fail_worktree_add "$folder" "$branch"
+      LC_ALL=C git -C "$root" worktree add "$folder" "$branch" >&2 || fail_worktree_add "$root" "$task" "$folder"
       echo "기존 $branch 브랜치로 worktree를 만들었어요: $folder" >&2
     else
       local start_name start_commit
@@ -279,7 +298,7 @@ enter_task_worktree() {
       start_commit="$(git -C "$root" rev-parse --verify --quiet "$start_name^{commit}")" ||
         fail "새 브랜치를 시작할 커밋이 없어요. 첫 커밋을 만든 뒤 다시 시도해 주세요."
       LC_ALL=C git -C "$root" worktree add --no-track -b "$branch" "$folder" "$start_commit" >&2 ||
-        fail_worktree_add "$folder" "$branch"
+        fail_worktree_add "$root" "$task" "$folder"
       start_name="${start_name#refs/remotes/}"
       echo "${start_name#refs/heads/}($(git -C "$root" rev-parse --short "$start_commit"))에서 $branch 브랜치와 worktree를 만들었어요: $folder" >&2
     fi
@@ -287,6 +306,11 @@ enter_task_worktree() {
 
   exclude_task_worktrees "$root" "$task"
   cd "$folder" || fail "폴더로 이동할 수 없어요: $folder"
+}
+
+ceiling_hint() {
+  [ -n "${GIT_CEILING_DIRECTORIES:-}" ] || return 0
+  printf '\nGIT_CEILING_DIRECTORIES 설정 때문에 위 폴더의 저장소를 못 찾았을 수 있어요: %s' "$GIT_CEILING_DIRECTORIES"
 }
 
 start_task() {
@@ -301,7 +325,7 @@ start_task() {
     enter_task_worktree "$task"
   elif repository="$(folder_with_git_entry)"; then
     fail "git이 저장소를 읽지 못해서 시작하지 않아요: $repository
-$git_error"
+$git_error$(ceiling_hint)"
   else
     echo "경고: git 저장소가 아니라서 업무 worktree 없이 지금 폴더에서 시작해요." >&2
   fi
