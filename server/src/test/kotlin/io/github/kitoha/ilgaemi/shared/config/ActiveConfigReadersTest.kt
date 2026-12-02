@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.shared.config
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.internal.VaultWatcher
@@ -126,7 +127,7 @@ class ActiveConfigReadersTest {
             val tasks = Files.createDirectories(root.resolve("vault/업무"))
             Files.writeString(
                 tasks.resolve("$id-sample.md"),
-                "---\nid: $id\nschema: 1\nstate: 할 일\nrole: 백엔드\ndeps: []\n---\n\n# $id sample\n",
+                TaskFixtures.task(id),
             )
             return root
         }

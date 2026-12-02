@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.ingest
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -221,7 +222,7 @@ class PreToolUseGuardTest {
     private fun writeTask(id: String, state: String) {
         Files.writeString(
             vault.resolve("업무/$id-업무.md"),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n",
+            TaskFixtures.task(id, state),
         )
     }
 

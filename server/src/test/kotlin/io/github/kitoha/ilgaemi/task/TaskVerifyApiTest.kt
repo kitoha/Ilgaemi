@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
 import org.assertj.core.api.Assertions.assertThat
@@ -156,7 +157,7 @@ class TaskVerifyApiTest {
     private fun writeTask(id: String, state: String) {
         Files.writeString(
             docOf(id),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n",
+            TaskFixtures.task(id, state),
         )
     }
 

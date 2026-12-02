@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
@@ -21,10 +22,10 @@ class VaultWatcherScheduleTest {
     @Test
     fun `a running daemon picks up human edits on its own`() {
         val doc = vault.resolve("업무/T20-업무.md")
-        Files.writeString(doc, "---\nid: T20\nschema: 1\nstate: 할 일\n---\n\n# 감시\n")
+        Files.writeString(doc, TaskFixtures.task("T20", "할 일"))
         await().atMost(Duration.ofSeconds(5)).until { cachedState() == "할 일" }
 
-        Files.writeString(doc, "---\nid: T20\nschema: 1\nstate: 진행 중\n---\n\n# 감시\n")
+        Files.writeString(doc, TaskFixtures.task("T20", "진행 중"))
 
         await().atMost(Duration.ofSeconds(5)).until { cachedState() == "진행 중" }
         await().atMost(Duration.ofSeconds(5)).untilAsserted {

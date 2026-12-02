@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.vault.TaskDocumentChanged
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
@@ -191,7 +192,7 @@ class VaultWatcherTest {
         val previous = if (Files.exists(path)) Files.getLastModifiedTime(path).toMillis() else 0L
         Files.writeString(
             path,
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: [${deps.joinToString(", ")}]\n---\n\n# $id 업무\n\n$body\n",
+            TaskFixtures.task(id, state, deps = deps, addition = body),
         )
         val now = Files.getLastModifiedTime(path).toMillis()
         if (now <= previous) Files.setLastModifiedTime(path, FileTime.fromMillis(previous + 1_000))

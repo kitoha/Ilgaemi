@@ -84,6 +84,15 @@ M1 관찰 · 크기 M
 
 서버 테스트만 돌려도 `server`의 빌드가 web 빌드(`pnpm install --frozen-lockfile`, `pnpm build`)를 먼저 돌린다. `./gradlew test`나 `./gradlew build`를 하려면 `pnpm`과 `node`가 설치돼 있어야 한다.
 
+## 테스트 데이터
+
+- 업무 문서 본문, 훅 페이로드, API 응답처럼 진짜 파일·데이터처럼 생긴 덩어리는 테스트 코드에 문자열 배열이나 여러 줄 문자열로 넣지 않고 파일로 둔다.
+  - e2e: `web/e2e/scenarios/documents/*.md` (시나리오 JSON이 파일 이름으로 가리킨다)
+  - 웹 단위 테스트: `web/src/test/fixtures/*.md` 등, Vite `?raw` import로 읽는다
+  - 서버 테스트: `server/src/test/resources/<주제>/*` (업무 문서는 `vault/`, 훅 페이로드는 `hooks/`). 업무 문서는 `TaskFixtures`(`server/src/test`)로 읽고 만든다
+- 같은 문서·객체를 여러 테스트가 쓰면 한 곳에 둔다. 객체를 만드는 도우미도 파일마다 복사하지 않고 공용 모듈 하나(`web/src/test/` 아래)에서 가져온다.
+- 예외: 그 테스트가 확인하려는 대상 자체인 한두 줄짜리 입력(깨진 frontmatter 한 줄 등)은 테스트 안에 그대로 둔다. 입력과 기대값을 한눈에 봐야 하기 때문이다.
+
 ## Pull Request
 
 PR 본문은 `.github/pull_request_template.md`의 Why / What / Test 형식을 따른다. `vault/`는 저장소에 없으니 본문에 vault 업무 ID(T07 등)나 vault 문서 경로를 쓰지 않는다.

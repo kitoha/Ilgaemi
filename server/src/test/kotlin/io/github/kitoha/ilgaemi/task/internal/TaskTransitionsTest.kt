@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task.internal
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.task.InvalidTransitionException
 import io.github.kitoha.ilgaemi.task.TaskChange
 import io.github.kitoha.ilgaemi.task.TaskCommands
@@ -63,7 +64,7 @@ class TaskTransitionsTest {
         assertThat(stateOf("T20")).isEqualTo("진행 중")
         assertThat(transitions()).containsExactly(Row("T20", "할 일", "진행 중", "ant", null))
         assertThat(recorder.changes.map { it.taskId to it.to }).containsExactly(id("T20") to TaskState.IN_PROGRESS)
-        assertThat(Files.readString(docOf("T20"))).contains("# T20 업무").contains("본문은 그대로")
+        assertThat(Files.readString(docOf("T20"))).contains("# T20 업무").contains("- 문제")
     }
 
     @Test
@@ -159,20 +160,7 @@ class TaskTransitionsTest {
     private fun writeTask(id: String, state: String, deps: List<String> = emptyList()) {
         Files.writeString(
             docOf(id),
-            listOf(
-                "---",
-                "id: $id",
-                "schema: 1",
-                "state: $state",
-                "role: 백엔드",
-                "deps: [${deps.joinToString(", ")}]",
-                "---",
-                "",
-                "# $id 업무",
-                "",
-                "본문은 그대로",
-                "",
-            ).joinToString("\n"),
+            TaskFixtures.task(id, state, deps = deps),
         )
     }
 
