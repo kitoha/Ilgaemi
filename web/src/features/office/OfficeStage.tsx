@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Atlas } from './atlas'
 import { officeLayout, type Room } from './layout'
 import { renderOffice } from './render'
@@ -38,6 +38,7 @@ function frozenIds(actors: readonly Actor[], frozenProjects: ReadonlySet<string>
 export function OfficeStage({ assets, placements, frozenProjects, reducedMotion, ready, roomTitle, random = Math.random, clock = () => Date.now() }: OfficeStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const bubbleRefs = useRef(new Map<string, HTMLDivElement>())
+  const bubbleSizes = useRef(new Map<string, { width: number; height: number }>())
   const actorsRef = useRef<Actor[]>([])
   const frameRef = useRef<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -65,10 +66,8 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
     const canvas = canvasRef.current
     const scale = canvas === null || canvas.clientWidth === 0 ? 1 : canvas.clientWidth / width
     const boxes = actorsRef.current.flatMap((actor) => {
-      const bubble = bubbleRefs.current.get(actor.id)
-      return bubble === undefined
-        ? []
-        : [{ id: actor.id, x: actor.x * scale, y: (actor.y - BUBBLE_LIFT) * scale, width: bubble.offsetWidth, height: bubble.offsetHeight }]
+      const size = bubbleSizes.current.get(actor.id)
+      return size === undefined ? [] : [{ id: actor.id, x: actor.x * scale, y: (actor.y - BUBBLE_LIFT) * scale, ...size }]
     })
     const lifts = stackBubbles(boxes)
     for (const actor of actorsRef.current) {
@@ -136,6 +135,13 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
     draw()
     start()
   }, [placements, frozenProjects, reducedMotion, ready, draw, start])
+
+  useLayoutEffect(() => {
+    bubbleSizes.current.clear()
+    for (const [id, bubble] of bubbleRefs.current) {
+      bubbleSizes.current.set(id, { width: bubble.offsetWidth, height: bubble.offsetHeight })
+    }
+  }, [actorViews])
 
   useEffect(() => {
     draw()

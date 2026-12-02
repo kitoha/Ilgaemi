@@ -109,6 +109,11 @@ test('문서에 기록하면 말풍선에 기록 중이 뜨고, 가만히 있어
     })
     .toBe(true)
   await expect(backend.getByRole('img', { name: '문서에 기록 중' })).toBeVisible()
+  const stageBox = await page.locator('canvas').boundingBox()
+  for (const bubble of [backend, frontend]) {
+    const box = await bubble.boundingBox()
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(stageBox?.y ?? 0)
+  }
 
   await expect.poll(() => bubbleBox(page, '프런트 개미').then((box) => box.y), { timeout: 20_000 }).toBeGreaterThan(0)
   expect(await distinctFingerprints(page, 8, 600)).toBeGreaterThan(1)
@@ -138,4 +143,24 @@ test('움직임 줄이기에서는 숨쉬기와 어슬렁이 멈춘다', async (
   const before = await bubbleBox(page, '프런트 개미')
   expect(await distinctFingerprints(page, 8, 600)).toBe(1)
   expect(await bubbleBox(page, '프런트 개미')).toEqual(before)
+})
+
+test('좁은 화면에서 말풍선이 쌓여도 무대 밖으로 잘리지 않고 서로 겹치지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 })
+  await page.goto(await daemon.openUrl('/office'))
+  const bubbles = page.getByRole('list', { name: '개미 상태' }).getByRole('listitem')
+  await expect(bubbles).toHaveCount(2)
+  const stageBox = await page.locator('canvas').boundingBox()
+  await expect
+    .poll(async () => {
+      const first = await bubbles.nth(0).boundingBox()
+      const second = await bubbles.nth(1).boundingBox()
+      if (first === null || second === null || stageBox === null) {
+        return false
+      }
+      const inside = first.y >= stageBox.y && second.y >= stageBox.y
+      const apart = first.y + first.height <= second.y || second.y + second.height <= first.y
+      return inside && apart
+    })
+    .toBe(true)
 })
