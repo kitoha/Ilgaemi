@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Atlas } from './atlas'
 import { officeLayout, type Room } from './layout'
 import { renderOffice } from './render'
-import { isMoving, reconcileActors, stepActor, type Actor, type Placement } from './scene'
+import { advanceActors } from './ambient'
+import { isMoving, reconcileActors, type Actor, type Placement } from './scene'
 import styles from './OfficePage.module.css'
 
-const MAX_FRAME_SECONDS = 0.1
+const MAX_FRAME_SECONDS = 0.25
+const IDLE_FRAME_MS = 125
 const BUBBLE_LIFT = 84
 
 interface OfficeStageProps {
@@ -15,17 +17,32 @@ interface OfficeStageProps {
   reducedMotion: boolean
   ready: boolean
   roomTitle: (room: Room) => string
+  random?: () => number
+  clock?: () => number
+}
+
+function DocumentIcon() {
+  return (
+    <svg className={styles.recordIcon} viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="문서에 기록 중" focusable="false">
+      <path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
 function frozenIds(actors: readonly Actor[], frozenProjects: ReadonlySet<string>): Set<string> {
   return new Set(actors.filter((actor) => frozenProjects.has(actor.projectId)).map((actor) => actor.id))
 }
 
-export function OfficeStage({ assets, placements, frozenProjects, reducedMotion, ready, roomTitle }: OfficeStageProps) {
+export function OfficeStage({ assets, placements, frozenProjects, reducedMotion, ready, roomTitle, random = Math.random, clock = () => Date.now() }: OfficeStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const bubbleRefs = useRef(new Map<string, HTMLDivElement>())
   const actorsRef = useRef<Actor[]>([])
   const frameRef = useRef<number | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reducedRef = useRef(reducedMotion)
+  const randomRef = useRef(random)
+  const clockRef = useRef(clock)
   const lastTimeRef = useRef(0)
   const frozenRef = useRef(frozenProjects)
   const seededRef = useRef(false)
@@ -34,6 +51,9 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
   const height = officeLayout.rows * officeLayout.tile
 
   frozenRef.current = frozenProjects
+  reducedRef.current = reducedMotion
+  randomRef.current = random
+  clockRef.current = clock
 
   const draw = useCallback(() => {
     const context = canvasRef.current?.getContext('2d')
@@ -50,25 +70,49 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
     }
   }, [assets, width, height])
 
+  const stop = useCallback(() => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
+    }
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
   const tick = useCallback(
     (time: number) => {
+      frameRef.current = null
       const seconds = Math.min(MAX_FRAME_SECONDS, (time - lastTimeRef.current) / 1000)
       lastTimeRef.current = time
       const frozen = frozenIds(actorsRef.current, frozenRef.current)
-      actorsRef.current = actorsRef.current.map((actor) => (frozen.has(actor.id) ? actor : stepActor(actor, seconds)))
+      const ambient = !reducedRef.current
+      actorsRef.current = advanceActors(actorsRef.current, seconds, { layout: officeLayout, random: randomRef.current, now: clockRef.current(), ambient, frozen })
       draw()
+      if (document.hidden) {
+        return
+      }
       const animating = actorsRef.current.some((actor) => isMoving(actor) && !frozen.has(actor.id))
-      frameRef.current = animating ? requestAnimationFrame(tick) : null
+      if (animating) {
+        frameRef.current = requestAnimationFrame(tick)
+      } else if (ambient && actorsRef.current.some((actor) => !frozen.has(actor.id))) {
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null
+          tick(performance.now())
+        }, IDLE_FRAME_MS)
+      }
     },
     [draw],
   )
 
   const start = useCallback(() => {
-    if (frameRef.current === null) {
+    stop()
+    if (!document.hidden) {
       lastTimeRef.current = performance.now()
       frameRef.current = requestAnimationFrame(tick)
     }
-  }, [tick])
+  }, [tick, stop])
 
   useEffect(() => {
     if (!ready) {
@@ -88,15 +132,20 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
     start()
   }, [actorViews, draw, start])
 
-  useEffect(
-    () => () => {
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current)
-        frameRef.current = null
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        stop()
+      } else {
+        start()
       }
-    },
-    [],
-  )
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      stop()
+    }
+  }, [start, stop])
 
   return (
     <div className={styles.stage} aria-busy={assets === undefined}>
@@ -132,7 +181,10 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
                 !
               </span>
             ) : null}
-            <span className={styles.bubbleTool}>{actor.toolLine}</span>
+            <span className={styles.bubbleTool}>
+              {actor.recording ? <DocumentIcon /> : null}
+              {actor.toolLine}
+            </span>
             <span className={styles.bubbleTask}>
               {actor.role === null ? '미배정' : `${actor.role} 개미`} · {actor.taskLine}
             </span>

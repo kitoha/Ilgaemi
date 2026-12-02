@@ -99,10 +99,18 @@ function drawFurniture(target: DrawTarget, image: CanvasImageSource, atlas: Atla
 
 function drawActors(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, actors: readonly Actor[]) {
   for (const actor of [...actors].sort((a, b) => a.y - b.y)) {
-    const sprite = spriteFor({ character: actor.character, facing: actor.facing, moving: isMoving(actor), working: actor.working, clock: actor.clock })
+    const moving = isMoving(actor)
+    const sprite = spriteFor({
+      character: actor.character,
+      facing: actor.facing,
+      moving,
+      working: actor.working && !actor.away,
+      clock: actor.clock,
+      gaze: actor.gaze,
+    })
     const frame = frameOf(atlas, sprite.name)
     const left = Math.round(actor.x - (frame.anchor?.x ?? frame.w / 2))
-    const top = Math.round(actor.y - frame.h - sprite.bounce)
+    const top = Math.round(actor.y - frame.h - sprite.bounce - (moving ? 0 : actor.breath))
     if (sprite.flip) {
       target.save()
       target.translate(left + frame.w, top)

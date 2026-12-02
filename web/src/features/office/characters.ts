@@ -17,6 +17,7 @@ export interface PoseInput {
   moving: boolean
   working: boolean
   clock: number
+  gaze?: Facing | null
 }
 
 export function spriteFor(input: PoseInput): SpriteChoice {
@@ -26,10 +27,13 @@ export function spriteFor(input: PoseInput): SpriteChoice {
       const frame = step === 0 ? 'idle' : `walk_${step}`
       return { name: `penguin_${input.facing}_${frame}`, flip: false, bounce: 0 }
     }
+    if (input.gaze && !input.working) {
+      return { name: `penguin_${input.gaze}_idle`, flip: false, bounce: 0 }
+    }
     return { name: input.working ? 'penguin_work' : 'penguin_idle', flip: false, bounce: 0 }
   }
   if (input.moving) {
     return { name: `${input.character}_walk`, flip: input.facing === 'right', bounce: step === 0 ? 0 : 2 }
   }
-  return { name: `${input.character}_${input.working ? 'work' : 'idle'}`, flip: false, bounce: 0 }
+  return { name: `${input.character}_${input.working ? 'work' : 'idle'}`, flip: input.gaze === 'right', bounce: 0 }
 }

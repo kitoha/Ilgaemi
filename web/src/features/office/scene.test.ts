@@ -3,7 +3,7 @@ import type { SessionSummary } from '../sessions/types'
 import type { RoleCharacter } from '../characters/roleCharacters'
 import { spriteFor } from './characters'
 import { officeLayout } from './layout'
-import { isMoving, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
+import { isMoving, phaseOf, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
 
 function localTime(day: number, hour: number, minute: number): string {
   return new Date(2026, 11, day, hour, minute).toISOString()
@@ -149,6 +149,13 @@ describe('캐릭터', () => {
     expect(spriteFor({ character: 'shiba', facing: 'left', moving: true, working: false, clock: 0 })).toMatchObject({ name: 'shiba_walk', flip: false })
   })
 
+  it('두리번하면 고양이·시바는 오른쪽을 볼 때 좌우 반전하고 펭귄은 그 방향 대기 그림을 쓴다', () => {
+    expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: false, clock: 0, gaze: 'right' })).toMatchObject({ name: 'cat_idle', flip: true })
+    expect(spriteFor({ character: 'shiba', facing: 'down', moving: false, working: true, clock: 0, gaze: 'left' })).toMatchObject({ name: 'shiba_work', flip: false })
+    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: false, clock: 0, gaze: 'up' }).name).toBe('penguin_up_idle')
+    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: true, clock: 0, gaze: 'up' }).name).toBe('penguin_work')
+  })
+
   it('앉아 있을 때 일하는 중이면 작업 포즈, 쉬는 중이면 대기 포즈다', () => {
     expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: true, clock: 0 }).name).toBe('cat_work')
     expect(spriteFor({ character: 'shiba', facing: 'down', moving: false, working: false, clock: 0 }).name).toBe('shiba_idle')
@@ -226,5 +233,61 @@ describe('이동', () => {
     expect(path.at(-1)).toEqual(seat)
     expect(lounge).toBeDefined()
     expect(path.length).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('기록 중 표시', () => {
+  const edit = (tool: string, target: string | null) => session({ lastTool: { tool, target, at: localTime(2, 9, 59) } })
+
+  it('Edit·Write·MultiEdit로 .md 파일을 고치면 기록 중이다', () => {
+    for (const tool of ['Edit', 'Write', 'MultiEdit']) {
+      const [placement] = placeSessions([edit(tool, '/repo/vault/업무/T63.md')], [], projects, officeLayout, now)
+      expect(placement?.recording, tool).toBe(true)
+      expect(placement?.toolLine, tool).toBe('기록 중 · T63.md')
+    }
+  })
+
+  it('대소문자가 달라도 .md이면 기록 중이다', () => {
+    const [placement] = placeSessions([edit('Write', '/repo/README.MD')], [], projects, officeLayout, now)
+    expect(placement?.toolLine).toBe('기록 중 · README.MD')
+  })
+
+  it('.md가 아니거나 읽기만 하거나 대상이 없으면 기록 중이 아니다', () => {
+    const placements = placeSessions(
+      [
+        { ...edit('Edit', '/repo/App.kt'), id: 'a' },
+        { ...edit('Read', '/repo/README.md'), id: 'b' },
+        { ...edit('Write', null), id: 'c' },
+      ],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+    expect(placements.map((placement) => placement.recording)).toEqual([false, false, false])
+    expect(placements.map((placement) => placement.toolLine)).toEqual(['Edit · App.kt', 'Read · README.md', 'Write'])
+  })
+
+  it('퇴근한 세션은 기록 중이 아니다', () => {
+    const [placement] = placeSessions([{ ...edit('Write', '/repo/a.md'), state: 'ended', endedAt: localTime(2, 9, 59) }], [], projects, officeLayout, now)
+    expect(placement?.recording).toBe(false)
+    expect(placement?.toolLine).toBe('퇴근했어요')
+  })
+
+  it('마지막 활동 시각은 이벤트와 마지막 도구 중 늦은 쪽이다', () => {
+    const [placement] = placeSessions([session({ lastEventAt: localTime(2, 9, 30), lastTool: { tool: 'Bash', target: 'ls', at: localTime(2, 9, 40) } })], [], projects, officeLayout, now)
+    expect(placement?.lastActivityAt).toBe(new Date(2026, 11, 2, 9, 40).getTime())
+  })
+})
+
+describe('박자', () => {
+  it('같은 id는 같은 박자이고 id가 다르면 박자가 흩어진다', () => {
+    expect(phaseOf('a')).toBe(phaseOf('a'))
+    const phases = new Set(['s1', 's2', 's3', 's4', 's5'].map((id) => phaseOf(id).toFixed(3)))
+    expect(phases.size).toBe(5)
+    for (const id of ['s1', 'x', '11111111-aaaa']) {
+      expect(phaseOf(id)).toBeGreaterThanOrEqual(0)
+      expect(phaseOf(id)).toBeLessThan(1)
+    }
   })
 })

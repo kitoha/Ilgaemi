@@ -40,6 +40,7 @@ export interface Room {
   patches?: FloorPatch[]
   doors: Door[]
   seats: Seat[]
+  wander?: Seat[]
   furniture: Furniture[]
 }
 
