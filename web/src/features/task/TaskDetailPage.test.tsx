@@ -313,6 +313,34 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).getByLabelText('검증 출력 끝부분')).toHaveTextContent('FAILED 17 tests')
   })
 
+  it('빠른 검증은 기록에 남기되 등급에 안 들어간다고 말하고, 등급을 정한 전체 검증을 짚어 준다', async () => {
+    const records = [
+      { id: 'v2', kind: 'fast', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 3, startedAt: 9_000, finishedAt: 10_000 },
+      { id: 'v1', kind: 'full', grade: 'insufficient', treeHash: '3f9a1c2d', exitCode: 0, testCount: 5, startedAt: 1_000, finishedAt: 2_000 },
+    ]
+    serveWithFiles(detail({ grade: 'insufficient', verifications: records as TaskDetail['verifications'] }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    const [fast, full] = within(card).getAllByRole('listitem')
+    expect(fast).toHaveTextContent('퇴근 확인용 · 등급에 안 들어가요')
+    expect(fast).not.toHaveTextContent('등급 기준')
+    expect(full).toHaveTextContent('등급 기준')
+    expect(screen.getByText('근거 부족 · 테스트 5개')).toBeInTheDocument()
+  })
+
+  it('빠른 검증이 도는 중에는 승인을 막지 않는다', async () => {
+    const records = [
+      { id: 'v2', kind: 'fast', grade: 'none', treeHash: '3f9a1c2d', exitCode: null, testCount: null, startedAt: 9_000, finishedAt: null },
+      { id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 1_000, finishedAt: 2_000 },
+    ]
+    serveWithFiles(detail({ verifications: records as TaskDetail['verifications'] }), [])
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '승인' })).toBeEnabled()
+    expect(screen.getByText('검증됨 · 테스트 18개')).toBeInTheDocument()
+  })
+
   it('검증한 기록이 없으면 빈 화면 문장을 보인다', async () => {
     serveWithFiles(detail({ verifications: [] }), [])
     renderDetail()

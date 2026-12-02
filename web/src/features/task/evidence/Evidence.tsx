@@ -19,7 +19,14 @@ const gradeBadges: Record<string, { label: string; tone: string }> = {
   none: { label: '결과 없음', tone: 'neutral' },
 }
 
-export function VerificationCard({ records, now, stopBlocks }: { records: TaskDetail['verifications']; now: Date; stopBlocks: number }) {
+interface VerificationCardProps {
+  records: TaskDetail['verifications']
+  gradeRecordId: string | null | undefined
+  now: Date
+  stopBlocks: number
+}
+
+export function VerificationCard({ records, gradeRecordId, now, stopBlocks }: VerificationCardProps) {
   const rows = verificationRows(records)
   return (
     <section className={styles.card} aria-labelledby="verification-title">
@@ -53,6 +60,8 @@ export function VerificationCard({ records, now, stopBlocks }: { records: TaskDe
                     {badge?.label}
                   </span>
                   <strong>{kindLabels[row.kind] ?? row.kind}</strong>
+                  {row.id === gradeRecordId ? <span className={styles.afterTag}>등급 기준</span> : null}
+                  {row.kind === 'fast' ? <span className={styles.runNote}>퇴근 확인용 · 등급에 안 들어가요</span> : null}
                   <time className={styles.runTime} dateTime={new Date(row.startedAt).toISOString()}>
                     {formatMoment(row.startedAt, now)}
                   </time>

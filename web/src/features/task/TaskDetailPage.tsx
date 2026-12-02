@@ -322,7 +322,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             </RecordSection>
           ))}
         </article>
-        <VerificationCard records={detail.verifications} now={now} stopBlocks={detail.stopBlocks} />
+        <VerificationCard records={detail.verifications} gradeRecordId={detail.gradeVerificationId} now={now} stopBlocks={detail.stopBlocks} />
         {showFiles ? (
           <FilesCard
             taskId={summary.id}
