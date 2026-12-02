@@ -21,6 +21,7 @@ class StartScriptTest {
     private lateinit var root: Path
     private lateinit var bin: Path
     private lateinit var record: Path
+    private val extraEnvironment = mutableMapOf<String, String>()
 
     private val taskFolder: Path get() = root.resolve(".worktrees/T20")
 
@@ -259,6 +260,124 @@ class StartScriptTest {
         assertThat(result.output).contains("git 저장소가 아니")
     }
 
+    @Test
+    fun `a repository with a broken config is not mistaken for a plain folder`() {
+        Files.writeString(root.resolve(".git/config"), "[broken\n")
+        val subfolder = Files.createDirectory(root.resolve("src"))
+
+        val result = start(subfolder)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(root.toString(), "git이 저장소를 읽지 못")
+        assertThat(record).doesNotExist()
+    }
+
+    @Test
+    fun `a git file that points nowhere is not mistaken for a plain folder`() {
+        val broken = Files.createDirectory(scratch.resolve("broken"))
+        Files.writeString(broken.resolve(".git"), "gitdir: ${scratch.resolve("nowhere")}\n")
+
+        val result = start(broken)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(broken.toString(), "git이 저장소를 읽지 못")
+        assertThat(record).doesNotExist()
+    }
+
+    @Test
+    fun `a repository git refuses because of its owner is not mistaken for a plain folder`() {
+        extraEnvironment["GIT_TEST_ASSUME_DIFFERENT_OWNER"] = "1"
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains("safe.directory", "git이 저장소를 읽지 못")
+        assertThat(record).doesNotExist()
+    }
+
+    @Test
+    fun `repository variables are not handed to claude`() {
+        extraEnvironment["GIT_DIR"] = root.resolve(".git").toString()
+        extraEnvironment["GIT_WORK_TREE"] = root.toString()
+        extraEnvironment["GIT_INDEX_FILE"] = root.resolve(".git/index").toString()
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudeFolder()).isEqualTo(taskFolder.toString())
+        assertThat(claudeGitVariables()).doesNotContain("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+        assertThat(claudeGitVariables()).contains("GIT_AUTHOR_NAME", "GIT_CONFIG_GLOBAL")
+        assertThat(result.output).contains("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+    }
+
+    @Test
+    fun `a git dir pointing at another repository does not move the task there`() {
+        val unrelated = Files.createDirectory(scratch.resolve("unrelated"))
+        git(unrelated, "init", "-q", "-b", "main")
+        commit(unrelated, "unrelated")
+        extraEnvironment["GIT_DIR"] = unrelated.resolve(".git").toString()
+
+        val result = start(root)
+
+        extraEnvironment.clear()
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudeFolder()).isEqualTo(taskFolder.toString())
+        assertThat(head(taskFolder)).isEqualTo(head(root))
+        assertThat(git(unrelated, "branch", "--list", "ilgaemi/T20")).isEmpty()
+    }
+
+    @Test
+    fun `a locked worktree whose folder is gone says how to unlock it`() {
+        git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", taskFolder.toString())
+        git(root, "worktree", "lock", "--reason", "on a usb drive", taskFolder.toString())
+        taskFolder.toFile().deleteRecursively()
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(taskFolder.toString(), "on a usb drive", "git worktree unlock")
+        assertThat(record).doesNotExist()
+        assertThat(git(root, "worktree", "list", "--porcelain")).contains("locked on a usb drive")
+    }
+
+    @Test
+    fun `a task folder in the middle of a rebase says so`() {
+        git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", taskFolder.toString())
+        commit(taskFolder, "task work")
+        git(taskFolder, "-c", "sequence.editor=sed -i.bak s/^pick/edit/", "rebase", "-q", "-i", "--keep-empty", "HEAD~1")
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(taskFolder.toString(), "rebase", "git rebase --continue")
+        assertThat(record).doesNotExist()
+    }
+
+    @Test
+    fun `a failing post-checkout hook is reported with the folder it left behind`() {
+        installScript("/cli/failing-hook.sh", root.resolve(".git/hooks/post-checkout"))
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains(taskFolder.toString(), "폴더는 만들어졌", "post-checkout")
+        assertThat(record).doesNotExist()
+        assertThat(branchOf(taskFolder)).isEqualTo("ilgaemi/T20")
+    }
+
+    @Test
+    fun `a repository with a separate git dir is named as unsupported`() {
+        val separated = scratch.resolve("separated")
+        git(scratch, "init", "-q", "-b", "main", "--separate-git-dir", scratch.resolve("git-store").toString(), separated.toString())
+        commit(separated, "first")
+
+        val result = start(separated)
+
+        assertThat(result.exitCode).describedAs(result.output).isNotZero()
+        assertThat(result.output).contains("--separate-git-dir")
+        assertThat(record).doesNotExist()
+    }
+
     private data class Result(val exitCode: Int, val output: String)
 
     private val startCommand: List<String> get() = listOf("bash", script.toString(), "start", "T20")
@@ -266,6 +385,9 @@ class StartScriptTest {
     private val smudgeStarted: Path get() = scratch.resolve("smudge-started")
 
     private val smudgeRelease: Path get() = scratch.resolve("smudge-release")
+
+    private fun claudeGitVariables(): List<String> =
+        Files.readAllLines(scratch.resolve("claude-record.git-variables"))
 
     private fun installScript(resource: String, target: Path) {
         javaClass.getResourceAsStream(resource)!!.use { Files.copy(it, target) }
@@ -331,6 +453,7 @@ class StartScriptTest {
             environment["GIT_${it}_NAME"] = "ant"
             environment["GIT_${it}_EMAIL"] = "ant@example.invalid"
         }
+        environment.putAll(extraEnvironment)
         val process = builder.start()
         process.outputStream.close()
         return process
