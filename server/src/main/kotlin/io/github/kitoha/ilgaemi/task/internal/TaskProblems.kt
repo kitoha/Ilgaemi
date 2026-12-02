@@ -64,6 +64,10 @@ class TaskProblems {
         problem(HttpStatus.CONFLICT, "repository-unavailable", exception)
 
     @ExceptionHandler
+    fun verificationFolderNotFound(exception: VerificationFolderNotFoundException) =
+        problem(HttpStatus.CONFLICT, "verification-folder-not-found", exception)
+
+    @ExceptionHandler
     fun unauthorized(exception: AntUnauthorizedException) = problem(HttpStatus.UNAUTHORIZED, "unauthorized", exception)
 
     private fun problem(status: HttpStatus, type: String, exception: RuntimeException): ResponseEntity<ProblemDetail> {

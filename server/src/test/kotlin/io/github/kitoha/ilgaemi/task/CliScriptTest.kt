@@ -43,7 +43,7 @@ class CliScriptTest {
     fun reset() {
         vault.resolve("업무").deleteRecursively()
         Files.createDirectories(vault.resolve("업무"))
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
         Files.writeString(scriptHome.resolve("port"), "$port\n")
@@ -89,13 +89,25 @@ class CliScriptTest {
     }
 
     @Test
-    fun `done is accepted for a task in progress`() {
+    fun `done is accepted for a task in progress that has a session folder`() {
         writeTask("T20", "진행 중")
+        insertSession("T20", Files.createDirectories(scratch.resolve("alpha/session-folder")))
 
         val result = run(listOf("done", "--task", "T20"))
 
         assertThat(result.exitCode).isZero()
         assertThat(result.output).contains("진행 중")
+    }
+
+    @Test
+    fun `done without a folder to verify fails with the server's reason`() {
+        writeTask("T20", "진행 중")
+
+        val result = run(listOf("done", "--task", "T20"))
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains("verification-folder-not-found").contains("ilgaemi start T20")
+        assertThat(stateOf("T20")).isEqualTo("진행 중")
     }
 
     @Test
@@ -251,6 +263,17 @@ class CliScriptTest {
             docOf(id),
             "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n",
         )
+    }
+
+    private fun insertSession(taskId: String, cwd: Path) {
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, 'alpha', :taskId, :cwd, 'active', 1, 1)",
+        )
+            .param("id", "s-$taskId-${System.nanoTime()}")
+            .param("taskId", taskId)
+            .param("cwd", cwd.toString())
+            .update()
     }
 
     private fun stateOf(id: String): String =

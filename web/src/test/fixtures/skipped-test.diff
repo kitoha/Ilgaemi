@@ -1,0 +1,9 @@
+diff --git a/A.kt b/A.kt
+--- a/A.kt
++++ b/A.kt
+@@ -40,6 +40,7 @@ class A(
+     @Test
++    @Disabled("나중에")
+     fun x() {
+-        old()
++        new()

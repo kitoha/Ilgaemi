@@ -8,6 +8,7 @@ export interface ScenarioTask {
   role: string
   state: string
   deps?: string[]
+  document?: string
 }
 
 export interface ScenarioSession {
@@ -36,6 +37,10 @@ export interface Scenario {
 const here = dirname(fileURLToPath(import.meta.url))
 
 export const scenariosDir = join(here, '..', 'scenarios')
+
+export const documentsDir = join(scenariosDir, 'documents')
+
+export const filesDir = join(scenariosDir, 'files')
 
 export const hookFixturesDir = join(here, '..', '..', '..', 'server', 'src', 'test', 'resources', 'hooks')
 

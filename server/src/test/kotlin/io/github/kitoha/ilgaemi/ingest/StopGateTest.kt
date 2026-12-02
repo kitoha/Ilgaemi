@@ -140,18 +140,38 @@ class StopGateTest {
     }
 
     @Test
-    fun `done without any session verifies the project root`() {
+    fun `done without a session or a task worktree is refused and the project root is not verified`() {
         writeTask("T20", "진행 중")
 
-        ant("T20", "done")
+        val response = ant("T20", "done")
 
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(json(response)["type"].stringValue()).isEqualTo("/problems/verification-folder-not-found")
+        Thread.sleep(500)
+        assertThat(stateOf("T20")).isEqualTo("진행 중")
+        assertThat(runs()).isEmpty()
+    }
+
+    @Test
+    fun `done without a session verifies the worktree on the task branch`() {
+        writeTask("T20", "진행 중")
+        val worktree = scratch.resolve("worktrees/T20")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+        git("worktree", "add", "-q", "-b", "ilgaemi/T20", worktree.toString())
+
+        val response = ant("T20", "done")
+
+        assertThat(response.statusCode()).isEqualTo(200)
         awaitState("T20", "리뷰 대기")
-        assertThat(runs()).containsExactly("full $repository")
+        assertThat(runs()).containsExactly("full ${worktree.toRealPath()}")
+        git("worktree", "remove", "--force", worktree.toString())
+        git("branch", "-q", "-D", "ilgaemi/T20")
     }
 
     @Test
     fun `a failing full check keeps the task in progress and records the failure`() {
         writeTask("T20", "진행 중")
+        startSession("T20")
         Files.writeString(fullStatus, "2")
 
         ant("T20", "done")
@@ -165,6 +185,7 @@ class StopGateTest {
     @Test
     fun `fewer tests reach review with the reason and approving makes the new baseline`() {
         writeTask("T20", "진행 중")
+        startSession("T20")
         ant("T20", "done")
         awaitState("T20", "리뷰 대기")
         postDirector("/api/tasks/T20/reject", """{"reason":"한 번 더"}""")
@@ -190,6 +211,8 @@ class StopGateTest {
     fun `a task whose tree already passed for another task still gets its own record`() {
         writeTask("T20", "진행 중")
         writeTask("T21", "진행 중")
+        startSession("T20")
+        startSession("T21")
         ant("T20", "done")
         awaitState("T20", "리뷰 대기")
 

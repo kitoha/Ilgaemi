@@ -1,16 +1,6 @@
+import text from '../../../test/fixtures/skipped-test.diff?raw'
 import { parseDiff, skipMarkerLines, summarizeFiles, verificationRows } from './diff'
 
-const text = [
-  'diff --git a/A.kt b/A.kt',
-  '--- a/A.kt',
-  '+++ b/A.kt',
-  '@@ -40,6 +40,7 @@ class A(',
-  '     @Test',
-  '+    @Disabled("나중에")',
-  '     fun x() {',
-  '-        old()',
-  '+        new()',
-].join('\n')
 
 describe('diff 읽기', () => {
   it('머리 줄은 빼고 hunk·추가·삭제·그대로 줄로 나누고 줄 번호를 센다', () => {

@@ -53,10 +53,10 @@ class JdbcVerificationRecords(
         reader.sql(
             """
             select v.task_id, v.grade from verifications v
-            where v.project_id = :projectId and v.task_id is not null
+            where v.project_id = :projectId and v.task_id is not null and v.finished_at is not null
               and v.id = (
                 select l.id from verifications l
-                where l.project_id = v.project_id and l.task_id = v.task_id
+                where l.project_id = v.project_id and l.task_id = v.task_id and l.finished_at is not null
                 order by l.started_at desc, l.id desc limit 1
               )
             """.trimIndent(),

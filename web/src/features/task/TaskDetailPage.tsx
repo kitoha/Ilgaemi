@@ -149,7 +149,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const session = pickSession(readSessions(sessions.data), summary.projectId, summary.id)
   const changedAfterVerification = (files.data?.files ?? []).filter((file) => file.changedAfterVerification === true).length
   const reasonText =
-    gate.reason !== null && summary.grade === 'verified' && changedAfterVerification > 0
+    gate.reason !== null && !gate.verifying && summary.grade === 'verified' && changedAfterVerification > 0
       ? `검증한 뒤 파일 ${changedAfterVerification}개가 바뀌었어요. 다시 검증해야 승인할 수 있어요.`
       : gate.reason
   const firstSkip = skips[0]
@@ -222,7 +222,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
               ) : (
                 <Badge tone={stateTone(summary.state)}>{summary.state}</Badge>
               )}
-              {grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
+              {gate.verifying ? <Badge tone="neutral">검증 중</Badge> : grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
               {parsed.meta === null ? null : <span className={styles.meta}>{parsed.meta}</span>}
               <code className={styles.docPath}>{summary.docPath}</code>
             </div>
@@ -246,9 +246,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                 </div>
               ) : null}
             </div>
-            {gate.visible ? (
-              <p className={styles.gateLine} data-allowed={gate.allowed}>
-                {gate.allowed ? `검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}` : '근거가 충분해야 승인할 수 있어요'}
+            {gate.visible && gate.allowed ? (
+              <p className={styles.gateLine} data-allowed="true">
+                {`검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}`}
               </p>
             ) : null}
             {approve.isError ? (
@@ -268,8 +268,8 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                     그 줄 보기
                   </button>
                 )}
-                <button type="button" className={styles.reverify} disabled={reverify.isPending || reverify.isSuccess} onClick={() => reverify.mutate()}>
-                  {reverify.isSuccess ? '검증 시작함' : '다시 검증'}
+                <button type="button" className={styles.reverify} disabled={gate.verifying || reverify.isPending || reverify.isSuccess} onClick={() => reverify.mutate()}>
+                  {gate.verifying ? '검증 중' : reverify.isSuccess ? '검증 시작함' : '다시 검증'}
                 </button>
               </span>
             </div>

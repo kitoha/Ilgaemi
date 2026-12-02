@@ -17,7 +17,8 @@
       "state": "리뷰 대기",
       "deps": [
         "T07"
-      ]
+      ],
+      "document": "hook-receipt-review.md"
     },
     {
       "id": "T10",
@@ -26,7 +27,8 @@
       "state": "리뷰 대기",
       "deps": [
         "T07"
-      ]
+      ],
+      "document": "session-link-review.md"
     },
     {
       "id": "T12",
@@ -35,7 +37,8 @@
       "state": "질문 있음",
       "deps": [
         "T07"
-      ]
+      ],
+      "document": "modulith-question.md"
     },
     {
       "id": "T05",

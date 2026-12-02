@@ -4,28 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
 import type { TaskDetail } from '../board/columns'
+import reviewBody from '../../../e2e/scenarios/documents/hook-receipt-review.md?raw'
+import diffText from '../../test/fixtures/skipped-test.diff?raw'
 import { TaskDetailPage } from './TaskDetailPage'
-
-const reviewBody = [
-  '# /hooks/{event} 수신',
-  '',
-  'M1 관찰 · 크기 M',
-  '',
-  '## 문제',
-  'Claude Code 세션이 무엇을 하는지 기록할 입구가 없다.',
-  '',
-  '## 해결',
-  '- events와 sessions를 한 트랜잭션으로 묶어 저장 · 커밋 a1b2c3d',
-  '- 확인: 고정 파일 6개 재생 계약 테스트 통과',
-  '',
-  '## 다음',
-  '- [ ] 세션과 업무 연결',
-  '',
-  '## 완료 기준',
-  '- [x] 원문 저장',
-  '- [x] 항상 200',
-  '- [ ] 계약 테스트',
-].join('\n')
 
 const defaultVerifications = [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }] as TaskDetail['verifications']
 
@@ -265,7 +246,6 @@ describe('업무 상세', () => {
 })
 
 describe('검증 기록과 변경 파일', () => {
-  const diffText = ['diff --git a/SseStreamTest.kt b/SseStreamTest.kt', '@@ -40,6 +40,7 @@ class SseStreamTest(', '     @Test', '+    @Disabled("나중에")', '     fun x() {'].join('\n')
   const fileList = {
     projectId: 'ilgaemi',
     taskId: 'T09',
@@ -279,6 +259,12 @@ describe('검증 기록과 변경 파일', () => {
       { path: 'logo.png', added: null, deleted: null, binary: true, changedAfterVerification: false },
     ],
   }
+
+  let verifyResponse: Response
+
+  beforeEach(() => {
+    verifyResponse = new Response(null, { status: 202 })
+  })
 
   function serveWithFiles(initial: TaskDetail, requests: string[]) {
     serve(initial)
@@ -294,7 +280,7 @@ describe('검증 기록과 변경 파일', () => {
           return Promise.resolve(new Response(JSON.stringify(fileList)))
         }
         if (url.startsWith('/api/tasks/T09/verify')) {
-          return Promise.resolve(new Response(null, { status: 202 }))
+          return Promise.resolve(verifyResponse)
         }
         return base?.(url, init) ?? Promise.resolve(new Response('{}'))
       }),
@@ -384,6 +370,39 @@ describe('검증 기록과 변경 파일', () => {
     expect(await screen.findByRole('button', { name: '검증 시작함' })).toBeDisabled()
     expect(requests).toContain('POST /api/tasks/T09/verify?project=ilgaemi')
     expect(screen.getByText('전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.')).toBeInTheDocument()
+  })
+
+  it('검증할 작업 폴더가 없어 거절되면 서버가 준 이유를 보이고 버튼은 다시 누를 수 있다', async () => {
+    const user = userEvent.setup()
+    const reason = '이 업무를 검증할 작업 폴더를 찾지 못했어요. `ilgaemi start T09`로 띄운 세션이나 `ilgaemi/T09` worktree가 필요해요'
+    verifyResponse = new Response(
+      JSON.stringify({ type: '/problems/verification-folder-not-found', title: 'Conflict', status: 409, detail: reason }),
+      { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+    serveWithFiles(detail({ grade: 'none', verifications: [] }), [])
+    renderDetail()
+
+    await user.click(await screen.findByRole('button', { name: '다시 검증' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+    expect(screen.getByRole('button', { name: '다시 검증' })).toBeEnabled()
+    expect(screen.queryByText('전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.')).not.toBeInTheDocument()
+  })
+
+  it('검증이 도는 중이면 승인 영역과 검증 기록이 모두 검증 중이라고 하고 다시 검증을 막는다', async () => {
+    const records = [
+      { id: 'v2', kind: 'full', grade: 'none', treeHash: '3f9a1c2d', exitCode: null, testCount: null, startedAt: 9_000, finishedAt: null },
+      { id: 'v1', kind: 'full', grade: 'insufficient', treeHash: '3f9a1c2d', exitCode: 0, testCount: 17, startedAt: 1_000, finishedAt: 2_000 },
+    ]
+    serveWithFiles(detail({ grade: 'insufficient', verifications: records as TaskDetail['verifications'] }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText('검증 중')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('검증 중이에요')
+    expect(screen.getByRole('button', { name: '검증 중' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '승인' })).toBeDisabled()
+    expect(screen.queryByText('검증 없음')).not.toBeInTheDocument()
   })
 
   it('승인할 수 있을 때는 다시 검증 버튼을 보이지 않는다', async () => {

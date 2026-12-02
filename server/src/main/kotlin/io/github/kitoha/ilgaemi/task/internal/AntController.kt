@@ -5,6 +5,7 @@ import io.github.kitoha.ilgaemi.task.InvalidTaskRequestException
 import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.task.TaskQuery
+import io.github.kitoha.ilgaemi.task.TaskState
 import io.github.kitoha.ilgaemi.task.TaskSummary
 import io.github.kitoha.ilgaemi.vault.TaskId
 import org.springframework.http.HttpHeaders
@@ -57,18 +58,30 @@ class AntController(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         @PathVariable id: String,
         @RequestParam(required = false) project: String?,
-    ): TaskSummary = declare(authorization, id, project, afterwards = { projectId, taskId -> doneVerification.start(projectId, taskId) }) { TaskEvent.Done }
+    ): TaskSummary = declare(
+        authorization,
+        id,
+        project,
+        beforehand = { projectId, taskId ->
+            if (query.stateOf(projectId, taskId) == TaskState.IN_PROGRESS.label) {
+                doneVerification.requireWorkingDirectory(projectId, taskId)
+            }
+        },
+        afterwards = { projectId, taskId -> doneVerification.start(projectId, taskId) },
+    ) { TaskEvent.Done }
 
     private fun declare(
         authorization: String?,
         rawId: String,
         project: String?,
+        beforehand: (String, TaskId) -> Unit = { _, _ -> },
         afterwards: (String, TaskId) -> Unit = { _, _ -> },
         event: () -> TaskEvent,
     ): TaskSummary {
         if (!hookToken.matches(authorization)) throw AntUnauthorizedException()
         val id = TaskRequests.taskId(rawId)
         val projectId = query.locate(id, project)
+        beforehand(projectId, id)
         commands.apply(projectId, id, event())
         afterwards(projectId, id)
         return query.summary(projectId, id)
