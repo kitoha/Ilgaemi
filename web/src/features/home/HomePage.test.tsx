@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { session } from '../../test/sessions'
 import { HomePage } from './HomePage'
 import { oldestFirst, type InboxTask } from './inbox'
 
@@ -74,13 +75,7 @@ describe('홈 화면', () => {
       '/api/inbox': { counts: {}, projectErrors: [], items: [] },
       '/api/projects': [],
       '/api/sessions': {
-        sessions: [
-          {
-            id: 's1', projectId: 'ilgaemi', state: 'active', taskId: 'T31', taskTitle: 'ProcessRunner', role: '백엔드', branch: 'b',
-            startedAt: new Date().toISOString(), lastEventAt: new Date().toISOString(), endedAt: null, elapsedMillis: 1000,
-            lastTool: { tool: 'Edit', target: 'ProcessRunner.kt', at: new Date().toISOString() }, filesEditedWithoutTask: 0,
-          },
-        ],
+        sessions: [session({ id: 's1', lastTool: { tool: 'Edit', target: 'ProcessRunner.kt', at: new Date().toISOString() } })],
       },
     })
     renderHome()

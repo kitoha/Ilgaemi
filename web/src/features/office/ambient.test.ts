@@ -1,3 +1,4 @@
+import { sessionAt } from '../../test/sessions'
 import type { SessionSummary } from '../sessions/types'
 import { advanceActors, breathOf, type AmbientEnv } from './ambient'
 import { officeLayout } from './layout'
@@ -6,27 +7,10 @@ import { idleSeconds, isMoving, placeSessions, reconcileActors, type Actor } fro
 const now = new Date(2026, 11, 2, 10, 0)
 const nowMs = now.getTime()
 
+const session = (overrides: Partial<SessionSummary> = {}): SessionSummary => sessionAt(now, { id: 's1', lastTool: null, ...overrides })
+
 function at(minutesAgo: number): string {
   return new Date(nowMs - minutesAgo * 60_000).toISOString()
-}
-
-function session(overrides: Partial<SessionSummary>): SessionSummary {
-  return {
-    id: 's1',
-    projectId: 'p1',
-    state: 'active',
-    taskId: null,
-    taskTitle: null,
-    role: '백엔드',
-    branch: null,
-    startedAt: at(120),
-    lastEventAt: at(0),
-    endedAt: null,
-    elapsedMillis: 0,
-    lastTool: null,
-    filesEditedWithoutTask: 0,
-    ...overrides,
-  }
 }
 
 function sequence(...values: number[]): () => number {
@@ -39,7 +23,7 @@ function env(overrides: Partial<AmbientEnv> = {}): AmbientEnv {
 }
 
 function seated(sessions: SessionSummary[], character?: 'penguin'): Actor[] {
-  const placements = placeSessions(sessions, [], ['p1'], officeLayout, now, character === undefined ? [] : [{ projectId: 'p1', role: '백엔드', character, chosen: true, pending: false }])
+  const placements = placeSessions(sessions, [], ['ilgaemi'], officeLayout, now, character === undefined ? [] : [{ projectId: 'ilgaemi', role: '백엔드', character, chosen: true, pending: false }])
   return reconcileActors([], placements, officeLayout, true)
 }
 
@@ -71,14 +55,14 @@ describe('숨쉬기', () => {
   })
 
   it('움직임을 줄이면 숨쉬기도 시간도 흐르지 않는다', () => {
-    const [actor] = run(seated([session({})]), 10, env({ ambient: false }))
+    const [actor] = run(seated([session()]), 10, env({ ambient: false }))
     expect([actor?.breath, actor?.age]).toEqual([0, 0])
   })
 })
 
 describe('두리번', () => {
   it('5~15초 사이에 방향을 바꾸고 고양이는 좌우로만 본다', () => {
-    const actors = seated([session({})])
+    const actors = seated([session()])
     const early = run(actors, 4, env({ random: sequence(0, 0.9) }))
     expect(early[0]?.gaze).toBeNull()
     const later = run(early, 12, env({ random: sequence(0.99) }))
@@ -86,7 +70,7 @@ describe('두리번', () => {
   })
 
   it('다음 두리번 간격은 5초에서 15초 사이다', () => {
-    const due = seated([session({})]).map((actor) => ({ ...actor, lookIn: 0.05 }))
+    const due = seated([session()]).map((actor) => ({ ...actor, lookIn: 0.05 }))
     const [short] = advanceActors(due, 0.1, env({ random: () => 0 }))
     const [long] = advanceActors(due, 0.1, env({ random: () => 0.999 }))
     expect(short?.lookIn).toBe(5)
@@ -94,10 +78,10 @@ describe('두리번', () => {
   })
 
   it('앉아서 일하는 펭귄은 그림이 하나뿐이라 두리번하지 않고, 서 있는 펭귄은 네 방향을 본다', () => {
-    const sitting = run(seated([session({})], 'penguin'), 30, env({ random: sequence(0.3) }))
+    const sitting = run(seated([session()], 'penguin'), 30, env({ random: sequence(0.3) }))
     expect(sitting[0]?.gaze).toBeNull()
-    const placements = placeSessions([session({ state: 'ended', endedAt: at(30) })], [], ['p1'], officeLayout, now, [
-      { projectId: 'p1', role: '백엔드', character: 'penguin', chosen: true, pending: false },
+    const placements = placeSessions([session({ state: 'ended', endedAt: at(30) })], [], ['ilgaemi'], officeLayout, now, [
+      { projectId: 'ilgaemi', role: '백엔드', character: 'penguin', chosen: true, pending: false },
     ])
     const resting = reconcileActors([], placements, officeLayout, true)
     const looked = run(resting, 16, env({ random: sequence(0.9, 0.99, 0.99, 0.99) }))
@@ -111,7 +95,7 @@ describe('어슬렁', () => {
 
   function resting(count = 1): Actor[] {
     const sessions = Array.from({ length: count }, (_, index) => session({ id: `r${index}`, state: 'ended', endedAt: at(30), startedAt: at(100 - index) }))
-    const placements = placeSessions(sessions, [], ['p1'], officeLayout, now)
+    const placements = placeSessions(sessions, [], ['ilgaemi'], officeLayout, now)
     return reconcileActors([], placements, officeLayout, true)
   }
 
@@ -177,7 +161,7 @@ describe('어슬렁', () => {
     const active = seated([session({ lastEventAt: at(5) })])
     const away = run(active, 12, env(), 0.05)
     const settled = run(away, 20, env(), 0.05)
-    const placements = placeSessions([session({ lastEventAt: at(5) })], [], ['p1'], officeLayout, now)
+    const placements = placeSessions([session({ lastEventAt: at(5) })], [], ['ilgaemi'], officeLayout, now)
     const [kept] = reconcileActors(settled, placements, officeLayout, false)
     expect(kept?.away).toBe(true)
     expect([kept?.x, kept?.y]).toEqual([settled[0]?.x, settled[0]?.y])
@@ -186,7 +170,7 @@ describe('어슬렁', () => {
 
   it('움직임을 줄이는 설정으로 바뀌면 일어난 세션도 바로 자리에 앉는다', () => {
     const away = run(seated([session({ lastEventAt: at(5) })]), 30, env(), 0.05)
-    const placements = placeSessions([session({ lastEventAt: at(5) })], [], ['p1'], officeLayout, now)
+    const placements = placeSessions([session({ lastEventAt: at(5) })], [], ['ilgaemi'], officeLayout, now)
     const [seatedAgain] = reconcileActors(away, placements, officeLayout, true)
     expect([seatedAgain?.x, seatedAgain?.y]).toEqual([placements[0]?.seat.x, placements[0]?.seat.y])
     expect(seatedAgain?.away).toBe(false)
