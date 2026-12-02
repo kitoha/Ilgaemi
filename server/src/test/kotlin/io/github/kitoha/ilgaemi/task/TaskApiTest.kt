@@ -328,6 +328,26 @@ class TaskApiTest {
     }
 
     @Test
+    fun `a run still in progress does not replace the grade of the last finished run`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "리뷰 대기")
+        insertVerification("v1", scratch, "abc", "insufficient", startedAt = 1)
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at)
+            values ('v2', 'alpha', 'T20', :repo, 'abc', 'full', 'c', 'none', 9),
+                   ('v3', 'alpha', 'T21', :repo, 'abc', 'full', 'c', 'none', 9)
+            """.trimIndent(),
+        ).param("repo", scratch.toString()).update()
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+
+        assertThat(board.getValue("T20")["grade"].stringValue()).isEqualTo("insufficient")
+        assertThat(board.getValue("T21")["grade"].isNull).isTrue()
+        assertThat(getJson("/api/tasks/T20")["verifications"][0]["finishedAt"].isNull).isTrue()
+    }
+
+    @Test
     fun `tree comparison is empty when no run was verified`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
         insertVerification("v1", scratch, "abc", "failed", startedAt = 1)
