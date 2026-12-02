@@ -248,7 +248,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             </div>
             {gate.visible && gate.allowed ? (
               <p className={styles.gateLine} data-allowed="true">
-                {`검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}`}
+                {gate.newTestBaseline === null
+                  ? `검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}`
+                  : `승인하면 테스트 ${gate.newTestBaseline}개가 새 기준이 돼요`}
               </p>
             ) : null}
             {approve.isError ? (
@@ -301,7 +303,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                   <dt className={styles.claimTag}>개미가 적음</dt>
                   <dd>{solution.confirmation === null ? '확인 줄이 없어요' : <><span className={styles.confirmLabel}>확인</span> {solution.confirmation}</>}</dd>
                 </div>
-                <div className={styles.confirmRow} data-tone={gate.allowed ? 'done' : 'warn'}>
+                <div className={styles.confirmRow} data-tone={gate.allowed && gate.newTestBaseline === null ? 'done' : 'warn'}>
                   <dt className={styles.machineTag}>기계가 확인</dt>
                   <dd>{machineLine(detail)}</dd>
                 </div>

@@ -104,7 +104,8 @@ class HistoryReader(
     private fun matches(filter: HistoryFilter, item: HistoryItem): Boolean = when (filter) {
         HistoryFilter.ALL -> true
         HistoryFilter.DIRECTOR -> item.to in DIRECTOR_STATES
-        HistoryFilter.FAILED -> item.grade == Grade.FAILED.code || item.grade == Grade.INSUFFICIENT.code
+        HistoryFilter.FAILED ->
+            item.to == TaskState.BLOCKED.label || item.grade == Grade.FAILED.code || item.grade == Grade.INSUFFICIENT.code
         HistoryFilter.APPROVED -> item.kind == KIND_APPROVED
     }
 
@@ -142,7 +143,7 @@ class HistoryReader(
         private const val DIRECTOR_ACTOR = "director"
         private const val KIND_REVIEW = "review"
         private const val KIND_APPROVED = "approved"
-        private val GRADED_STATES = setOf(TaskState.REVIEW.label, TaskState.DONE.label, TaskState.BLOCKED.label)
+        private val GRADED_STATES = setOf(TaskState.REVIEW.label, TaskState.DONE.label)
         private val DIRECTOR_STATES = setOf(TaskState.QUESTION.label, TaskState.BLOCKED.label, TaskState.REVIEW.label)
     }
 }

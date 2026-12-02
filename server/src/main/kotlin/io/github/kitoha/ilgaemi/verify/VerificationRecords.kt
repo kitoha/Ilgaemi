@@ -27,4 +27,7 @@ data class VerificationRecord(
     val finishedAt: Long?,
     val outputTail: String? = null,
     val reason: String? = null,
-)
+) {
+    val testCountDecreased: Boolean
+        get() = grade == Grade.INSUFFICIENT.code && exitCode == 0 && testCount != null
+}

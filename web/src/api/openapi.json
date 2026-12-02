@@ -9,6 +9,18 @@
         },
         "type" : "object"
       },
+      "Approval" : {
+        "properties" : {
+          "blockedReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "newTestBaseline" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "AttentionItem" : {
         "properties" : {
           "at" : {
@@ -504,6 +516,13 @@
       },
       "TaskSummary" : {
         "properties" : {
+          "approval" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Approval"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "deps" : {
             "items" : {
               "$ref" : "#/components/schemas/TaskLink"

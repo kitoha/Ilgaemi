@@ -2,53 +2,26 @@ import { approvalGate, buildTimeline, formatMoment, machineLine } from './detail
 import { taskDetail } from '../../test/taskDetail'
 
 describe('승인 조건', () => {
-  it('검증됨이고 검증한 트리가 지금 트리와 같을 때만 승인할 수 있다', () => {
+  it('서버가 막지 않으면 승인할 수 있고 검증한 트리를 보인다', () => {
     const gate = approvalGate(taskDetail())
 
-    expect(gate).toMatchObject({ visible: true, allowed: true, reason: null, sameTree: '3f9a1c2' })
+    expect(gate).toMatchObject({ visible: true, allowed: true, reason: null, sameTree: '3f9a1c2', newTestBaseline: null })
   })
 
-  it('검증 뒤 트리가 바뀌었으면 막고 이유를 말한다', () => {
-    const gate = approvalGate(taskDetail({ tree: { verified: 'aaa', current: 'bbb', same: false } }))
+  it('서버가 준 이유로 막고 화면에서 다시 판단하지 않는다', () => {
+    const gate = approvalGate(taskDetail({ grade: 'verified', task: { approval: { blockedReason: '검증이 실패해서 승인할 수 없어요.' } } }))
 
-    expect(gate.allowed).toBe(false)
-    expect(gate.reason).toContain('검증한 뒤 파일이 바뀌었어요')
+    expect(gate).toMatchObject({ visible: true, allowed: false, reason: '검증이 실패해서 승인할 수 없어요.', sameTree: null })
   })
 
-  it.each([
-    ['insufficient', '근거'],
-    ['failed', '실패'],
-    ['none', '검증하지 않았어요'],
-  ])('%s 등급이면 막는다', (grade, expected) => {
-    const gate = approvalGate(taskDetail({ grade }))
+  it('테스트 수가 줄어든 근거 부족은 서버가 허용하면 새 기준 개수와 함께 승인할 수 있다', () => {
+    const gate = approvalGate(taskDetail({ grade: 'insufficient', task: { approval: { blockedReason: null, newTestBaseline: 3 } } }))
 
-    expect(gate.allowed).toBe(false)
-    expect(gate.reason).toContain(expected)
+    expect(gate).toMatchObject({ allowed: true, sameTree: null, newTestBaseline: 3 })
   })
 
-  it('업무 폴더를 못 정했으면 서버가 준 이유로 막는다', () => {
-    const folderProblem = '이 업무의 승인 근거를 확인할 작업 폴더를 찾지 못했어요.'
-
-    const gate = approvalGate(taskDetail({ grade: null, tree: { verified: null, current: null, same: false, folderProblem } }))
-
-    expect(gate.allowed).toBe(false)
-    expect(gate.reason).toBe(folderProblem)
-  })
-
-  it('근거 부족 이유는 실제 등급과 같은 말이다', () => {
-    expect(approvalGate(taskDetail({ grade: 'insufficient' })).reason).toBe('근거 부족이라 승인할 수 없어요.')
-  })
-
-  it('끝나지 않은 검증이 있으면 검증 중이라고 말하고 승인을 막는다', () => {
-    const gate = approvalGate(
-      taskDetail({
-        grade: 'verified',
-        verifications: [{ id: 'v2', kind: 'full', grade: 'none', treeHash: 'x', exitCode: null, testCount: null, startedAt: 5, finishedAt: null }],
-      }),
-    )
-
-    expect(gate).toMatchObject({ allowed: false, verifying: true })
-    expect(gate.reason).toContain('검증 중')
+  it('서버의 판단이 없으면 승인할 수 없다', () => {
+    expect(approvalGate(taskDetail({ task: { approval: null } })).allowed).toBe(false)
   })
 
   it('리뷰 대기가 아니면 승인 버튼 자체를 보이지 않는다', () => {
@@ -131,7 +104,7 @@ describe('기계 확인 줄', () => {
     expect(line).toBe('검증 중')
   })
 
-  it('빠른 검증이 도는 것은 등급 줄을 바꾸지 않고 승인도 막지 않는다', () => {
+  it('빠른 검증이 도는 것은 등급 줄을 바꾸지 않고 검증 중으로 보지 않는다', () => {
     const detail = taskDetail({ gradeVerificationId: 'v1', verifications: [unfinished('v2', 'fast'), run('v1', 'full', 'verified', 18, 10)] })
 
     expect(machineLine(detail)).toBe('검증됨 · 테스트 18개')

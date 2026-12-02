@@ -11,12 +11,12 @@ import { taskDetail, type TaskDetailOverrides } from '../../test/taskDetail'
 
 const defaultVerifications = [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }] as TaskDetail['verifications']
 
-function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question']; verifications?: TaskDetail['verifications'] } = {}): TaskDetail {
-  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null, verifications = defaultVerifications } = overrides
+function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question']; verifications?: TaskDetail['verifications']; approval?: TaskDetail['task']['approval'] } = {}): TaskDetail {
+  const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null, verifications = defaultVerifications, approval } = overrides
   return taskDetail({
     state,
     grade,
-    task: { deps: [{ id: 'T07', title: '부트', state: '완료' }], waitingSince: Date.now() - 3 * 3_600_000 },
+    task: { deps: [{ id: 'T07', title: '부트', state: '완료' }], waitingSince: Date.now() - 3 * 3_600_000, ...(approval === undefined ? {} : { approval }) },
     body,
     question,
     waitingTasks: [{ id: 'T10', title: null, state: null }],
@@ -133,7 +133,7 @@ describe('업무 상세', () => {
   })
 
   it('검증 뒤 파일이 바뀌었으면 승인 버튼을 끄고 이유를 보인다', async () => {
-    serve(detail({ same: false }))
+    serve(detail({ same: false, approval: { blockedReason: '검증한 뒤 파일이 바뀌었어요. 다시 검증해야 승인할 수 있어요.' } }))
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
@@ -141,8 +141,17 @@ describe('업무 상세', () => {
     expect(screen.getByRole('button', { name: '반려' })).toBeEnabled()
   })
 
+  it('테스트 수가 줄어든 업무는 새 기준을 알리고 승인할 수 있다', async () => {
+    serve(detail({ grade: 'insufficient', approval: { blockedReason: null, newTestBaseline: 3 } }))
+    renderDetail()
+
+    expect(await screen.findByText('승인하면 테스트 3개가 새 기준이 돼요')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '승인' })).toBeEnabled()
+    expect(screen.queryByText(/검증한 트리와 지금 트리가 같아요/)).not.toBeInTheDocument()
+  })
+
   it('근거 부족 등급이면 승인 버튼을 끈다', async () => {
-    serve(detail({ grade: 'insufficient' }))
+    serve(detail({ grade: 'insufficient', approval: { blockedReason: '근거 부족이라 승인할 수 없어요.' } }))
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
@@ -353,7 +362,7 @@ describe('검증 기록과 변경 파일', () => {
   it('변경 파일 합계와 검증 뒤 바뀜 표시를 보이고 diff는 펼칠 때만 읽는다', async () => {
     const user = userEvent.setup()
     const requests: string[] = []
-    serveWithFiles(detail({ grade: 'verified', same: false }), requests)
+    serveWithFiles(detail({ grade: 'verified', same: false, approval: { blockedReason: '검증한 뒤 파일이 바뀌었어요.' } }), requests)
     renderDetail()
 
     const card = await screen.findByRole('region', { name: '변경 파일' })
@@ -418,7 +427,7 @@ describe('검증 기록과 변경 파일', () => {
   it('승인할 수 없을 때 다시 검증을 누르면 검증을 시작하고 버튼이 잠긴다', async () => {
     const user = userEvent.setup()
     const requests: string[] = []
-    serveWithFiles(detail({ grade: 'insufficient' }), requests)
+    serveWithFiles(detail({ grade: 'insufficient', approval: { blockedReason: '근거 부족이라 승인할 수 없어요.' } }), requests)
     renderDetail()
 
     await user.click(await screen.findByRole('button', { name: '다시 검증' }))
@@ -435,7 +444,7 @@ describe('검증 기록과 변경 파일', () => {
       JSON.stringify({ type: '/problems/verification-folder-not-found', title: 'Conflict', status: 409, detail: reason }),
       { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
     )
-    serveWithFiles(detail({ grade: 'none', verifications: [] }), [])
+    serveWithFiles(detail({ grade: 'none', verifications: [], approval: { blockedReason: '아직 검증하지 않았어요. 검증해야 승인할 수 있어요.' } }), [])
     renderDetail()
 
     await user.click(await screen.findByRole('button', { name: '다시 검증' }))
@@ -450,7 +459,7 @@ describe('검증 기록과 변경 파일', () => {
       { id: 'v2', kind: 'full', grade: 'none', treeHash: '3f9a1c2d', exitCode: null, testCount: null, startedAt: 9_000, finishedAt: null },
       { id: 'v1', kind: 'full', grade: 'insufficient', treeHash: '3f9a1c2d', exitCode: 0, testCount: 17, startedAt: 1_000, finishedAt: 2_000 },
     ]
-    serveWithFiles(detail({ grade: 'insufficient', verifications: records as TaskDetail['verifications'] }), [])
+    serveWithFiles(detail({ grade: 'insufficient', verifications: records as TaskDetail['verifications'], approval: { blockedReason: '검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.' } }), [])
     renderDetail()
 
     const card = await screen.findByRole('region', { name: '검증 기록' })

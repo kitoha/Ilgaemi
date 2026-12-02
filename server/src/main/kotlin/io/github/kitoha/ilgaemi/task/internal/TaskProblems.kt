@@ -29,6 +29,10 @@ class TaskProblems {
     fun notReviewable(exception: NotReviewableException) = problem(HttpStatus.CONFLICT, "invalid-transition", exception)
 
     @ExceptionHandler
+    fun approvalBlocked(exception: ApprovalBlockedException) =
+        problem(HttpStatus.CONFLICT, "approval-blocked", exception)
+
+    @ExceptionHandler
     fun conflict(exception: TaskDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
 
     @ExceptionHandler

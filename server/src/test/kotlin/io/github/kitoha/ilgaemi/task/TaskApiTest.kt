@@ -137,6 +137,7 @@ class TaskApiTest {
     fun `wait records the dependency and approval of it releases the task`() {
         writeTask(alphaVault, "T18", "리뷰 대기")
         writeTask(alphaVault, "T20", "할 일")
+        verifiedRun("T18")
 
         val waited = postForm("/api/ant/tasks/T20/wait", mapOf("on" to "T18"))
 
@@ -486,6 +487,112 @@ class TaskApiTest {
         assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 반려\n\\# 다시\n\\\\## 그대로\n")
     }
 
+    @Test
+    fun `approve is refused without any verification`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        taskRepository("T20")
+
+        assertApprovalBlocked("아직 검증하지 않았어요. 검증해야 승인할 수 있어요.")
+    }
+
+    @Test
+    fun `approve is refused when the full check failed`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "failed", startedAt = 1)
+
+        assertApprovalBlocked("검증이 실패해서 승인할 수 없어요.")
+    }
+
+    @Test
+    fun `approve is refused on thin evidence that is not a drop in the test count`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 1, exitCode = null)
+
+        assertApprovalBlocked("근거 부족이라 승인할 수 없어요.")
+    }
+
+    @Test
+    fun `approve is refused when files changed after the verified run`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "changed")
+
+        assertApprovalBlocked("검증한 뒤 파일이 바뀌었어요. 다시 검증해야 승인할 수 있어요.")
+    }
+
+    @Test
+    fun `approve is refused while a full check is running`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at)
+            values ('v9', 'alpha', 'T20', :repo, 'abc', 'full', 'c', 'none', 9)
+            """.trimIndent(),
+        ).param("repo", repo.toString()).update()
+
+        assertApprovalBlocked("검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.")
+    }
+
+    @Test
+    fun `approve is refused when the task folder cannot be found`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+
+        val folderProblem = getJson("/api/tasks/T20")["tree"]["folderProblem"].stringValue()
+
+        assertApprovalBlocked(folderProblem)
+    }
+
+    @Test
+    fun `a drop in the test count can be approved only on the tree that was checked`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        Files.writeString(repo.resolve("a.txt"), "one")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 1, testCount = 3)
+        Files.writeString(repo.resolve("a.txt"), "two")
+
+        assertApprovalBlocked("검증한 뒤 파일이 바뀌었어요")
+
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        val approval = getJson("/api/tasks/T20")["task"]["approval"]
+        assertThat(approval["blockedReason"].isNull).isTrue()
+        assertThat(approval["newTestBaseline"].intValue()).isEqualTo(3)
+        assertThat(postJson("/api/tasks/T20/approve", "").statusCode()).isEqualTo(200)
+        assertThat(stateOf(alphaVault, "T20")).isEqualTo("완료")
+    }
+
+    @Test
+    fun `approval is described only for review tasks`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "진행 중")
+        verifiedRun("T20")
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+
+        assertThat(board.getValue("T20")["approval"]["blockedReason"].isNull).isTrue()
+        assertThat(board.getValue("T20")["approval"]["newTestBaseline"].isNull).isTrue()
+        assertThat(board.getValue("T21")["approval"].isNull).isTrue()
+    }
+
+    private fun verifiedRun(taskId: String): Path {
+        val repo = taskRepository(taskId)
+        Files.writeString(repo.resolve("a.txt"), "one")
+        insertVerification("v-$taskId", repo, verificationRecords.currentTree(repo)!!, "verified", startedAt = 1, task = taskId)
+        return repo
+    }
+
+    private fun assertApprovalBlocked(reason: String) {
+        val response = postJson("/api/tasks/T20/approve", "")
+
+        assertProblem(response, 409, "/problems/approval-blocked")
+        assertThat(json(response)["detail"].stringValue()).contains(reason)
+        assertThat(stateOf(alphaVault, "T20")).isEqualTo("리뷰 대기")
+        assertThat(getJson("/api/tasks/T20")["task"]["approval"]["blockedReason"].stringValue()).contains(reason)
+    }
+
     private fun taskRepository(taskId: String): Path {
         val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}")).toRealPath()
         git(repo, "init", "-q", "-b", "ilgaemi/$taskId")
@@ -496,13 +603,24 @@ class TaskApiTest {
         return repo
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full") {
+    private fun insertVerification(
+        id: String,
+        repo: Path,
+        tree: String,
+        grade: String,
+        startedAt: Long,
+        kind: String = "full",
+        task: String = "T20",
+        exitCode: Int? = 0,
+        testCount: Int? = null,
+    ) {
         jdbcClient.sql(
             """
-            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
-            values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :grade, :startedAt, :startedAt)
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
+            values (:id, 'alpha', :task, :repo, :tree, :kind, 'c', :exitCode, :testCount, :grade, :startedAt, :startedAt)
             """.trimIndent(),
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).update()
+        ).param("id", id).param("task", task).param("repo", repo.toString()).param("tree", tree).param("grade", grade)
+            .param("startedAt", startedAt).param("kind", kind).param("exitCode", exitCode).param("testCount", testCount).update()
     }
 
     private fun git(repo: Path, vararg args: String) {
