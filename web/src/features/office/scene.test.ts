@@ -1,10 +1,12 @@
 import type { InboxTask } from '../home/inbox'
-import { localTime, session } from '../../test/sessions'
+import { localTime, sessionAt } from '../../test/sessions'
+import type { SessionSummary } from '../sessions/types'
 import { characterForRole, spriteFor } from './characters'
 import { officeLayout } from './layout'
 import { isMoving, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
 
 const now = new Date(2026, 11, 2, 10, 0)
+const session = (overrides: Partial<SessionSummary> = {}): SessionSummary => sessionAt(now, overrides)
 
 function inboxTask(overrides: Partial<InboxTask>): InboxTask {
   return { projectId: 'ilgaemi', id: 'T09', title: 't', state: '질문 있음', role: null, docPath: 'd', deps: [], ...overrides } as InboxTask
@@ -15,7 +17,7 @@ const projects = ['ilgaemi', 'p2']
 describe('세션 배치', () => {
   it('일하는 세션은 프로젝트의 업무 공간에, 오늘 끝난 세션은 휴게실에 앉는다', () => {
     const placements = placeSessions(
-      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: localTime(2, 8, 0) })],
+      [session({ id: 'a' }), session({ id: 'b', projectId: 'p2' }), session({ id: 'c', state: 'ended', endedAt: localTime(2, 9, 30) })],
       [],
       projects,
       officeLayout,
@@ -44,7 +46,7 @@ describe('세션 배치', () => {
 
   it('어제 끝난 세션과 방이 없는 프로젝트의 세션은 그리지 않는다', () => {
     const placements = placeSessions(
-      [session({ id: 'old', state: 'ended', endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
+      [session({ id: 'old', state: 'ended', startedAt: localTime(1, 19, 0), lastEventAt: localTime(1, 20, 0), endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
       [],
       projects,
       officeLayout,
