@@ -91,7 +91,7 @@ class CliScriptTest {
     @Test
     fun `done is accepted for a task in progress that has a session folder`() {
         writeTask("T20", "진행 중")
-        insertSession("T20", Files.createDirectories(scratch.resolve("alpha/session-folder")))
+        insertSession("T20", repositoryOnBranch("ilgaemi/T20"))
 
         val result = run(listOf("done", "--task", "T20"))
 
@@ -258,6 +258,13 @@ class CliScriptTest {
         return Result(process.exitValue(), output)
     }
 
+    private fun repositoryOnBranch(branch: String): Path {
+        val repository = Files.createDirectories(scriptHome.resolve("session-repository"))
+        val process = ProcessBuilder("git", "init", "-q", "-b", branch).directory(repository.toFile()).redirectErrorStream(true).start()
+        check(process.waitFor() == 0) { process.inputStream.readAllBytes().toString(Charsets.UTF_8) }
+        return repository
+    }
+
     private fun writeTask(id: String, state: String) {
         Files.writeString(
             docOf(id),
@@ -285,6 +292,11 @@ class CliScriptTest {
         private val scratch: Path = Files.createTempDirectory("ilgaemi-cli-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val vault: Path = Files.createDirectories(scratch.resolve("alpha/vault"))
+
+        init {
+            val process = ProcessBuilder("git", "init", "-q", "-b", "main").directory(vault.parent.toFile()).redirectErrorStream(true).start()
+            check(process.waitFor() == 0) { process.inputStream.readAllBytes().toString(Charsets.UTF_8) }
+        }
 
         @JvmStatic
         @DynamicPropertySource

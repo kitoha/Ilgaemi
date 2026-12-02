@@ -47,10 +47,7 @@ class DoneVerification(
         val requestedAt = clock.instant()
         return executor.submit {
             try {
-                val workingDirectory = workingDirectories.find(projectId, id) ?: run {
-                    log.warn("업무 {}/{} 를 다시 검증할 작업 폴더를 찾지 못했어요", projectId, id)
-                    return@submit
-                }
+                val workingDirectory = workingDirectories.require(projectId, id)
                 val verification = verifier.verify(
                     VerificationRequest(
                         projectId,
@@ -68,10 +65,7 @@ class DoneVerification(
     }
 
     private fun verifyAndAdvance(projectId: String, id: TaskId, deadline: Instant) {
-        val workingDirectory = workingDirectories.find(projectId, id) ?: run {
-            log.warn("업무 {}/{} 를 검증할 작업 폴더를 찾지 못했어요", projectId, id)
-            return
-        }
+        val workingDirectory = workingDirectories.require(projectId, id)
         val verification = verifier.verify(
             VerificationRequest(projectId, workingDirectory, VerificationKind.FULL, deadline, taskId = id.value),
         )
