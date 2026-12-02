@@ -88,6 +88,8 @@ Ilgaemi is in early development and runs from source.
            full: ["./gradlew", "build", "--no-daemon"]
    ```
 
+   `root` must not be a subfolder of the git repository's main checkout. Such a registration is not supported: `ilgaemi start` creates task worktrees under the main checkout, which is outside `root`.
+
 3. Start the daemon, install the hooks and open the screen.
 
    ```bash
