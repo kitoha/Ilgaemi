@@ -35,6 +35,9 @@ export function approvalGate(detail: TaskDetail): ApprovalGate {
   if (verifying) {
     return { visible, allowed: false, reason: VERIFYING_REASON, sameTree: null, verifying }
   }
+  if (tree.folderProblem) {
+    return { visible, allowed: false, reason: tree.folderProblem, sameTree: null, verifying }
+  }
   if (grade === 'verified' && tree.same) {
     return { visible, allowed: visible, reason: null, sameTree: shortTree(tree.verified), verifying }
   }

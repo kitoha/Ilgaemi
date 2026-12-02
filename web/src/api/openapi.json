@@ -584,6 +584,9 @@
           "current" : {
             "type" : [ "string", "null" ]
           },
+          "folderProblem" : {
+            "type" : [ "string", "null" ]
+          },
           "same" : {
             "type" : "boolean"
           },

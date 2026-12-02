@@ -71,7 +71,7 @@ class TaskApiTest {
             vault.resolve("업무").deleteRecursively()
             Files.createDirectories(vault.resolve("업무"))
         }
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
     }
@@ -262,8 +262,7 @@ class TaskApiTest {
     @Test
     fun `detail compares the verified tree with the tree now`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         jdbcClient.sql(
@@ -291,8 +290,7 @@ class TaskApiTest {
         writeTask(alphaVault, "T20", "리뷰 대기")
         writeTask(alphaVault, "T21", "리뷰 대기")
         writeTask(alphaVault, "T22", "진행 중")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
@@ -311,8 +309,7 @@ class TaskApiTest {
     @Test
     fun `tree comparison uses the latest verified run, not a later failed one`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
@@ -330,20 +327,38 @@ class TaskApiTest {
     fun `a run still in progress does not replace the grade of the last finished run`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
         writeTask(alphaVault, "T21", "리뷰 대기")
-        insertVerification("v1", scratch, "abc", "insufficient", startedAt = 1)
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, "abc", "insufficient", startedAt = 1)
         jdbcClient.sql(
             """
             insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at)
             values ('v2', 'alpha', 'T20', :repo, 'abc', 'full', 'c', 'none', 9),
                    ('v3', 'alpha', 'T21', :repo, 'abc', 'full', 'c', 'none', 9)
             """.trimIndent(),
-        ).param("repo", scratch.toString()).update()
+        ).param("repo", repo.toString()).update()
 
         val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
 
         assertThat(board.getValue("T20")["grade"].stringValue()).isEqualTo("insufficient")
         assertThat(board.getValue("T21")["grade"].isNull).isTrue()
         assertThat(getJson("/api/tasks/T20")["verifications"][0]["finishedAt"].isNull).isTrue()
+    }
+
+    @Test
+    fun `runs from outside the task folder count for neither the grade nor the tree`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        val elsewhere = Files.createDirectories(scratch.resolve("elsewhere-${System.nanoTime()}"))
+        git(elsewhere, "init", "-q")
+        Files.writeString(elsewhere.resolve("a.txt"), "main")
+        insertVerification("v1", repo, "0000000000000000000000000000000000000000", "failed", startedAt = 1)
+        insertVerification("v2", elsewhere, verificationRecords.currentTree(elsewhere)!!, "verified", startedAt = 9)
+
+        val detail = getJson("/api/tasks/T20")
+
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("failed")
+        assertThat(detail["tree"]["verified"].isNull).isTrue()
+        assertThat(detail["tree"]["same"].booleanValue()).isFalse()
     }
 
     @Test
@@ -418,6 +433,16 @@ class TaskApiTest {
 
         assertThat(Files.readString(docOf(alphaVault, "T20"))).endsWith("## 답변\n\\## 해결\n- 확인: 통과\n")
         assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 반려\n\\# 다시\n\\\\## 그대로\n")
+    }
+
+    private fun taskRepository(taskId: String): Path {
+        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}")).toRealPath()
+        git(repo, "init", "-q", "-b", "ilgaemi/$taskId")
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, 'alpha', :taskId, :cwd, 'active', 1, 1)",
+        ).param("id", "session-$taskId").param("taskId", taskId).param("cwd", repo.toString()).update()
+        return repo
     }
 
     private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {

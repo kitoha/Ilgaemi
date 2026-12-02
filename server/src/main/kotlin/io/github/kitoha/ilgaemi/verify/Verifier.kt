@@ -8,6 +8,8 @@ interface Verifier {
 
     fun verify(request: VerificationRequest): Verification
 
+    fun hasCommand(projectId: String, kind: VerificationKind): Boolean
+
     fun currentGrade(projectId: String, repository: Path, kind: VerificationKind): Grade
 
     fun acceptTestCountBaseline(projectId: String, taskId: String): List<Verification>
