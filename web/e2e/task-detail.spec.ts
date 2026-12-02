@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
-import { loadScenario } from './lib/scenario.ts'
+import { documentsDir, loadScenario } from './lib/scenario.ts'
 
 const scenario = loadScenario('task-detail')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
@@ -42,45 +42,10 @@ function documentPath(id: string): string {
   return join(vault, name)
 }
 
-function writeDocument(id: string, frontmatter: string[], body: string[]): void {
-  writeFileSync(documentPath(id), ['---', ...frontmatter, '---', '', ...body, ''].join('\n'))
+function writeDocument(id: string, frontmatter: string[], documentFile: string): void {
+  const body = readFileSync(join(documentsDir, documentFile), 'utf8')
+  writeFileSync(documentPath(id), ['---', ...frontmatter, '---', '', body].join('\n'))
 }
-
-const reviewBody = [
-  '# 훅 수신',
-  '',
-  'M1 관찰 · 크기 M',
-  '',
-  '## 문제',
-  'Claude Code 세션이 무엇을 하는지 기록할 입구가 없다.',
-  '',
-  '## 해결',
-  '- events와 sessions를 한 트랜잭션으로 묶어 저장 · 커밋 a1b2c3d',
-  '- 확인: 고정 파일 6개 재생 계약 테스트 통과',
-  '',
-  '## 다음',
-  '- [ ] 세션과 업무 연결',
-  '',
-  '## 완료 기준',
-  '- [x] 원문 저장',
-  '- [x] 항상 200',
-  '- [ ] 고정 파일 재생 계약 테스트 통과',
-]
-
-const questionBody = [
-  '# Modulith verify',
-  '',
-  'M1 관찰 · 크기 S',
-  '',
-  '## 문제',
-  'Kotlin internal은 바이트코드에서 public이라 모듈 경계가 깨져도 모른다.',
-  '',
-  '## 의견 · 질문 있음',
-  'Modulith가 Boot 4.2를 아직 공식 지원하지 않아요. 경계 검사를 어떻게 할지 정해 주세요.',
-  '',
-  '1. Spring Boot 4.1로 내리기',
-  '2. ArchUnit으로 직접 만들기',
-]
 
 test.beforeAll(async () => {
   daemon = await startDaemon(scenario, { logDirectory: resultsDirectory })
@@ -89,8 +54,6 @@ test.beforeAll(async () => {
   execFileSync('git', ['init', '--quiet'], { cwd: repository })
   writeFileSync(join(repository, 'work.txt'), 'done')
   seedVerifiedRun()
-  writeDocument('T09', ['id: T09', 'schema: 1', 'state: 리뷰 대기', 'role: 백엔드', 'deps: [T07]'], reviewBody)
-  writeDocument('T12', ['id: T12', 'schema: 1', 'state: 질문 있음', 'role: 백엔드', 'deps: [T07]'], questionBody)
 })
 
 test.afterAll(async () => {
@@ -141,7 +104,7 @@ test('상태가 그대로인 문서 본문 편집도 새로고침 없이 화면�
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })
 
-  writeDocument('T05', ['id: T05', 'schema: 1', 'state: 할 일', 'role: 인프라', 'deps: []'], ['# GitHub Actions CI', '', '## 문제', '- 병합 전에 돌릴 검사가 없다.'])
+  writeDocument('T05', ['id: T05', 'schema: 1', 'state: 할 일', 'role: 인프라', 'deps: []'], 'ci-edited.md')
 
   await expect(page.getByText('병합 전에 돌릴 검사가 없다.')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
