@@ -356,6 +356,22 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).queryByText('변경된 파일이 없어요.')).not.toBeInTheDocument()
   })
 
+  it('완료 업무의 작업 폴더가 없으면 착수 안내 대신 더 보여 주지 않는다고만 말한다', async () => {
+    const reason = '`ilgaemi/T09` 브랜치의 worktree를 만들어 주세요'
+    filesResponse = () =>
+      new Response(JSON.stringify({ type: '/problems/verification-folder-not-found', detail: reason }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      })
+    serveWithFiles(detail({ state: '완료' }), [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '변경 파일' })
+    expect(await within(card).findByText('완료한 업무의 작업 폴더가 없어서 변경 파일은 더 보여 주지 않아요.')).toBeInTheDocument()
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(card).queryByText(reason)).not.toBeInTheDocument()
+  })
+
   it('diff에 건너뛰기 표식이 추가됐으면 경고하고 그 줄 보기로 파일을 펼친다', async () => {
     const user = userEvent.setup()
     serveWithFiles(detail(), [])

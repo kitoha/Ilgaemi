@@ -8,6 +8,7 @@ export interface ProblemDetail {
 export const problemTypes = {
   invalidTransition: '/problems/invalid-transition',
   conflict: '/problems/conflict',
+  verificationFolderNotFound: '/problems/verification-folder-not-found',
   unreachable: '/problems/unreachable',
   unknown: 'about:blank',
 } as const

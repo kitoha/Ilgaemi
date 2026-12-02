@@ -330,6 +330,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             files={files.data}
             error={files.error}
             loading={files.isPending}
+            done={summary.state === '완료'}
             skips={skips}
             openPaths={openPaths}
             onToggle={togglePath}

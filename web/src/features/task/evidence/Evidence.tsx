@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { isApiError, problemTypes } from '../../../api/client'
 import { describeError } from '../../../api/errors'
 import { useTaskDiff } from '../../../api/queries'
 import type { TaskDetail } from '../../board/columns'
@@ -186,16 +187,18 @@ interface FilesCardProps {
   files: TaskFileList | undefined
   error: unknown
   loading: boolean
+  done: boolean
   skips: readonly SkipMarker[]
   openPaths: ReadonlySet<string>
   onToggle: (path: string) => void
   jumpToSkip: number
 }
 
-export function FilesCard({ taskId, projectId, files, error, loading, skips, openPaths, onToggle, jumpToSkip }: FilesCardProps) {
+export function FilesCard({ taskId, projectId, files, error, loading, done, skips, openPaths, onToggle, jumpToSkip }: FilesCardProps) {
   const summary = files === undefined ? null : summarizeFiles(files.files)
   const skipPaths = new Set(skips.map((marker) => marker.path))
   const firstSkipPath = skips[0]?.path
+  const removedAfterDone = done && isApiError(error) && error.type === problemTypes.verificationFolderNotFound
   return (
     <section className={styles.card} aria-labelledby="files-title" aria-busy={loading}>
       <div className={styles.recordHead}>
@@ -208,7 +211,9 @@ export function FilesCard({ taskId, projectId, files, error, loading, skips, ope
           </span>
         )}
       </div>
-      {error !== null && error !== undefined ? (
+      {removedAfterDone ? (
+        <p className={styles.recordEmpty}>완료한 업무의 작업 폴더가 없어서 변경 파일은 더 보여 주지 않아요.</p>
+      ) : error !== null && error !== undefined ? (
         <p className={styles.error} role="alert">
           {describeError(error)}
         </p>
