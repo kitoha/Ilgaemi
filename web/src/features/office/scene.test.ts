@@ -47,7 +47,7 @@ describe('세션 배치', () => {
 
   it('어제 끝난 세션과 방이 없는 프로젝트의 세션은 그리지 않는다', () => {
     const placements = placeSessions(
-      [session({ id: 'old', state: 'ended', startedAt: localTime(1, 19, 0), lastEventAt: localTime(1, 20, 0), endedAt: localTime(1, 20, 0) }), session({ id: 'x', projectId: 'p9' })],
+      [session({ id: 'old', state: 'ended', startedAt: localTime(1, 19, 0), endedAt: localTime(1, 20, 0), lastEventAt: localTime(2, 9, 0) }), session({ id: 'x', projectId: 'p9' })],
       [],
       projects,
       officeLayout,
