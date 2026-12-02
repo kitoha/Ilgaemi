@@ -4,28 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
 import type { TaskDetail } from '../board/columns'
+import reviewBody from '../../../e2e/scenarios/documents/hook-receipt-review.md?raw'
 import { TaskDetailPage } from './TaskDetailPage'
-
-const reviewBody = [
-  '# /hooks/{event} 수신',
-  '',
-  'M1 관찰 · 크기 M',
-  '',
-  '## 문제',
-  'Claude Code 세션이 무엇을 하는지 기록할 입구가 없다.',
-  '',
-  '## 해결',
-  '- events와 sessions를 한 트랜잭션으로 묶어 저장 · 커밋 a1b2c3d',
-  '- 확인: 고정 파일 6개 재생 계약 테스트 통과',
-  '',
-  '## 다음',
-  '- [ ] 세션과 업무 연결',
-  '',
-  '## 완료 기준',
-  '- [x] 원문 저장',
-  '- [x] 항상 200',
-  '- [ ] 계약 테스트',
-].join('\n')
 
 function detail(overrides: { state?: string; grade?: string | null; same?: boolean; body?: string; question?: TaskDetail['question'] } = {}): TaskDetail {
   const { state = '리뷰 대기', grade = 'verified', same = true, body = reviewBody, question = null } = overrides

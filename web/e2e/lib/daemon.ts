@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findJava } from './java.ts'
-import type { Scenario } from './scenario.ts'
+import { documentsDir, type Scenario, type ScenarioTask } from './scenario.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
@@ -78,13 +78,17 @@ function git(directory: string, args: string[]): void {
   execFileSync('git', args, { cwd: directory, stdio: 'ignore' })
 }
 
+function documentBody(task: ScenarioTask): string {
+  return task.document === undefined ? `# ${task.title}\n` : readFileSync(join(documentsDir, task.document), 'utf8')
+}
+
 export function prepareProject(scenario: Scenario, projectRoot: string): void {
   const vault = join(projectRoot, 'vault', '업무')
   mkdirSync(vault, { recursive: true })
   for (const task of scenario.tasks) {
     writeFileSync(
       join(vault, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
-      ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, `deps: [${(task.deps ?? []).join(', ')}]`, '---', '', `# ${task.title}`, ''].join('\n'),
+      ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, `deps: [${(task.deps ?? []).join(', ')}]`, '---', '', documentBody(task)].join('\n'),
     )
   }
   for (const session of Object.values(scenario.sessions)) {
