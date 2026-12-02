@@ -181,7 +181,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
               ) : (
                 <Badge tone={stateTone(summary.state)}>{summary.state}</Badge>
               )}
-              {grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
+              {gate.verifying ? <Badge tone="neutral">검증 중</Badge> : grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
               {parsed.meta === null ? null : <span className={styles.meta}>{parsed.meta}</span>}
               <code className={styles.docPath}>{summary.docPath}</code>
             </div>
@@ -205,9 +205,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                 </div>
               ) : null}
             </div>
-            {gate.visible ? (
-              <p className={styles.gateLine} data-allowed={gate.allowed}>
-                {gate.allowed ? `검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}` : '근거가 충분해야 승인할 수 있어요'}
+            {gate.visible && gate.allowed ? (
+              <p className={styles.gateLine} data-allowed="true">
+                {`검증한 트리와 지금 트리가 같아요 · ${gate.sameTree}`}
               </p>
             ) : null}
             {approve.isError ? (

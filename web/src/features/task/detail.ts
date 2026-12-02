@@ -6,6 +6,7 @@ export interface ApprovalGate {
   allowed: boolean
   reason: string | null
   sameTree: string | null
+  verifying: boolean
 }
 
 const SHORT_TREE_LENGTH = 7
@@ -17,18 +18,28 @@ export function shortTree(hash: string | null | undefined): string | null {
 const gradeReasons: Record<string, string> = {
   none: '아직 검증하지 않았어요. 검증해야 승인할 수 있어요.',
   failed: '검증이 실패해서 승인할 수 없어요.',
-  insufficient: '근거가 충분해야 승인할 수 있어요.',
+  insufficient: '근거 부족이라 승인할 수 없어요.',
+}
+
+const VERIFYING_REASON = '검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.'
+
+export function isVerifying(detail: TaskDetail): boolean {
+  return detail.verifications.some((verification) => verification.finishedAt === null || verification.finishedAt === undefined)
 }
 
 export function approvalGate(detail: TaskDetail): ApprovalGate {
   const { task, tree } = detail
   const visible = task.state === '리뷰 대기'
   const grade = task.grade ?? 'none'
+  const verifying = isVerifying(detail)
+  if (verifying) {
+    return { visible, allowed: false, reason: VERIFYING_REASON, sameTree: null, verifying }
+  }
   if (grade === 'verified' && tree.same) {
-    return { visible, allowed: visible, reason: null, sameTree: shortTree(tree.verified) }
+    return { visible, allowed: visible, reason: null, sameTree: shortTree(tree.verified), verifying }
   }
   const reason = grade === 'verified' ? '검증한 뒤 파일이 바뀌었어요. 다시 검증해야 승인할 수 있어요.' : (gradeReasons[grade] ?? gradeReasons.none ?? null)
-  return { visible, allowed: false, reason, sameTree: null }
+  return { visible, allowed: false, reason, sameTree: null, verifying }
 }
 
 export interface TimelineEntry {
@@ -132,6 +143,9 @@ export function machineLine(detail: TaskDetail): string {
   const latest = detail.verifications[0]
   if (latest === undefined) {
     return '아직 검증하지 않았어요'
+  }
+  if (isVerifying(detail)) {
+    return '검증 중'
   }
   const grade = gradeBadge({ ...detail.task, state: '리뷰 대기', grade: latest.grade })?.label ?? latest.grade
   const count = latest.testCount

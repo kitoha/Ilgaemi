@@ -39,6 +39,22 @@ describe('승인 조건', () => {
     expect(gate.reason).toContain(expected)
   })
 
+  it('근거 부족 이유는 실제 등급과 같은 말이다', () => {
+    expect(approvalGate(detail({ grade: 'insufficient' })).reason).toBe('근거 부족이라 승인할 수 없어요.')
+  })
+
+  it('끝나지 않은 검증이 있으면 검증 중이라고 말하고 승인을 막는다', () => {
+    const gate = approvalGate(
+      detail({
+        grade: 'verified',
+        verifications: [{ id: 'v2', kind: 'full', grade: 'none', treeHash: 'x', exitCode: null, testCount: null, startedAt: 5, finishedAt: null }],
+      }),
+    )
+
+    expect(gate).toMatchObject({ allowed: false, verifying: true })
+    expect(gate.reason).toContain('검증 중')
+  })
+
   it('리뷰 대기가 아니면 승인 버튼 자체를 보이지 않는다', () => {
     expect(approvalGate(detail({ state: '진행 중' })).visible).toBe(false)
   })
@@ -92,6 +108,19 @@ describe('기계 확인 줄', () => {
     )
 
     expect(line).toBe('검증됨 · 테스트 18개')
+  })
+
+  it('끝나지 않은 검증이 가장 최근이면 검증 중이라고 말한다', () => {
+    const line = machineLine(
+      detail({
+        verifications: [
+          { id: 'v2', kind: 'full', grade: 'none', treeHash: 'x', exitCode: null, testCount: null, startedAt: 5, finishedAt: null },
+          { id: 'v1', kind: 'full', grade: 'insufficient', treeHash: 'y', exitCode: 0, testCount: 17, startedAt: 0, finishedAt: 1 },
+        ],
+      }),
+    )
+
+    expect(line).toBe('검증 중')
   })
 
   it('검증이 없으면 없다고 말한다', () => {
