@@ -3,28 +3,9 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
 import { queryKeys } from '../../api/queries'
+import { session } from '../../test/sessions'
 import { SessionsPage } from './SessionsPage'
 import type { SessionSummary } from './types'
-
-function session(overrides: Partial<SessionSummary>): SessionSummary {
-  const now = Date.now()
-  return {
-    id: 'a90f3c11-0000',
-    projectId: 'ilgaemi',
-    state: 'active',
-    taskId: 'T31',
-    taskTitle: 'ProcessRunner',
-    role: '백엔드',
-    branch: 'ilgaemi/T31',
-    startedAt: new Date(now - 64 * 60_000).toISOString(),
-    lastEventAt: new Date(now - 12_000).toISOString(),
-    endedAt: null,
-    elapsedMillis: 64 * 60_000,
-    lastTool: { tool: 'Edit', target: 'server/ProcessRunner.kt', at: new Date(now - 12_000).toISOString() },
-    filesEditedWithoutTask: 0,
-    ...overrides,
-  }
-}
 
 function respondWith(sessions: SessionSummary[]) {
   vi.stubGlobal(
