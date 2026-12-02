@@ -122,6 +122,7 @@ class TaskFilesApiTest {
         insertVerification("v1", scratch.resolve("gone-folder"), "", "insufficient", startedAt = 9)
         insertVerification("v0", realWorktree, verifiedTree, "verified", startedAt = 5)
         Files.writeString(realWorktree.resolve("later.txt"), "after verification\n")
+        insertVerification("v1-fast", realWorktree, verificationRecords.currentTree(realWorktree)!!, "verified", startedAt = 9, kind = "fast")
 
         val files = getJson("/api/tasks/T20/files")
 
@@ -182,11 +183,11 @@ class TaskFilesApiTest {
         assertProblem(get("/api/tasks/T30/files/diff?project=plain&path=a.txt"), 409, "/problems/repository-unavailable")
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {
+    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full") {
         jdbcClient.sql(
             "insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at) " +
-                "values (:id, 'alpha', 'T20', :repo, :tree, 'fast', 'c', 0, :grade, :startedAt, :startedAt)",
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).update()
+                "values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :grade, :startedAt, :startedAt)",
+        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).update()
     }
 
     private fun linkSession(taskId: String, cwd: Path, projectId: String = "alpha") {

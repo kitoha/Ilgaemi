@@ -125,6 +125,16 @@ class HistoryApiTest {
     }
 
     @Test
+    fun `a fast run finished after the full check does not change the history grade`() {
+        writeTask("T11", "리뷰 대기")
+        transition("T11", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(2)))
+        verification("v1", "T11", "insufficient", ago(Duration.ofHours(4)), "근거 부족")
+        verification("v2", "T11", "verified", ago(Duration.ofHours(3)), kind = "fast")
+
+        assertThat(history("")["items"][0]["grade"].stringValue()).isEqualTo("insufficient")
+    }
+
+    @Test
     fun `filters select entries and every filter has its count`() {
         listOf("T01", "T02", "T03", "T04", "T05").forEach { writeTask(it, "리뷰 대기") }
         transition("T01", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(9)))
@@ -209,13 +219,13 @@ class HistoryApiTest {
         ).param("p", project).param("t", task).param("f", from).param("to", to).param("a", actor).param("r", reason).param("at", at).update()
     }
 
-    private fun verification(id: String, task: String, grade: String, finishedAt: Long, outputTail: String? = null) {
+    private fun verification(id: String, task: String, grade: String, finishedAt: Long, outputTail: String? = null, kind: String = "full") {
         jdbcClient.sql(
             """
             insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, output_tail, started_at, finished_at)
-            values (:id, 'alpha', :t, '/r', 'tree', 'full', 'c', :g, :o, :s, :f)
+            values (:id, 'alpha', :t, '/r', 'tree', :k, 'c', :g, :o, :s, :f)
             """.trimIndent(),
-        ).param("id", id).param("t", task).param("g", grade).param("o", outputTail).param("s", finishedAt - 1).param("f", finishedAt).update()
+        ).param("id", id).param("t", task).param("g", grade).param("o", outputTail).param("s", finishedAt - 1).param("f", finishedAt).param("k", kind).update()
     }
 
     private fun writeTask(id: String, state: String, role: String = "백엔드", record: String? = null) {

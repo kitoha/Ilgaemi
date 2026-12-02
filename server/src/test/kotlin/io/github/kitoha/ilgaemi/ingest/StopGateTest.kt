@@ -1,6 +1,9 @@
 package io.github.kitoha.ilgaemi.ingest
 
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
+import io.github.kitoha.ilgaemi.verify.VerificationKind
+import io.github.kitoha.ilgaemi.verify.VerificationRequest
+import io.github.kitoha.ilgaemi.verify.Verifier
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.BeforeEach
@@ -20,6 +23,7 @@ import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -33,6 +37,9 @@ class StopGateTest {
 
     @Autowired
     lateinit var jdbcClient: JdbcClient
+
+    @Autowired
+    lateinit var verifier: Verifier
 
     private val httpClient: HttpClient = HttpClient.newHttpClient()
 
@@ -185,9 +192,74 @@ class StopGateTest {
         awaitState("T20", "리뷰 대기")
 
         assertThat(repositoriesOf("T20")).containsOnly(worktree.toString())
+        assertThat(detail("T20")["task"]["grade"].stringValue()).isEqualTo("verified")
         assertThat(detail("T20")["tree"]["same"].booleanValue()).isTrue()
         Files.writeString(worktree.resolve("after.txt"), "changed after verification")
         assertThat(detail("T20")["tree"]["same"].booleanValue()).isFalse()
+    }
+
+    @Test
+    fun `a stop during a full check that finds fewer tests does not make the task verified`() {
+        writeTask("T20", "진행 중")
+        val worktree = addTaskWorktree(repository, "T20")
+        val session = startSession("T20")
+        ant("T20", "done")
+        awaitState("T20", "리뷰 대기")
+        postDirector("/api/tasks/T20/reject", """{"reason":"한 번 더"}""")
+        ant("T20", "claim")
+        Files.writeString(testCount, "3")
+        Files.writeString(worktree.resolve("work.txt"), "tests removed")
+        Files.writeString(fullDelay, "2")
+
+        ant("T20", "done")
+        Thread.sleep(700)
+        stop(session)
+        awaitState("T20", "리뷰 대기")
+
+        assertThat(kindsAndGradesOf("T20")).contains("fast" to "verified", "full" to "insufficient")
+        val detail = detail("T20")
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("insufficient")
+        assertThat(detail["task"]["treeSame"].isNull).isTrue()
+        assertThat(gradeVerification(detail)["kind"].stringValue()).isEqualTo("full")
+    }
+
+    @Test
+    fun `a stop during a failing full check does not make the task in progress verified`() {
+        writeTask("T20", "진행 중")
+        addTaskWorktree(repository, "T20")
+        val session = startSession("T20")
+        Files.writeString(fullStatus, "2")
+        Files.writeString(fullDelay, "2")
+
+        ant("T20", "done")
+        Thread.sleep(700)
+        stop(session)
+
+        await().atMost(Duration.ofSeconds(10)).until { gradesOf("T20").size == 2 }
+        assertThat(kindsAndGradesOf("T20")).containsExactlyInAnyOrder("fast" to "verified", "full" to "failed")
+        assertThat(stateOf("T20")).isEqualTo("진행 중")
+        assertThat(detail("T20")["task"]["grade"].stringValue()).isEqualTo("failed")
+    }
+
+    @Test
+    fun `a stop that gives up waiting for the full check leaves the passing task approvable`() {
+        writeTask("T20", "진행 중")
+        val worktree = addTaskWorktree(repository, "T20")
+        Files.writeString(fullDelay, "3")
+
+        ant("T20", "done")
+        Thread.sleep(700)
+        verifier.verify(
+            VerificationRequest("alpha", worktree, VerificationKind.FAST, Instant.now().plusSeconds(1), taskId = "T20"),
+        )
+        awaitState("T20", "리뷰 대기")
+        postDirector("/api/tasks/T20/verify", null)
+
+        assertThat(kindsAndGradesOf("T20")).containsExactlyInAnyOrder("fast" to "insufficient", "full" to "verified")
+        val detail = detail("T20")
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("verified")
+        assertThat(detail["task"]["treeSame"].booleanValue()).isTrue()
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
     }
 
     @Test
@@ -377,6 +449,15 @@ class StopGateTest {
     private fun awaitState(task: String, state: String, vaultFolder: Path = vault) {
         await().atMost(Duration.ofSeconds(15)).until { stateOf(task, vaultFolder) == state }
     }
+
+    private fun kindsAndGradesOf(task: String): List<Pair<String, String>> =
+        jdbcClient.sql("select kind, grade from verifications where task_id = :task and finished_at is not null")
+            .param("task", task)
+            .query { rs, _ -> rs.getString("kind") to rs.getString("grade") }
+            .list()
+
+    private fun gradeVerification(detail: JsonNode): JsonNode =
+        detail["verifications"].items().single { it["id"].stringValue() == detail["gradeVerificationId"]?.stringValue() }
 
     private fun gradesOf(task: String): List<String> =
         jdbcClient.sql("select grade from verifications where task_id = :task and finished_at is not null")

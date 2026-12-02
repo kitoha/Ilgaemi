@@ -110,6 +110,7 @@ data class TaskDetail(
     val transitions: List<TransitionView>,
     val verifications: List<VerificationView>,
     val tree: TreeComparison,
+    val gradeVerificationId: String? = null,
 )
 
 data class Question(val text: String, val options: List<String>)

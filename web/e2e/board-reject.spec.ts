@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { loadScenario } from './lib/scenario.ts'
+import { insertEndedSession, openDatabase } from './lib/seed.ts'
 
 const scenario = loadScenario('board-reject')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
@@ -21,19 +21,14 @@ function currentTree(directory: string): string {
 }
 
 function seedVerifiedRun(): void {
-  const database = new DatabaseSync(join(daemon.home, '.ilgaemi', 'ilgaemi.db'))
-  database.exec('pragma busy_timeout = 5000')
+  const database = openDatabase(daemon)
   database
     .prepare(
       `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
        values ('e2e-v1', 'demo', 'T14', ?, ?, 'full', 'e2e', 0, 'verified', 1, 2)`,
     )
     .run(repository, currentTree(repository))
-  database
-    .prepare(
-      `insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) values ('e2e-session-T14', 'demo', 'T14', ?, 'ended', 1000, 2000)`,
-    )
-    .run(repository)
+  insertEndedSession(database, 'T14', repository)
   database.close()
 }
 

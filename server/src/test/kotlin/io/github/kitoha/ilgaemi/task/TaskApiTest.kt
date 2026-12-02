@@ -362,6 +362,34 @@ class TaskApiTest {
     }
 
     @Test
+    fun `a later fast run decides neither the grade nor the tree`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "진행 중")
+        val repo = taskRepository("T20")
+        val verifiedTree = verificationRecords.currentTree(repo)!!
+        insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
+        insertVerification("v2", repo, "0000000000000000000000000000000000000000", "failed", startedAt = 9, kind = "fast")
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at, finished_at)
+            values ('v3', 'alpha', 'T21', :repo, 'abc', 'fast', 'c', 'verified', 1, 2)
+            """.trimIndent(),
+        ).param("repo", repo.toString()).update()
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+        val detail = getJson("/api/tasks/T20")
+
+        assertThat(board.getValue("T20")["grade"].stringValue()).isEqualTo("verified")
+        assertThat(board.getValue("T20")["treeSame"].booleanValue()).isTrue()
+        assertThat(board.getValue("T21")["grade"].isNull).isTrue()
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("verified")
+        assertThat(detail["gradeVerificationId"].stringValue()).isEqualTo("v1")
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+        assertThat(detail["verifications"].items().map { it["id"].stringValue() }).containsExactly("v2", "v1")
+        assertThat(getJson("/api/tasks/T21")["gradeVerificationId"].isNull).isTrue()
+    }
+
+    @Test
     fun `tree comparison is empty when no run was verified`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
         insertVerification("v1", scratch, "abc", "failed", startedAt = 1)
@@ -445,13 +473,13 @@ class TaskApiTest {
         return repo
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {
+    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full") {
         jdbcClient.sql(
             """
             insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
-            values (:id, 'alpha', 'T20', :repo, :tree, 'full', 'c', 0, :grade, :startedAt, :startedAt)
+            values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :grade, :startedAt, :startedAt)
             """.trimIndent(),
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).update()
+        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).update()
     }
 
     private fun git(repo: Path, vararg args: String) {

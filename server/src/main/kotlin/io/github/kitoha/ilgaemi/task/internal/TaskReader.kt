@@ -26,6 +26,7 @@ import io.github.kitoha.ilgaemi.vault.TaskDocuments
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import io.github.kitoha.ilgaemi.verify.Grade
+import io.github.kitoha.ilgaemi.verify.VerificationKind
 import io.github.kitoha.ilgaemi.verify.VerificationRecord
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.springframework.beans.factory.annotation.Qualifier
@@ -135,6 +136,7 @@ class TaskReader(
                 VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
             },
             tree = treeComparison(evidence),
+            gradeVerificationId = evidence.gradeRecord?.id,
         )
     }
 
@@ -148,12 +150,17 @@ class TaskReader(
     }
 
     private fun treeComparison(evidence: Evidence): TreeComparison {
-        val lastVerified = evidence.records.firstOrNull { it.grade == Grade.VERIFIED.code }
+        val lastVerified = evidence.fullRecords.firstOrNull { it.grade == Grade.VERIFIED.code }
         val current = lastVerified?.let { verifications.currentTree(Path.of(it.repoPath)) }
         return TreeComparison(verified = lastVerified?.treeHash, current = current, folderProblem = evidence.folderProblem)
     }
 
-    private class Evidence(val records: List<VerificationRecord>, val folderProblem: String? = null)
+    private class Evidence(records: List<VerificationRecord>, val folderProblem: String? = null) {
+
+        val fullRecords: List<VerificationRecord> = records.filter { it.kind == VerificationKind.FULL.code }
+
+        val gradeRecord: VerificationRecord? = fullRecords.firstOrNull { it.finishedAt != null }
+    }
 
     override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {
         if (projectId !in projectIds()) return null
@@ -177,7 +184,7 @@ class TaskReader(
             } else {
                 null
             }
-            val grade = if (closed) grades[document.id.value] else evidence?.records?.firstOrNull { it.finishedAt != null }?.grade
+            val grade = if (closed) grades[document.id.value] else evidence?.gradeRecord?.grade
             return TaskSummary(
                 projectId = projectId,
                 id = document.id.value,

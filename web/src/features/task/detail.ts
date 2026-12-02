@@ -23,8 +23,12 @@ const gradeReasons: Record<string, string> = {
 
 const VERIFYING_REASON = '검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.'
 
+export function fullRuns(detail: TaskDetail): TaskDetail['verifications'] {
+  return detail.verifications.filter((verification) => verification.kind === 'full')
+}
+
 export function isVerifying(detail: TaskDetail): boolean {
-  return detail.verifications.some((verification) => verification.finishedAt === null || verification.finishedAt === undefined)
+  return fullRuns(detail).some((verification) => verification.finishedAt === null || verification.finishedAt === undefined)
 }
 
 export function approvalGate(detail: TaskDetail): ApprovalGate {
@@ -143,15 +147,18 @@ export function buildTimeline(detail: TaskDetail): TimelineEntry[] {
 }
 
 export function machineLine(detail: TaskDetail): string {
-  const latest = detail.verifications[0]
-  if (latest === undefined) {
+  if (detail.verifications.length === 0) {
     return '아직 검증하지 않았어요'
   }
   if (isVerifying(detail)) {
     return '검증 중'
   }
-  const grade = gradeBadge({ ...detail.task, state: '리뷰 대기', grade: latest.grade })?.label ?? latest.grade
-  const count = latest.testCount
+  const deciding = detail.verifications.find((verification) => verification.id === detail.gradeVerificationId)
+  if (deciding === undefined) {
+    return fullRuns(detail).length === 0 ? '아직 전체 검증을 하지 않았어요' : '업무 폴더의 전체 검증 기록이 없어요'
+  }
+  const grade = gradeBadge({ ...detail.task, state: '리뷰 대기', grade: deciding.grade })?.label ?? deciding.grade
+  const count = deciding.testCount
   return count === null || count === undefined ? grade : `${grade} · 테스트 ${count}개`
 }
 

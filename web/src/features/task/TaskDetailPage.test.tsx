@@ -20,6 +20,7 @@ function detail(overrides: { state?: string; grade?: string | null; same?: boole
     transitions: [{ from: '할 일', to: '진행 중', actor: 'ant', reason: null, at: 1_000 }],
     verifications: [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }],
     tree: { verified: '3f9a1c2d', current: same ? '3f9a1c2d' : 'ffffffff', same },
+    gradeVerificationId: 'v1',
   } as TaskDetailOverrides)
 }
 
