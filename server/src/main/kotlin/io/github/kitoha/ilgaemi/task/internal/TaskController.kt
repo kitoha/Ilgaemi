@@ -66,6 +66,7 @@ class TaskController(
         val projectId = query.locate(taskId, project)
         val state = query.stateOf(projectId, taskId)?.let(TaskState::fromLabel)
         if (state != TaskState.REVIEW) throw NotReviewableException(taskId, state)
+        doneVerification.requireWorkingDirectory(projectId, taskId)
         doneVerification.reverify(projectId, taskId)
     }
 

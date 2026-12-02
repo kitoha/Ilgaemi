@@ -54,14 +54,77 @@ class TaskVerifyApiTest {
     fun reset() {
         vault.resolve("업무").deleteRecursively()
         Files.createDirectories(vault.resolve("업무"))
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
+        removeTaskWorktrees()
+    }
+
+    @Test
+    fun `verify without a linked session or a task worktree is refused instead of checking the project root`() {
+        writeTask("T20", "리뷰 대기")
+
+        val response = postVerify("T20")
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(json(response)["type"].stringValue()).isEqualTo("/problems/verification-folder-not-found")
+        assertThat(json(response)["detail"].stringValue())
+            .contains("ilgaemi start T20")
+            .contains("ilgaemi/T20")
+        Thread.sleep(300)
+        assertThat(verificationRows("T20")).isEmpty()
+        verify(streamHub, never()).broadcast("verification.started", mapOf("taskId" to "T20"))
+    }
+
+    @Test
+    fun `verify runs in the folder of the linked session before looking at worktrees`() {
+        writeTask("T20", "리뷰 대기")
+        val sessionFolder = Files.createDirectories(scratch.resolve("session-folder"))
+        insertSession("s1", "T20", sessionFolder.toString())
+
+        val response = postVerify("T20")
+
+        assertThat(response.statusCode()).isEqualTo(202)
+        await().atMost(Duration.ofSeconds(10)).untilAsserted {
+            assertThat(verificationRepoPaths("T20")).containsExactly(sessionFolder.toRealPath().toString())
+        }
+    }
+
+    @Test
+    fun `verify falls back to the worktree on the task branch when the session folder is gone`() {
+        writeTask("T20", "리뷰 대기")
+        val worktree = addTaskWorktree("T20")
+        insertSession("s1", "T20", scratch.resolve("deleted-folder").toString())
+
+        val response = postVerify("T20")
+
+        assertThat(response.statusCode()).isEqualTo(202)
+        await().atMost(Duration.ofSeconds(10)).untilAsserted {
+            assertThat(verificationRepoPaths("T20")).containsExactly(worktree.toRealPath().toString())
+        }
+    }
+
+    @Test
+    fun `done is refused while the task stays in progress when no folder to verify exists`() {
+        writeTask("T20", "진행 중")
+
+        val response = send(
+            HttpRequest.newBuilder(uri("/api/ant/tasks/T20/done"))
+                .header("Authorization", "Bearer $hookToken")
+                .POST(HttpRequest.BodyPublishers.noBody()),
+        )
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(json(response)["type"].stringValue()).isEqualTo("/problems/verification-folder-not-found")
+        assertThat(stateOf("T20")).isEqualTo("진행 중")
+        Thread.sleep(300)
+        assertThat(verificationRows("T20")).isEmpty()
     }
 
     @Test
     fun `verify answers 202 at once and records a full verification of the review task`() {
         writeTask("T20", "리뷰 대기")
+        addTaskWorktree("T20")
 
         val response = postVerify("T20")
 
@@ -77,6 +140,7 @@ class TaskVerifyApiTest {
     @Test
     fun `a passing record for the same tree and command is not run again`() {
         writeTask("T20", "리뷰 대기")
+        addTaskWorktree("T20")
 
         postVerify("T20")
         await().atMost(Duration.ofSeconds(10)).untilAsserted { assertThat(verificationRows("T20")).hasSize(1) }
@@ -141,6 +205,39 @@ class TaskVerifyApiTest {
             .query { rows, _ -> rows.getString("kind") to rows.getString("grade") }
             .list()
 
+    private fun verificationRepoPaths(taskId: String): List<String> =
+        jdbcClient.sql("select repo_path from verifications where task_id = :id order by started_at")
+            .param("id", taskId)
+            .query { rows, _ -> rows.getString("repo_path") }
+            .list()
+
+    private fun insertSession(id: String, taskId: String, cwd: String) {
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, 'alpha', :taskId, :cwd, 'active', 1, 1)",
+        )
+            .param("id", id)
+            .param("taskId", taskId)
+            .param("cwd", cwd)
+            .update()
+    }
+
+    private fun addTaskWorktree(taskId: String): Path {
+        val worktree = scratch.resolve("worktrees/$taskId")
+        git("worktree", "add", "-q", "-b", "ilgaemi/$taskId", worktree.toString())
+        return worktree
+    }
+
+    private fun removeTaskWorktrees() {
+        val worktrees = scratch.resolve("worktrees")
+        if (Files.isDirectory(worktrees)) {
+            Files.list(worktrees).use { it.toList() }.forEach { git("worktree", "remove", "--force", it.toString()) }
+        }
+        git("worktree", "prune")
+        git("for-each-ref", "--format=%(refname:short)", "refs/heads/ilgaemi/").lines().filter { it.isNotBlank() }
+            .forEach { git("branch", "-q", "-D", it) }
+    }
+
     private fun postVerify(id: String): HttpResponse<String> = send(
         HttpRequest.newBuilder(uri("/api/tasks/$id/verify"))
             .asDirector(port, ilgaemiHome)
@@ -171,6 +268,13 @@ class TaskVerifyApiTest {
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val project: Path = Files.createDirectories(scratch.resolve("alpha"))
         private val vault: Path = Files.createDirectories(project.resolve("vault"))
+
+        private fun git(vararg arguments: String): String {
+            val process = ProcessBuilder(listOf("git") + arguments).directory(project.toFile()).redirectErrorStream(true).start()
+            val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
+            check(process.waitFor() == 0) { output }
+            return output
+        }
 
         init {
             listOf(
