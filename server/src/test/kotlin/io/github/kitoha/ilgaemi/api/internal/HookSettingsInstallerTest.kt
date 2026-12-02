@@ -157,6 +157,19 @@ class HookSettingsInstallerTest {
     }
 
     @Test
+    fun `a session start command that only lacks the fail flag is reported missing and updated in place`() {
+        Files.writeString(settingsFile, fixture("settings/session-start-command-without-fail.json"))
+
+        assertThat(installer().inspect().missingEvents).contains("SessionStart")
+        val result = installer().install()
+
+        assertThat(result.updated).containsExactly("SessionStart")
+        assertThat(ilgaemiEntries("SessionStart")).hasSize(1)
+        assertThat(sessionStartCommand()).contains(" --fail ")
+        assertThat(installer().inspect().installed).isTrue()
+    }
+
+    @Test
     fun `the session start command ignores proxy variables and the users curl config`() {
         val received = java.util.concurrent.atomic.AtomicBoolean(false)
         val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
@@ -177,7 +190,7 @@ class HookSettingsInstallerTest {
 
             val (exitCode, output) = runSessionStartHook(
                 sessionStartCommand(),
-                """{"session_id":"s1"}""",
+                fixture("session-start.json"),
                 environment = mapOf(
                     "HOME" to curlHome.toString(),
                     "CURL_HOME" to curlHome.toString(),
@@ -267,7 +280,7 @@ class HookSettingsInstallerTest {
         val closedPort = java.net.ServerSocket(0).use { it.localPort }
         installer(port = closedPort).install()
 
-        val (exitCode, output) = runSessionStartHook(sessionStartCommand(), """{"session_id":"s1"}""", task = null)
+        val (exitCode, output) = runSessionStartHook(sessionStartCommand(), fixture("session-start.json"), task = null)
 
         assertThat(exitCode).isZero()
         assertThat(output).isEmpty()
