@@ -140,6 +140,7 @@ worktree_on_branch() {
       for (i = 2; i <= NF; i++) {
         if ($i == wanted) matched = 1
         if ($i ~ /^prunable/) stale = "stale"
+        if ($i == "locked initializing") stale = "initializing"
       }
       if (matched) {
         print stale
@@ -165,6 +166,19 @@ describe_folder() {
   fi
 }
 
+exclude_task_worktrees() {
+  local root="$1"
+  git -C "$root" check-ignore -q ".worktrees/$2" && return
+  local exclude
+  exclude="$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)/info/exclude"
+  grep -qxF '/.worktrees/' "$exclude" 2>/dev/null && return
+  {
+    mkdir -p "${exclude%/*}" &&
+      { [ -z "$(tail -c 1 "$exclude" 2>/dev/null)" ] || echo >> "$exclude"; } &&
+      echo '/.worktrees/' >> "$exclude"
+  } || echo "경고: /.worktrees/를 git 제외 목록에 넣지 못했어요: $exclude" >&2
+}
+
 enter_task_worktree() {
   local task="$1"
   local branch="ilgaemi/$task"
@@ -185,20 +199,26 @@ enter_task_worktree() {
     git -C "$root" worktree remove "$folder" >&2 || fail "폴더가 없어진 worktree 등록을 지우지 못했어요: $folder"
     folder=""
   fi
+  if [ "$state" = "initializing" ]; then
+    fail "worktree를 아직 만드는 중이거나 만들다 끊겼어요: $folder
+만드는 중이면 끝난 뒤 다시 시도해 주세요. 끊긴 거라면 폴더에 남길 파일이 없는지 확인하고 'git worktree remove --force --force \"$folder\"'로 지운 뒤 다시 시도해 주세요."
+  fi
 
   if [ -n "$folder" ]; then
-    echo "기존 worktree를 써요: $folder ($branch)" >&2
     case "$folder/" in
       "$root"/*) ;;
-      *) echo "경고: 이 폴더는 프로젝트 루트 밖이라 일개미가 이 세션을 보지 못할 수 있어요: $root" >&2 ;;
+      *) fail "$branch 브랜치가 프로젝트 루트 밖 폴더에 있어서 일개미가 세션을 볼 수 없어요: $folder
+프로젝트 루트: $root
+그 폴더를 정리하거나 다른 브랜치로 바꾼 뒤 다시 시도해 주세요." ;;
     esac
+    echo "기존 worktree를 써요: $folder ($branch)" >&2
   else
     folder="$root/.worktrees/$task"
     if [ -e "$folder" ] || [ -L "$folder" ]; then
       fail "$folder 폴더가 이미 있는데 $branch 브랜치가 아니에요 ($(describe_folder "$folder")). 옮기거나 정리한 뒤 다시 시도해 주세요."
     fi
     if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
-      git -C "$root" worktree add "$folder" "$branch" >&2 || fail "worktree를 만들지 못했어요: $folder"
+      LC_ALL=C git -C "$root" worktree add "$folder" "$branch" >&2 || fail "worktree를 만들지 못했어요: $folder"
       echo "기존 $branch 브랜치로 worktree를 만들었어요: $folder" >&2
     else
       local start_name start_commit
@@ -208,13 +228,14 @@ enter_task_worktree() {
       fi
       start_commit="$(git -C "$root" rev-parse --verify --quiet "$start_name^{commit}")" ||
         fail "새 브랜치를 시작할 커밋이 없어요. 첫 커밋을 만든 뒤 다시 시도해 주세요."
-      git -C "$root" worktree add --no-track -b "$branch" "$folder" "$start_commit" >&2 ||
+      LC_ALL=C git -C "$root" worktree add --no-track -b "$branch" "$folder" "$start_commit" >&2 ||
         fail "worktree를 만들지 못했어요: $folder"
       start_name="${start_name#refs/remotes/}"
       echo "${start_name#refs/heads/}($(git -C "$root" rev-parse --short "$start_commit"))에서 $branch 브랜치와 worktree를 만들었어요: $folder" >&2
     fi
   fi
 
+  exclude_task_worktrees "$root" "$task"
   cd "$folder" || fail "폴더로 이동할 수 없어요: $folder"
 }
 

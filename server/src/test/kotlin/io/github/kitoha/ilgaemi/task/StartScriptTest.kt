@@ -30,9 +30,7 @@ class StartScriptTest {
         root = Files.createDirectory(scratch.resolve("my project"))
         bin = Files.createDirectory(scratch.resolve("bin"))
         record = scratch.resolve("claude-record")
-        val fakeClaude = bin.resolve("claude")
-        javaClass.getResourceAsStream("/cli/fake-claude.sh")!!.use { Files.copy(it, fakeClaude) }
-        Files.setPosixFilePermissions(fakeClaude, PosixFilePermissions.fromString("rwxr-xr-x"))
+        installScript("/cli/fake-claude.sh", bin.resolve("claude"))
         git(root, "init", "-q", "-b", "main")
         commit(root, "first")
     }
@@ -101,16 +99,116 @@ class StartScriptTest {
     }
 
     @Test
-    fun `a task branch checked out in another folder is used there`() {
+    fun `a task branch checked out outside the project root is refused`() {
         val elsewhere = scratch.resolve("else where")
         git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", elsewhere.toString())
 
         val result = start(root)
 
-        assertThat(result.exitCode).describedAs(result.output).isZero()
-        assertThat(claudeFolder()).isEqualTo(elsewhere.toString())
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains(elsewhere.toString(), "프로젝트 루트 밖", root.toString())
+        assertThat(record).doesNotExist()
         assertThat(taskFolder).doesNotExist()
-        assertThat(result.output).contains("프로젝트 루트 밖")
+        assertThat(branchOf(elsewhere)).isEqualTo("ilgaemi/T20")
+    }
+
+    @Test
+    fun `a task branch checked out in another folder inside the root is used there`() {
+        val inside = root.resolve("trees/t20")
+        git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", inside.toString())
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudeFolder()).isEqualTo(inside.toString())
+        assertThat(taskFolder).doesNotExist()
+    }
+
+    @Test
+    fun `the task worktrees are excluded once and keep what the exclude file had`() {
+        val exclude = root.resolve(".git/info/exclude")
+        Files.createDirectories(exclude.parent)
+        Files.writeString(exclude, "secret")
+
+        assertThat(start(root).exitCode).isZero()
+        val result = start(taskFolder)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(exclude)).containsExactly("secret", "/.worktrees/")
+        assertThat(git(root, "status", "--porcelain")).isEmpty()
+    }
+
+    @Test
+    fun `the exclude file is created when the repository has none`() {
+        root.resolve(".git/info").toFile().deleteRecursively()
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(root.resolve(".git/info/exclude"))).containsExactly("/.worktrees/")
+    }
+
+    @Test
+    fun `the exclude file is left alone when gitignore already covers the task worktrees`() {
+        Files.writeString(root.resolve(".gitignore"), ".worktrees/\n")
+        val exclude = root.resolve(".git/info/exclude")
+        Files.createDirectories(exclude.parent)
+        Files.writeString(exclude, "secret\n")
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(exclude).hasContent("secret")
+    }
+
+    @Test
+    fun `a worktree that is still being checked out is not used`() {
+        Files.writeString(root.resolve(".gitattributes"), "slow.txt filter=blocking\n")
+        Files.writeString(root.resolve("slow.txt"), "content\n")
+        git(root, "add", ".gitattributes", "slow.txt")
+        git(root, "commit", "-q", "-m", "slow checkout")
+        val smudge = bin.resolve("blocking-smudge")
+        installScript("/cli/blocking-smudge.sh", smudge)
+        git(root, "config", "filter.blocking.smudge", "'$smudge'")
+
+        val firstOutput = scratch.resolve("first-output")
+        val first = launch(root, startCommand, firstOutput)
+        waitUntil { Files.exists(smudgeStarted) }
+
+        val second = start(root)
+
+        assertThat(second.exitCode).describedAs(second.output).isNotZero()
+        assertThat(second.output).contains(taskFolder.toString(), "만드는 중")
+        assertThat(record).doesNotExist()
+
+        Files.createFile(smudgeRelease)
+        val finished = await(first, firstOutput)
+        assertThat(finished.exitCode).describedAs(finished.output).isZero()
+        assertThat(claudeFolder()).isEqualTo(taskFolder.toString())
+    }
+
+    @Test
+    fun `a worktree left half made is not used`() {
+        git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", taskFolder.toString())
+        git(root, "worktree", "lock", "--reason", "initializing", taskFolder.toString())
+
+        val result = start(root)
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains(taskFolder.toString(), "git worktree remove --force --force")
+        assertThat(record).doesNotExist()
+        assertThat(taskFolder).exists()
+    }
+
+    @Test
+    fun `a worktree the user locked is still used`() {
+        git(root, "worktree", "add", "-q", "-b", "ilgaemi/T20", taskFolder.toString())
+        git(root, "worktree", "lock", "--reason", "keep this", taskFolder.toString())
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudeFolder()).isEqualTo(taskFolder.toString())
     }
 
     @Test
@@ -163,8 +261,27 @@ class StartScriptTest {
 
     private data class Result(val exitCode: Int, val output: String)
 
+    private val startCommand: List<String> get() = listOf("bash", script.toString(), "start", "T20")
+
+    private val smudgeStarted: Path get() = scratch.resolve("smudge-started")
+
+    private val smudgeRelease: Path get() = scratch.resolve("smudge-release")
+
+    private fun installScript(resource: String, target: Path) {
+        javaClass.getResourceAsStream(resource)!!.use { Files.copy(it, target) }
+        Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwxr-xr-x"))
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { "condition was not met in time" }
+            Thread.sleep(50)
+        }
+    }
+
     private fun start(folder: Path, vararg arguments: String): Result =
-        execute(folder, listOf("bash", script.toString(), "start", "T20") + arguments)
+        execute(folder, startCommand + arguments)
 
     private fun git(folder: Path, vararg arguments: String): String {
         val result = execute(folder, listOf("git") + arguments)
@@ -183,7 +300,22 @@ class StartScriptTest {
     private fun claudeFolder(): String = Files.readAllLines(record).first()
 
     private fun execute(folder: Path, command: List<String>): Result {
-        val builder = ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true)
+        val output = Files.createTempFile(scratch, "output", ".txt")
+        return await(launch(folder, command, output), output)
+    }
+
+    private fun await(process: Process, output: Path): Result {
+        val finished = process.waitFor(30, TimeUnit.SECONDS)
+        if (!finished) process.destroyForcibly()
+        check(finished) { "command did not finish: ${Files.readString(output)}" }
+        return Result(process.exitValue(), Files.readString(output))
+    }
+
+    private fun launch(folder: Path, command: List<String>, output: Path): Process {
+        val builder = ProcessBuilder(command)
+            .directory(folder.toFile())
+            .redirectErrorStream(true)
+            .redirectOutput(output.toFile())
         val environment = builder.environment()
         GitEnvironment.repositoryLocalVariables.forEach(environment::remove)
         environment.remove("ILGAEMI_TASK")
@@ -191,6 +323,9 @@ class StartScriptTest {
         environment["FAKE_CLAUDE_RECORD"] = record.toString()
         environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
         environment["GIT_CONFIG_NOSYSTEM"] = "1"
+        environment["XDG_CONFIG_HOME"] = scratch.resolve("config").toString()
+        environment["SMUDGE_STARTED"] = smudgeStarted.toString()
+        environment["SMUDGE_RELEASE"] = smudgeRelease.toString()
         environment["GIT_CEILING_DIRECTORIES"] = scratch.toString()
         listOf("AUTHOR", "COMMITTER").forEach {
             environment["GIT_${it}_NAME"] = "ant"
@@ -198,8 +333,6 @@ class StartScriptTest {
         }
         val process = builder.start()
         process.outputStream.close()
-        val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
-        check(process.waitFor(30, TimeUnit.SECONDS)) { "command did not finish: $output" }
-        return Result(process.exitValue(), output)
+        return process
     }
 }
