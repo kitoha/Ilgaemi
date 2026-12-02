@@ -415,6 +415,9 @@
           "body" : {
             "type" : "string"
           },
+          "gradeVerificationId" : {
+            "type" : [ "string", "null" ]
+          },
           "question" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/Question"

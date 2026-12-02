@@ -513,6 +513,7 @@ export interface components {
         };
         TaskDetail: {
             body: string;
+            gradeVerificationId?: string | null;
             question?: components["schemas"]["Question"] | null;
             /** Format: int32 */
             stopBlocks: number;

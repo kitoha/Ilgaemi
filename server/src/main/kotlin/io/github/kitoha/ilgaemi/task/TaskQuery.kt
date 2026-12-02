@@ -111,6 +111,7 @@ data class TaskDetail(
     val verifications: List<VerificationView>,
     val tree: TreeComparison,
     val stopBlocks: Int,
+    val gradeVerificationId: String? = null,
 )
 
 data class Question(val text: String, val options: List<String>)

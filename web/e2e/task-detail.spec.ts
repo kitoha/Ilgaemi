@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { documentsDir, filesDir, loadScenario } from './lib/scenario.ts'
+import { insertEndedSession, openDatabase } from './lib/seed.ts'
 
 const scenario = loadScenario('task-detail')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
@@ -35,19 +35,15 @@ function createTaskRepository(taskId: string): void {
 }
 
 function seedVerifiedRun(): void {
-  const database = new DatabaseSync(join(daemon.home, '.ilgaemi', 'ilgaemi.db'))
-  database.exec('pragma busy_timeout = 5000')
+  const database = openDatabase(daemon)
   const insert = database.prepare(
-      `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
-       values (?, 'demo', ?, ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
-  )
-  const insertSession = database.prepare(
-    `insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) values (?, 'demo', ?, ?, 'ended', 1000, 2000)`,
+    `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
+     values (?, 'demo', ?, ?, ?, 'full', 'e2e', 0, 18, 'verified', 1000, 2000)`,
   )
   for (const taskId of reviewTaskIds) {
     const repository = repositoryOf(taskId)
     insert.run(`e2e-${taskId}`, taskId, repository, currentTree(repository))
-    insertSession.run(`e2e-session-${taskId}`, taskId, repository)
+    insertEndedSession(database, taskId, repository)
   }
   database.close()
 }
