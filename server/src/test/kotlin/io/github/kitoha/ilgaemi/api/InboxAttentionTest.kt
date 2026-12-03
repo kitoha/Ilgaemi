@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -193,10 +194,9 @@ class InboxAttentionTest {
     }
 
     private fun writeTask(id: String, state: String, record: Boolean) {
-        val solution = if (record) "\n## 해결\n- 했어요\n- 확인: 테스트 통과\n" else ""
         Files.writeString(
             vault.resolve("업무/$id-업무.md"),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n$solution",
+            TaskFixtures.task(id, state, resolution = if (record) "standard" else null),
         )
     }
 

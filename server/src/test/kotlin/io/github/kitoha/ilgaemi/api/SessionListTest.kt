@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -299,7 +300,7 @@ class SessionListTest {
             val tasks = Files.createDirectories(root.resolve("vault/업무"))
             Files.writeString(
                 tasks.resolve("T10-link.md"),
-                "---\nid: T10\nschema: 1\nstate: 진행 중\nrole: 백엔드\ndeps: []\n---\n\n# 세션과 업무 연결\n",
+                TaskFixtures.document("session-link-task"),
             )
         }
 

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -q --silent --noproxy '*' --max-time 10 --request POST --header 'Content-Type: application/json' --header 'Authorization: Bearer secret-token' --header \"X-Ilgaemi-Task: ${ILGAEMI_TASK:-}\" --data-binary @- 'http://127.0.0.1:7420/hooks/SessionStart' 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

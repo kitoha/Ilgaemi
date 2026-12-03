@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -135,19 +136,6 @@ class CliScriptTest {
     }
 
     @Test
-    fun `start exports the task and hands over to claude with the remaining arguments`() {
-        val bin = Files.createDirectories(scriptHome.resolve("bin"))
-        val fakeClaude = bin.resolve("claude")
-        Files.writeString(fakeClaude, "#!/usr/bin/env bash\necho \"task=\$ILGAEMI_TASK args=\$*\"\n")
-        Files.setPosixFilePermissions(fakeClaude, PosixFilePermissions.fromString("rwxr-xr-x"))
-
-        val result = run(listOf("start", "T20", "--resume", "abc"), "PATH" to "$bin:${System.getenv("PATH")}")
-
-        assertThat(result.exitCode).isZero()
-        assertThat(result.output.trim()).isEqualTo("task=T20 args=--resume abc")
-    }
-
-    @Test
     fun `install-hooks calls the daemon admin endpoint`() {
         val requests = mutableListOf<String>()
         val authorizations = mutableListOf<String?>()
@@ -268,7 +256,7 @@ class CliScriptTest {
     private fun writeTask(id: String, state: String) {
         Files.writeString(
             docOf(id),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n",
+            TaskFixtures.task(id, state),
         )
     }
 

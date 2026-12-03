@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.ingest
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.verify.VerificationKind
 import io.github.kitoha.ilgaemi.verify.VerificationRequest
@@ -480,10 +481,9 @@ class StopGateTest {
     private fun uri(path: String): URI = URI.create("http://127.0.0.1:$port$path")
 
     private fun writeTask(id: String, state: String, withRecord: Boolean = true, vaultFolder: Path = vault) {
-        val record = if (withRecord) "\n## 해결\n- 관문을 만들었다\n- 확인: ./gradlew test 통과\n" else ""
         Files.writeString(
             vaultFolder.resolve("업무/$id-업무.md"),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n$record",
+            TaskFixtures.task(id, state, resolution = if (withRecord) "standard" else null),
         )
     }
 

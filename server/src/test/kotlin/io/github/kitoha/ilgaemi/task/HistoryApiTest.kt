@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -64,7 +65,7 @@ class HistoryApiTest {
 
     @Test
     fun `an item names who did it, the task, the states and what was written`() {
-        writeTask("T09", "리뷰 대기", role = "백엔드", record = "- events와 sessions를 한 트랜잭션으로 묶어 저장 · 커밋 a1b2c3d\n- 확인: 고정 파일 6개 재생 계약 테스트 통과\n")
+        writeTask("T09", "리뷰 대기", role = "백엔드", record = "with-commit")
         transition("T09", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(2)))
 
         val item = history("")["items"][0]
@@ -174,7 +175,7 @@ class HistoryApiTest {
 
     @Test
     fun `only the latest review entry of a task reads the document record`() {
-        writeTask("T09", "리뷰 대기", record = "- 두 번째 시도 · 커밋 bbbbbbb\n- 확인: 통과\n")
+        writeTask("T09", "리뷰 대기", record = "retry")
         transition("T09", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(5)))
         transition("T09", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(4)), "다시")
         transition("T09", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(1)))
@@ -246,10 +247,9 @@ class HistoryApiTest {
     }
 
     private fun writeTask(id: String, state: String, role: String = "백엔드", record: String? = null) {
-        val resolution = record?.let { "\n## 해결\n$it" }.orEmpty()
         Files.writeString(
             vault.resolve("업무/$id-업무.md"),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: $role\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n$resolution",
+            TaskFixtures.task(id, state, role, resolution = record),
         )
     }
 

@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.assertj.core.api.Assertions.assertThat
@@ -227,7 +228,7 @@ class TaskFilesApiTest {
         Files.createDirectories(vault.resolve("업무"))
         Files.writeString(
             vault.resolve("업무/$id-업무.md"),
-            "---\nid: $id\nschema: 1\nstate: 리뷰 대기\nrole: 백엔드\ndeps: []\n---\n\n# $id 업무\n\n## 문제\n- 문제\n",
+            TaskFixtures.task(id, "리뷰 대기"),
         )
     }
 

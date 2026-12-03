@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
 import io.github.kitoha.ilgaemi.api.internal.StreamHub
 import io.github.kitoha.ilgaemi.task.internal.DoneVerification
@@ -705,7 +706,7 @@ class TaskApiTest {
     private fun writeTask(vault: Path, id: String, state: String, deps: List<String> = emptyList()) {
         Files.writeString(
             docOf(vault, id),
-            "---\nid: $id\nschema: 1\nstate: $state\nrole: 백엔드\ndeps: [${deps.joinToString(", ")}]\n---\n\n# $id 업무\n\n## 문제\n- 문제\n",
+            TaskFixtures.task(id, state, deps = deps),
         )
     }
 
