@@ -1,28 +1,11 @@
 import { groupSessions, readSessions } from './grouping'
 import type { SessionSummary } from './types'
+import { localTime, sessionAt } from '../../test/sessions'
 
-const localTime = (day: number, hour: number, minute = 0): string => new Date(2026, 10, day, hour, minute).toISOString()
+const now = new Date(2026, 11, 30, 12)
 
-const now = new Date(2026, 10, 30, 12)
-
-function session(overrides: Partial<SessionSummary>): SessionSummary {
-  return {
-    id: 's1',
-    projectId: 'ilgaemi',
-    state: 'active',
-    taskId: 'T31',
-    taskTitle: 'ProcessRunner',
-    role: '백엔드',
-    branch: 'ilgaemi/T31',
-    startedAt: localTime(30, 10),
-    lastEventAt: localTime(30, 11, 59),
-    endedAt: null,
-    elapsedMillis: 0,
-    lastTool: null,
-    filesEditedWithoutTask: 0,
-    ...overrides,
-  }
-}
+const session = (overrides: Partial<SessionSummary> = {}): SessionSummary =>
+  sessionAt(now, { id: 's1', startedAt: localTime(30, 8, 0), lastTool: null, ...overrides })
 
 describe('groupSessions', () => {
   it('일하는 중, 확인이 필요한 세션, 오늘 끝남으로 나눈다', () => {
@@ -58,7 +41,7 @@ describe('groupSessions', () => {
   })
 
   it('어제 끝난 세션은 오늘 끝남에 넣지 않는다', () => {
-    const groups = groupSessions([session({ state: 'ended', endedAt: localTime(29, 23, 30) })], now)
+    const groups = groupSessions([session({ state: 'ended', startedAt: localTime(29, 23, 0), endedAt: localTime(29, 23, 30) })], now)
 
     expect(groups.endedToday).toEqual([])
   })
@@ -74,6 +57,6 @@ describe('readSessions', () => {
   it('모양이 다른 응답은 빈 목록으로 읽는다', () => {
     expect(readSessions([])).toEqual([])
     expect(readSessions(undefined)).toEqual([])
-    expect(readSessions({ sessions: [session({})] })).toHaveLength(1)
+    expect(readSessions({ sessions: [session()] })).toHaveLength(1)
   })
 })

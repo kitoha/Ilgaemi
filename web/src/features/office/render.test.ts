@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Atlas } from './atlas'
 import { officeLayout, roomForProject, workspaceRooms } from './layout'
 import { renderOffice, type DrawTarget } from './render'
+import type { Actor } from './scene'
 
 const atlas = JSON.parse(readFileSync(join(process.cwd(), 'public', 'office', 'office-atlas.json'), 'utf8')) as Atlas
 
@@ -64,6 +65,38 @@ describe('오피스 배치 데이터', () => {
     }
   })
 
+  it('어슬렁 지점은 방 안 같은 줄에 있고 가구 발판과 겹치지 않으며 그 줄을 걸어도 가구에 걸리지 않는다', () => {
+    const tile = officeLayout.tile
+    for (const room of officeLayout.rooms) {
+      const spots = room.wander ?? []
+      if (room.kind !== 'meeting') {
+        expect(spots.length, room.id).toBeGreaterThanOrEqual(3)
+      }
+      expect(new Set(spots.map((spot) => spot.y)).size, room.id).toBeLessThanOrEqual(1)
+      const footprints = room.furniture.map((item) => {
+        const frame = atlas.frames[item.sprite]
+        return { sprite: item.sprite, left: item.x * tile, right: item.x * tile + (frame?.w ?? 0), top: item.y * tile, bottom: item.y * tile + (frame?.h ?? 0) }
+      })
+      for (const spot of spots) {
+        expect(spot.x * tile, room.id).toBeGreaterThan(0)
+        expect(spot.x * tile, room.id).toBeLessThan(room.w * tile)
+        expect(spot.y * tile, room.id).toBeLessThan(room.h * tile)
+        for (const seat of room.seats) {
+          expect(Math.hypot((spot.x - seat.x) * tile, (spot.y - seat.y) * tile), `${room.id} 자리`).toBeGreaterThan(tile * 0.8)
+        }
+      }
+      if (spots.length > 0) {
+        const lane = (spots[0]?.y ?? 0) * tile
+        const from = Math.min(...spots.map((spot) => spot.x)) * tile
+        const to = Math.max(...spots.map((spot) => spot.x)) * tile
+        for (const item of footprints) {
+          const crossesLane = lane > item.top && lane < item.bottom && to > item.left && from < item.right
+          expect(crossesLane, `${room.id} ${item.sprite}`).toBe(false)
+        }
+      }
+    }
+  })
+
   it('프로젝트는 순서대로 업무 공간 방 하나씩 차지한다', () => {
     const [first, second] = workspaceRooms(officeLayout)
     expect(roomForProject(officeLayout, ['a', 'b'], 'a')).toBe(first)
@@ -93,6 +126,18 @@ describe('오피스 그리기', () => {
     const topWallY = 10 * 48 - (horizontal?.h ?? 0)
     const meetingTopWalls = draws.filter((draw) => draw.sx === horizontal?.x && draw.sy === horizontal?.y && draw.dy === topWallY && draw.dx >= 48 && draw.dx < 48 + 10 * 48)
     expect(meetingTopWalls.length).toBe(10 - 2)
+  })
+
+  it('서 있는 캐릭터는 숨쉬는 동안 1픽셀 올라가고 걷는 중에는 올라가지 않는다', () => {
+    const base = { id: 'a', projectId: 'p', role: null, character: 'cat', roomId: 'lounge', x: 600, y: 600, facing: 'down', path: [], working: false, attention: false, toolLine: '', taskLine: '', clock: 0, gaze: null, away: false } as unknown as Actor
+    function topOf(actor: Actor): number {
+      const { target, draws } = recordingTarget()
+      renderOffice(target, {} as CanvasImageSource, atlas, { ...officeLayout, rooms: [] }, [actor])
+      return draws.at(-1)?.dy ?? 0
+    }
+    expect(topOf({ ...base, breath: 0 }) - topOf({ ...base, breath: 1 })).toBe(1)
+    const walking = { ...base, path: [{ x: 700, y: 600 }] }
+    expect(topOf({ ...walking, breath: 1 })).toBe(topOf({ ...walking, breath: 0 }))
   })
 
   it('없는 에셋 이름이 있으면 어떤 이름인지 알려 준다', () => {

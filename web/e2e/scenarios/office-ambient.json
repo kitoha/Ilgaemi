@@ -1,0 +1,68 @@
+{
+  "name": "office-ambient",
+  "project": {
+    "name": "demo"
+  },
+  "tasks": [
+    {
+      "id": "T31",
+      "title": "ProcessRunner",
+      "role": "백엔드",
+      "state": "진행 중"
+    },
+    {
+      "id": "T14",
+      "title": "Vite·React·TS 뼈대",
+      "role": "프런트",
+      "state": "진행 중"
+    }
+  ],
+  "sessions": {
+    "backend": {
+      "id": "33333333-aaaa-4aaa-8aaa-000000000003",
+      "dir": "backend",
+      "branch": "ilgaemi/T31",
+      "task": "T31"
+    },
+    "frontend": {
+      "id": "44444444-bbbb-4bbb-8bbb-000000000004",
+      "dir": "frontend",
+      "branch": "ilgaemi/T14",
+      "task": "T14"
+    }
+  },
+  "steps": [
+    {
+      "label": "백엔드 개미 출근",
+      "session": "backend",
+      "fixture": "session-start",
+      "pauseMs": 1500
+    },
+    {
+      "label": "프런트 개미 출근",
+      "session": "frontend",
+      "fixture": "session-start",
+      "pauseMs": 1500
+    },
+    {
+      "label": "백엔드 개미가 업무 문서에 기록을 남김",
+      "session": "backend",
+      "fixture": "post-tool-use-read",
+      "set": {
+        "tool_name": "Write",
+        "tool_input.file_path": "/work/vault/업무/T31-process-runner.md"
+      },
+      "pauseMs": 4000
+    },
+    {
+      "label": "프런트 개미가 빌드를 돌림",
+      "session": "frontend",
+      "fixture": "post-tool-use-bash",
+      "set": {
+        "tool_name": "Bash",
+        "tool_input.command": "pnpm build"
+      },
+      "pauseMs": 3000
+    }
+  ]
+}

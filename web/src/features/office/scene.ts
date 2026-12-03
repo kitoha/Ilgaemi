@@ -20,6 +20,8 @@ export interface Placement {
   attention: boolean
   toolLine: string
   taskLine: string
+  lastActivityAt: number
+  recording: boolean
 }
 
 export interface Actor {
@@ -37,11 +39,33 @@ export interface Actor {
   toolLine: string
   taskLine: string
   clock: number
+  seat: Point
+  lastActivityAt: number
+  recording: boolean
+  phase: number
+  age: number
+  breath: 0 | 1
+  gaze: Facing | null
+  lookIn: number
+  wanderIn: number
+  away: boolean
 }
 
 export const walkSpeed = 90
+export const idleSeconds = 180
+export const lookRange = { min: 5, span: 10 }
+export const wanderRange = { min: 20, span: 20 }
+
+export function firstLookDelay(phase: number): number {
+  return lookRange.min + phase * lookRange.span
+}
+
+export function firstWanderDelay(phase: number): number {
+  return wanderRange.min + phase * wanderRange.span
+}
 export const clockRate = 6
 const fileTools = ['Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']
+const recordingTools = ['Edit', 'Write', 'MultiEdit']
 const waitingStates = ['질문 있음', '리뷰 대기']
 
 export function seatPoint(room: Room, index: number, layout: OfficeLayout): Point | null {
@@ -53,12 +77,24 @@ function basename(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
+export function recordedDocument(session: SessionSummary): string | null {
+  const last = session.lastTool
+  if (session.state !== 'active' || last === null || last.target === null || !recordingTools.includes(last.tool)) {
+    return null
+  }
+  return last.target.toLowerCase().endsWith('.md') ? basename(last.target) : null
+}
+
 export function toolLine(session: SessionSummary): string {
   if (session.state === 'ended') {
     return '퇴근했어요'
   }
   if (session.lastTool === null) {
     return '일을 시작했어요'
+  }
+  const document = recordedDocument(session)
+  if (document !== null) {
+    return `기록 중 · ${document}`
   }
   const { tool, target: rawTarget } = session.lastTool
   const target = rawTarget === null ? '' : ` · ${fileTools.includes(tool) ? basename(rawTarget) : rawTarget}`
@@ -88,6 +124,19 @@ function isToday(iso: string | null, now: Date): boolean {
 }
 
 const DEFAULT_CHARACTER: Character = 'cat'
+
+function activityTime(session: SessionSummary): number {
+  const times = [Date.parse(session.lastEventAt), session.lastTool === null ? Number.NaN : Date.parse(session.lastTool.at)].filter((time) => !Number.isNaN(time))
+  return times.length === 0 ? 0 : Math.max(...times)
+}
+
+export function phaseOf(id: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619)
+  }
+  return (hash >>> 0) / 4294967296
+}
 
 export function placeSessions(
   sessions: readonly SessionSummary[],
@@ -127,6 +176,8 @@ export function placeSessions(
       attention: working && isWaitingForDirector(session, inbox),
       toolLine: toolLine(session),
       taskLine: taskLine(session),
+      lastActivityAt: activityTime(session),
+      recording: recordedDocument(session) !== null,
     })
   }
   return placements
@@ -222,6 +273,9 @@ export function reconcileActors(
       toolLine: placement.toolLine,
       taskLine: placement.taskLine,
       projectId: placement.projectId,
+      seat: placement.seat,
+      lastActivityAt: placement.lastActivityAt,
+      recording: placement.recording,
     }
     if (previous === undefined) {
       const start = instant ? placement.seat : spawnPoint(room, layout)
@@ -234,6 +288,13 @@ export function reconcileActors(
         facing: 'down',
         path: instant ? [] : compact([{ x: start.x, y: start.y }, ...planPath(start, null, room, placement.seat, layout)], start),
         clock: 0,
+        phase: phaseOf(placement.id),
+        age: 0,
+        breath: 0,
+        gaze: null,
+        lookIn: firstLookDelay(phaseOf(placement.id)),
+        wanderIn: firstWanderDelay(phaseOf(placement.id)),
+        away: false,
       })
       continue
     }
@@ -243,8 +304,9 @@ export function reconcileActors(
     }
     const moved = previous.roomId !== placement.roomId
     const atSeat = previous.x === placement.seat.x && previous.y === placement.seat.y
-    if (!moved && (previous.path.length > 0 || atSeat)) {
-      next.push({ ...previous, ...details })
+    const staysAway = previous.away && !instant && !moved
+    if (!moved && (previous.path.length > 0 || atSeat || staysAway)) {
+      next.push({ ...previous, ...details, ...(instant ? { breath: 0 as const, gaze: null } : {}) })
       continue
     }
     const fromRoom = roomById.get(previous.roomId) ?? null
@@ -256,6 +318,9 @@ export function reconcileActors(
       x: instant ? placement.seat.x : previous.x,
       y: instant ? placement.seat.y : previous.y,
       path: instant ? [] : planPath(start, fromRoom, room, placement.seat, layout),
+      away: false,
+      gaze: null,
+      breath: instant ? 0 : previous.breath,
     })
   }
   return next

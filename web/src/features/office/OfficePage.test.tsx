@@ -72,6 +72,23 @@ describe('라이브 오피스 화면', () => {
     expect(await screen.findByText('1마리 일하는 중')).toBeInTheDocument()
   })
 
+  it('.md 문서를 고치는 세션의 말풍선에 문서 아이콘과 기록 중을 보인다', async () => {
+    const recording = { ...working, lastTool: { tool: 'Write', target: '/repo/vault/T63.md', at: new Date().toISOString() } }
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [recording])
+
+    const bubbles = within(await screen.findByRole('list', { name: '개미 상태' }))
+    expect(await bubbles.findByText('기록 중 · T63.md')).toBeInTheDocument()
+    expect(bubbles.getByRole('img', { name: '문서에 기록 중' })).toBeInTheDocument()
+  })
+
+  it('다른 도구를 쓰는 세션에는 문서 아이콘이 없다', async () => {
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working])
+
+    const bubbles = within(await screen.findByRole('list', { name: '개미 상태' }))
+    expect(await bubbles.findByText('Read · README.md')).toBeInTheDocument()
+    expect(bubbles.queryByRole('img', { name: '문서에 기록 중' })).not.toBeInTheDocument()
+  })
+
   it('디렉터를 기다리는 업무의 세션에만 느낌표가 붙는다', async () => {
     renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working], [{ projectId: 'ilgaemi', id: 'T09', state: '리뷰 대기', title: 't', docPath: 'd', deps: [] }])
 
