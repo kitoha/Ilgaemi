@@ -11,6 +11,12 @@
 
 <sub>Two real Claude Code sessions, each on its own task branch, appear on the session screen, update live as they use tools, and move to "ended today" when they finish.</sub>
 
+### A quick tour
+
+![Home, sessions, task board, task detail, history and the live office](docs/demo/tour.gif)
+
+<sub>One pass through every screen on live data: the inbox with a question and a verified task waiting for review, the session list, the task board, a task detail ready to approve, an ant's question with its options, the history of state changes, and the live office.</sub>
+
 ## Why
 
 Running several Claude sessions at once is fast until you lose the thread.
@@ -31,7 +37,14 @@ Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence i
 - **Briefings at clock-in.** When a session starts, it receives the project overview, its task, linked decisions and recent notes, capped so they stay in context.
 - **Guardrails.** A `PreToolUse` hook stops ants from reading the director's credentials, merging to `main`, editing `.env` files or editing tasks that are still waiting on a question.
 - **A director's inbox.** Home shows what is waiting for you, longest first. The task board groups the seven states into four columns, and you can approve or reject (with a reason) right from the card when the verified tree still matches.
+- **A live pixel office.** Each project is a room. Every role gets a character (a cat, a penguin or a shiba), drawn at a desk while its session works, with the latest tool call in a speech bubble. Finished sessions walk to the break room, and ants waiting on you get an orange "!".
 - **Local and private.** The daemon listens on `127.0.0.1` only. Ants authenticate with a hook token. The director logs in separately through a one-time link, so an ant's token can never approve its own work.
+
+## Live Office
+
+![Two real Claude sessions working in the live office and walking to the break room](docs/demo/live-office.gif)
+
+<sub>Two real Claude Code sessions, a backend ant (penguin) and a frontend ant (cat), each on its own task. They work at their desks with live speech bubbles, then walk to the break room when they clock out.</sub>
 
 ## How It Works
 
@@ -159,7 +172,6 @@ Phase 1 is about trust: seeing every session, keeping tasks in plain Markdown, a
 
 - Task detail with verification output and per-file diffs
 - A history view of every state change
-- **A live pixel office**: one room per project, one ant per role, speech bubbles when an ant needs you
 - A reviewer ant that checks another ant's work, night shifts and a morning report
 
 ## Development
