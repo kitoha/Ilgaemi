@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.ingest
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -124,7 +125,7 @@ class SessionBriefingTest {
             write("00_개요.md", "# 개요\n프로젝트 개요 본문")
             write(
                 "업무/T10-first.md",
-                "---\nid: T10\nschema: 1\nstate: 진행 중\nrole: 백엔드\ndeps: []\n---\n\n# T10 첫 업무\n\n002-sqlite 결정을 따른다\n",
+                TaskFixtures.document("briefing-task"),
             )
             write("설계/결정/002-sqlite.md", "SQLite를 쓰기로 했어요")
             write("회의/2026-11-30-weekly.md", "어제 회의 내용")

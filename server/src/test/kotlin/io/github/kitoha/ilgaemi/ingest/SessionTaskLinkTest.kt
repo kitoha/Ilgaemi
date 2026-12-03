@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.ingest
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -279,19 +280,19 @@ class SessionTaskLinkTest {
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val alphaRoot: Path = Files.createDirectories(scratch.resolve("alpha")).also { root ->
             git(root, "init", "--quiet")
-            writeTask(root, "T10", "role: 백엔드\n")
-            writeTask(root, "T11", "role: 프런트\n")
-            writeTask(root, "T12", "")
+            writeTask(root, "T10", "백엔드")
+            writeTask(root, "T11", "프런트")
+            writeTask(root, "T12", null)
         }
         private val betaRoot: Path = Files.createDirectories(scratch.resolve("beta")).also { root ->
-            writeTask(root, "T10", "role: 디자인\n")
+            writeTask(root, "T10", "디자인")
         }
 
-        private fun writeTask(root: Path, id: String, roleLine: String) {
+        private fun writeTask(root: Path, id: String, roleName: String?) {
             val tasks = Files.createDirectories(root.resolve("vault/업무"))
             Files.writeString(
                 tasks.resolve("$id-sample.md"),
-                "---\nid: $id\nschema: 1\nstate: 진행 중\n${roleLine}deps: []\n---\n\n# $id sample\n",
+                TaskFixtures.task(id, "진행 중", roleName),
             )
         }
 

@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.vault.TaskId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -99,7 +100,7 @@ class VaultScannerTest {
         assertThat(scanner.scan(vault).tasks).isEmpty()
     }
 
-    private fun task(id: String) = "---\nid: $id\nschema: 1\nstate: 할 일\nrole: 백엔드\ndeps: []\n---\n\n본문\n"
+    private fun task(id: String) = TaskFixtures.task(id)
 
     private fun write(relative: String, text: String) {
         val file = vault.resolve(relative)

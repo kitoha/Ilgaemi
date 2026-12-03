@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.vault.internal
 
+import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.vault.CasResult
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
@@ -37,22 +38,7 @@ class VaultTaskDocumentsTest {
 
     private val id = TaskId.of("T18")
 
-    private val original = listOf(
-        "---",
-        "id: T18",
-        "schema: 1",
-        "state: 할 일",
-        "role: 백엔드",
-        "deps: [T07, T44]",
-        "owner: 사람이 넣은 키",
-        "---",
-        "",
-        "# 볼트 코덱",
-        "",
-        "## 완료 기준",
-        "- [ ] 본문은 그대로",
-        "",
-    ).joinToString("\n")
+    private val original = TaskFixtures.document("versioned-task")
 
     @BeforeEach
     @OptIn(kotlin.io.path.ExperimentalPathApi::class)
