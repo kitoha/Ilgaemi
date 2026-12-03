@@ -1,15 +1,5 @@
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import styles from './pages.module.css'
-
-export function TaskDetailPlaceholderPage() {
-  const { taskId } = useParams()
-  return (
-    <section>
-      <h1 className={styles.title}>{taskId}</h1>
-      <p className={styles.empty}>업무 상세는 준비 중이에요.</p>
-    </section>
-  )
-}
 
 export function NotFoundPage() {
   return (

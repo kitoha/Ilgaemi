@@ -9,6 +9,18 @@
         },
         "type" : "object"
       },
+      "Approval" : {
+        "properties" : {
+          "blockedReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "newTestBaseline" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "AttentionItem" : {
         "properties" : {
           "at" : {
@@ -415,6 +427,9 @@
           "body" : {
             "type" : "string"
           },
+          "gradeVerificationId" : {
+            "type" : [ "string", "null" ]
+          },
           "question" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/Question"
@@ -497,6 +512,13 @@
       },
       "TaskSummary" : {
         "properties" : {
+          "approval" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Approval"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "deps" : {
             "items" : {
               "$ref" : "#/components/schemas/TaskLink"
@@ -582,6 +604,9 @@
       "TreeComparison" : {
         "properties" : {
           "current" : {
+            "type" : [ "string", "null" ]
+          },
+          "folderProblem" : {
             "type" : [ "string", "null" ]
           },
           "same" : {

@@ -47,6 +47,7 @@ class TaskFilesApiTest {
     @OptIn(ExperimentalPathApi::class)
     fun reset() {
         jdbcClient.sql("delete from verifications").update()
+        jdbcClient.sql("delete from sessions").update()
         alphaRoot.deleteRecursively()
         Files.createDirectories(alphaRoot)
         alphaVault.resolve("업무").deleteRecursively()
@@ -57,14 +58,16 @@ class TaskFilesApiTest {
         Files.writeString(alphaRoot.resolve("same.txt"), "same\n")
         commit(alphaRoot, "init")
         base = git(alphaRoot, "rev-parse", "HEAD")
-        git(alphaRoot, "switch", "-q", "-c", "task/t20")
+        git(alphaRoot, "switch", "-q", "-c", "ilgaemi/T20")
         Files.writeString(alphaRoot.resolve("task.txt"), "task\n")
         commit(alphaRoot, "task work")
         Files.writeString(alphaRoot.resolve("a.txt"), "one\nTWO\n")
     }
 
     @Test
-    fun `without a verification the project root is compared with where the task left main`() {
+    fun `the folder of the linked session is compared with where the task left main`() {
+        linkSession("T20", alphaRoot)
+
         val files = getJson("/api/tasks/T20/files")
 
         assertThat(files["projectId"].stringValue()).isEqualTo("alpha")
@@ -83,9 +86,36 @@ class TaskFilesApiTest {
     }
 
     @Test
-    fun `the folder of the task's latest verification is used and files changed after it are marked`() {
+    fun `without a linked session or a task worktree the main checkout is not shown as the task's changes`() {
+        git(alphaRoot, "switch", "-q", "-c", "other")
+        insertVerification("old", alphaRoot, verificationRecords.currentTree(alphaRoot)!!, "verified", startedAt = 1)
+
+        listOf("/api/tasks/T20/files", "/api/tasks/T20/files/diff?path=a.txt").forEach { path ->
+            val response = get(path)
+            assertProblem(response, 409, "/problems/verification-folder-not-found")
+            assertThat(json(response)["detail"].stringValue()).contains("변경 파일", "ilgaemi start T20", "ilgaemi/T20")
+        }
+    }
+
+    @Test
+    fun `a session working in a subfolder shows the changes of its whole worktree`() {
+        val subfolder = Files.createDirectories(alphaRoot.resolve("sub"))
+        val verifiedTree = verificationRecords.currentTree(alphaRoot)!!
+        insertVerification("v0", alphaRoot, verifiedTree, "verified", startedAt = 1)
+        linkSession("T20", subfolder)
+
+        val files = getJson("/api/tasks/T20/files")
+
+        assertThat(files["repository"].stringValue()).isEqualTo(alphaRoot.toString())
+        assertThat(files["verifiedTree"].stringValue()).isEqualTo(verifiedTree)
+    }
+
+    @Test
+    fun `the worktree on the task branch is used and files changed after its verification are marked`() {
+        git(alphaRoot, "switch", "-q", "-c", "other")
+        git(alphaRoot, "branch", "-q", "-D", "ilgaemi/T20")
         val worktree = scratch.resolve("worktree-${System.nanoTime()}")
-        git(alphaRoot, "worktree", "add", "-q", "-b", "task/t20-elsewhere-${System.nanoTime()}", worktree.toString(), base)
+        git(alphaRoot, "worktree", "add", "-q", "-b", "ilgaemi/T20", worktree.toString(), base)
         val realWorktree = worktree.toRealPath()
         Files.writeString(realWorktree.resolve("verified.txt"), "verified\n")
         Files.writeString(realWorktree.resolve("later.txt"), "before\n")
@@ -93,6 +123,7 @@ class TaskFilesApiTest {
         insertVerification("v1", scratch.resolve("gone-folder"), "", "insufficient", startedAt = 9)
         insertVerification("v0", realWorktree, verifiedTree, "verified", startedAt = 5)
         Files.writeString(realWorktree.resolve("later.txt"), "after verification\n")
+        insertVerification("v1-fast", realWorktree, verificationRecords.currentTree(realWorktree)!!, "verified", startedAt = 9, kind = "fast")
 
         val files = getJson("/api/tasks/T20/files")
 
@@ -103,7 +134,20 @@ class TaskFilesApiTest {
     }
 
     @Test
+    fun `a session folder on main shows the reason instead of main's changes`() {
+        git(alphaRoot, "switch", "-q", "main")
+        linkSession("T20", alphaRoot)
+
+        val response = get("/api/tasks/T20/files")
+
+        assertProblem(response, 409, "/problems/verification-folder-not-found")
+        assertThat(json(response)["detail"].stringValue()).contains("작업 폴더가 ilgaemi/T20 브랜치가 아니에요", "지금 브랜치 main")
+    }
+
+    @Test
     fun `the diff of a listed file is returned`() {
+        linkSession("T20", alphaRoot)
+
         val diff = getJson("/api/tasks/T20/files/diff?path=${encode("a.txt")}")
 
         assertThat(diff["path"].stringValue()).isEqualTo("a.txt")
@@ -114,6 +158,7 @@ class TaskFilesApiTest {
     @Test
     fun `paths that are not in the changed file list are refused with 400`() {
         Files.writeString(scratch.resolve("secret.txt"), "secret\n")
+        linkSession("T20", alphaRoot)
 
         listOf("../secret.txt", alphaRoot.resolve("a.txt").toString(), "/etc/passwd", "--output=x", "same.txt", "")
             .forEach { path ->
@@ -133,16 +178,24 @@ class TaskFilesApiTest {
     @Test
     fun `a project root that is not a git repository is 409`() {
         writeTask("T30", plainVault)
+        linkSession("T30", plainRoot, "plain")
 
         assertProblem(get("/api/tasks/T30/files?project=plain"), 409, "/problems/repository-unavailable")
         assertProblem(get("/api/tasks/T30/files/diff?project=plain&path=a.txt"), 409, "/problems/repository-unavailable")
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {
+    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long, kind: String = "full") {
         jdbcClient.sql(
             "insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at) " +
-                "values (:id, 'alpha', 'T20', :repo, :tree, 'fast', 'c', 0, :grade, :startedAt, :startedAt)",
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).update()
+                "values (:id, 'alpha', 'T20', :repo, :tree, :kind, 'c', 0, :grade, :startedAt, :startedAt)",
+        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).param("kind", kind).update()
+    }
+
+    private fun linkSession(taskId: String, cwd: Path, projectId: String = "alpha") {
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, :projectId, :taskId, :cwd, 'active', 1, 1)",
+        ).param("id", "s-$projectId-$taskId").param("projectId", projectId).param("taskId", taskId).param("cwd", cwd.toString()).update()
     }
 
     private fun commit(repo: Path, message: String) {

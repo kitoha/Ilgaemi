@@ -72,7 +72,7 @@ class TaskApiTest {
             vault.resolve("업무").deleteRecursively()
             Files.createDirectories(vault.resolve("업무"))
         }
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
     }
@@ -138,6 +138,7 @@ class TaskApiTest {
     fun `wait records the dependency and approval of it releases the task`() {
         writeTask(alphaVault, "T18", "리뷰 대기")
         writeTask(alphaVault, "T20", "할 일")
+        verifiedRun("T18")
 
         val waited = postForm("/api/ant/tasks/T20/wait", mapOf("on" to "T18"))
 
@@ -263,8 +264,7 @@ class TaskApiTest {
     @Test
     fun `detail compares the verified tree with the tree now`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         jdbcClient.sql(
@@ -292,8 +292,7 @@ class TaskApiTest {
         writeTask(alphaVault, "T20", "리뷰 대기")
         writeTask(alphaVault, "T21", "리뷰 대기")
         writeTask(alphaVault, "T22", "진행 중")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
@@ -312,8 +311,7 @@ class TaskApiTest {
     @Test
     fun `tree comparison uses the latest verified run, not a later failed one`() {
         writeTask(alphaVault, "T20", "리뷰 대기")
-        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}"))
-        git(repo, "init", "-q")
+        val repo = taskRepository("T20")
         Files.writeString(repo.resolve("a.txt"), "one")
         val verifiedTree = verificationRecords.currentTree(repo)!!
         insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
@@ -325,6 +323,72 @@ class TaskApiTest {
         assertThat(detail["task"]["grade"].stringValue()).isEqualTo("failed")
         assertThat(detail["tree"]["verified"].stringValue()).isEqualTo(verifiedTree)
         assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+    }
+
+    @Test
+    fun `a run still in progress does not replace the grade of the last finished run`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "리뷰 대기")
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, "abc", "insufficient", startedAt = 1)
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at)
+            values ('v2', 'alpha', 'T20', :repo, 'abc', 'full', 'c', 'none', 9),
+                   ('v3', 'alpha', 'T21', :repo, 'abc', 'full', 'c', 'none', 9)
+            """.trimIndent(),
+        ).param("repo", repo.toString()).update()
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+
+        assertThat(board.getValue("T20")["grade"].stringValue()).isEqualTo("insufficient")
+        assertThat(board.getValue("T21")["grade"].isNull).isTrue()
+        assertThat(getJson("/api/tasks/T20")["verifications"][0]["finishedAt"].isNull).isTrue()
+    }
+
+    @Test
+    fun `runs from outside the task folder count for neither the grade nor the tree`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        val elsewhere = Files.createDirectories(scratch.resolve("elsewhere-${System.nanoTime()}"))
+        git(elsewhere, "init", "-q")
+        Files.writeString(elsewhere.resolve("a.txt"), "main")
+        insertVerification("v1", repo, "0000000000000000000000000000000000000000", "failed", startedAt = 1)
+        insertVerification("v2", elsewhere, verificationRecords.currentTree(elsewhere)!!, "verified", startedAt = 9)
+
+        val detail = getJson("/api/tasks/T20")
+
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("failed")
+        assertThat(detail["tree"]["verified"].isNull).isTrue()
+        assertThat(detail["tree"]["same"].booleanValue()).isFalse()
+    }
+
+    @Test
+    fun `a later fast run decides neither the grade nor the tree`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "진행 중")
+        val repo = taskRepository("T20")
+        val verifiedTree = verificationRecords.currentTree(repo)!!
+        insertVerification("v1", repo, verifiedTree, "verified", startedAt = 1)
+        insertVerification("v2", repo, "0000000000000000000000000000000000000000", "failed", startedAt = 9, kind = "fast")
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at, finished_at)
+            values ('v3', 'alpha', 'T21', :repo, 'abc', 'fast', 'c', 'verified', 1, 2)
+            """.trimIndent(),
+        ).param("repo", repo.toString()).update()
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+        val detail = getJson("/api/tasks/T20")
+
+        assertThat(board.getValue("T20")["grade"].stringValue()).isEqualTo("verified")
+        assertThat(board.getValue("T20")["treeSame"].booleanValue()).isTrue()
+        assertThat(board.getValue("T21")["grade"].isNull).isTrue()
+        assertThat(detail["task"]["grade"].stringValue()).isEqualTo("verified")
+        assertThat(detail["gradeVerificationId"].stringValue()).isEqualTo("v1")
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+        assertThat(detail["verifications"].items().map { it["id"].stringValue() }).containsExactly("v2", "v1")
+        assertThat(getJson("/api/tasks/T21")["gradeVerificationId"].isNull).isTrue()
     }
 
     @Test
@@ -401,13 +465,170 @@ class TaskApiTest {
         assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 반려\n\\# 다시\n\\\\## 그대로\n")
     }
 
-    private fun insertVerification(id: String, repo: Path, tree: String, grade: String, startedAt: Long) {
+    @Test
+    fun `approve is refused without any verification`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        taskRepository("T20")
+
+        assertApprovalBlocked("아직 검증하지 않았어요. 검증해야 승인할 수 있어요.")
+    }
+
+    @Test
+    fun `approve is refused when the full check failed`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "failed", startedAt = 1)
+
+        assertApprovalBlocked("검증이 실패해서 승인할 수 없어요.")
+    }
+
+    @Test
+    fun `approve is refused on thin evidence that is not a drop in the test count`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 1, exitCode = null)
+
+        assertApprovalBlocked("근거 부족이라 승인할 수 없어요.")
+    }
+
+    @Test
+    fun `approve is refused when files changed after the verified run`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "changed")
+
+        assertApprovalBlocked("검증한 뒤 파일이 바뀌었어요. 다시 검증해야 승인할 수 있어요.")
+    }
+
+    @Test
+    fun `approve is refused while a full check is running`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
         jdbcClient.sql(
             """
-            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, grade, started_at, finished_at)
-            values (:id, 'alpha', 'T20', :repo, :tree, 'full', 'c', 0, :grade, :startedAt, :startedAt)
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, started_at)
+            values ('v9', 'alpha', 'T20', :repo, 'abc', 'full', 'c', 'none', 9)
             """.trimIndent(),
-        ).param("id", id).param("repo", repo.toString()).param("tree", tree).param("grade", grade).param("startedAt", startedAt).update()
+        ).param("repo", repo.toString()).update()
+
+        assertApprovalBlocked("검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.")
+    }
+
+    @Test
+    fun `approve is refused when the task folder cannot be found`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+
+        val folderProblem = getJson("/api/tasks/T20")["tree"]["folderProblem"].stringValue()
+
+        assertApprovalBlocked(folderProblem)
+    }
+
+    @Test
+    fun `a tree put back to an earlier pass is told to reject or change files instead of verifying again`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "two")
+        insertVerification("v2", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 2, testCount = 3)
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        assertApprovalBlocked(REVERTED)
+    }
+
+    @Test
+    fun `a tree put back to an earlier pass after a failed run gets the same advice`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = verifiedRun("T20")
+        Files.writeString(repo.resolve("a.txt"), "two")
+        insertVerification("v2", repo, verificationRecords.currentTree(repo)!!, "failed", startedAt = 2, exitCode = 1)
+
+        assertApprovalBlocked("검증이 실패해서 승인할 수 없어요.")
+
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        assertApprovalBlocked(REVERTED)
+    }
+
+    @Test
+    fun `a drop in the test count can be approved only on the tree that was checked`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        val repo = taskRepository("T20")
+        Files.writeString(repo.resolve("a.txt"), "zero")
+        insertVerification("v0", repo, verificationRecords.currentTree(repo)!!, "verified", startedAt = 0)
+        Files.writeString(repo.resolve("a.txt"), "one")
+        insertVerification("v1", repo, verificationRecords.currentTree(repo)!!, "insufficient", startedAt = 1, testCount = 3)
+        Files.writeString(repo.resolve("a.txt"), "two")
+
+        assertApprovalBlocked("검증한 뒤 파일이 바뀌었어요")
+
+        Files.writeString(repo.resolve("a.txt"), "one")
+
+        val detail = getJson("/api/tasks/T20")
+        assertThat(detail["tree"]["verified"].stringValue()).isEqualTo(verificationRecords.currentTree(repo))
+        assertThat(detail["tree"]["same"].booleanValue()).isTrue()
+        val approval = detail["task"]["approval"]
+        assertThat(approval["blockedReason"].isNull).isTrue()
+        assertThat(approval["newTestBaseline"].intValue()).isEqualTo(3)
+        assertThat(postJson("/api/tasks/T20/approve", "").statusCode()).isEqualTo(200)
+        assertThat(stateOf(alphaVault, "T20")).isEqualTo("완료")
+    }
+
+    @Test
+    fun `approval is described only for review tasks`() {
+        writeTask(alphaVault, "T20", "리뷰 대기")
+        writeTask(alphaVault, "T21", "진행 중")
+        verifiedRun("T20")
+
+        val board = getJson("/api/projects/alpha/tasks")["tasks"].items().associateBy { it["id"].stringValue() }
+
+        assertThat(board.getValue("T20")["approval"]["blockedReason"].isNull).isTrue()
+        assertThat(board.getValue("T20")["approval"]["newTestBaseline"].isNull).isTrue()
+        assertThat(board.getValue("T21")["approval"].isNull).isTrue()
+    }
+
+    private fun verifiedRun(taskId: String): Path {
+        val repo = taskRepository(taskId)
+        Files.writeString(repo.resolve("a.txt"), "one")
+        insertVerification("v-$taskId", repo, verificationRecords.currentTree(repo)!!, "verified", startedAt = 1, task = taskId)
+        return repo
+    }
+
+    private fun assertApprovalBlocked(reason: String) {
+        val response = postJson("/api/tasks/T20/approve", "")
+
+        assertProblem(response, 409, "/problems/approval-blocked")
+        assertThat(json(response)["detail"].stringValue()).contains(reason)
+        assertThat(stateOf(alphaVault, "T20")).isEqualTo("리뷰 대기")
+        assertThat(getJson("/api/tasks/T20")["task"]["approval"]["blockedReason"].stringValue()).contains(reason)
+    }
+
+    private fun taskRepository(taskId: String): Path {
+        val repo = Files.createDirectories(scratch.resolve("repo-${System.nanoTime()}")).toRealPath()
+        git(repo, "init", "-q", "-b", "ilgaemi/$taskId")
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, 'alpha', :taskId, :cwd, 'active', 1, 1)",
+        ).param("id", "session-$taskId").param("taskId", taskId).param("cwd", repo.toString()).update()
+        return repo
+    }
+
+    private fun insertVerification(
+        id: String,
+        repo: Path,
+        tree: String,
+        grade: String,
+        startedAt: Long,
+        kind: String = "full",
+        task: String = "T20",
+        exitCode: Int? = 0,
+        testCount: Int? = null,
+    ) {
+        jdbcClient.sql(
+            """
+            insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
+            values (:id, 'alpha', :task, :repo, :tree, :kind, 'c', :exitCode, :testCount, :grade, :startedAt, :startedAt)
+            """.trimIndent(),
+        ).param("id", id).param("task", task).param("repo", repo.toString()).param("tree", tree).param("grade", grade)
+            .param("startedAt", startedAt).param("kind", kind).param("exitCode", exitCode).param("testCount", testCount).update()
     }
 
     private fun git(repo: Path, vararg args: String) {
@@ -472,6 +693,7 @@ class TaskApiTest {
     private fun docOf(vault: Path, id: String): Path = vault.resolve("업무/$id-업무.md")
 
     companion object {
+        private const val REVERTED = "예전에 통과한 상태로 되돌려서 다시 검증해도 새 기록이 남지 않아요. 반려하거나 파일을 바꾼 뒤 다시 검증해 주세요."
         private val scratch: Path = Files.createTempDirectory("ilgaemi-task-api-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val alphaVault: Path = Files.createDirectories(scratch.resolve("alpha/vault"))

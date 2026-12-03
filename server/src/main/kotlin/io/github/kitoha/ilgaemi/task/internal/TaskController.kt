@@ -32,8 +32,12 @@ class TaskController(
     }
 
     @PostMapping("/approve")
-    fun approve(@PathVariable id: String, @RequestParam(required = false) project: String?): TaskDetail =
-        act(id, project) { TaskEvent.Approve }
+    fun approve(@PathVariable id: String, @RequestParam(required = false) project: String?): TaskDetail {
+        val taskId = TaskRequests.taskId(id)
+        val projectId = query.locate(taskId, project)
+        query.summary(projectId, taskId).approval?.blockedReason?.let { throw ApprovalBlockedException(it) }
+        return act(id, projectId) { TaskEvent.Approve }
+    }
 
     @PostMapping("/reject")
     fun reject(
@@ -66,6 +70,7 @@ class TaskController(
         val projectId = query.locate(taskId, project)
         val state = query.stateOf(projectId, taskId)?.let(TaskState::fromLabel)
         if (state != TaskState.REVIEW) throw NotReviewableException(taskId, state)
+        doneVerification.requireWorkingDirectory(projectId, taskId)
         doneVerification.reverify(projectId, taskId)
     }
 

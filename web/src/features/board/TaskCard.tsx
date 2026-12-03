@@ -33,7 +33,7 @@ function DecisionActions({ task }: { task: BoardTask }) {
           type="button"
           className={styles.approve}
           disabled={approve.isPending}
-          onClick={() => approve.mutate({ target: { projectId: task.projectId, taskId: task.id }, category: null, reason: '' })}
+          onClick={() => approve.mutate({ target: { projectId: task.projectId, taskId: task.id }, input: undefined })}
         >
           승인
         </button>

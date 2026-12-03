@@ -3,6 +3,9 @@ package io.github.kitoha.ilgaemi.ingest.internal
 import io.github.kitoha.ilgaemi.session.SessionQuery
 import io.github.kitoha.ilgaemi.session.SessionRecorder
 import io.github.kitoha.ilgaemi.session.StopGateState
+import io.github.kitoha.ilgaemi.task.FolderPurpose
+import io.github.kitoha.ilgaemi.task.TaskFolder
+import io.github.kitoha.ilgaemi.task.TaskFolders
 import io.github.kitoha.ilgaemi.task.TaskState
 import io.github.kitoha.ilgaemi.vault.RecordFormat
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
@@ -13,7 +16,6 @@ import io.github.kitoha.ilgaemi.verify.VerificationRequest
 import io.github.kitoha.ilgaemi.verify.Verifier
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.nio.file.Path
 import java.time.Instant
 
 @Component
@@ -22,6 +24,7 @@ class StopGate(
     private val sessionRecorder: SessionRecorder,
     private val documents: TaskDocuments,
     private val verifier: Verifier,
+    private val folders: TaskFolders,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -39,10 +42,22 @@ class StopGate(
 
         RecordFormat.check(stored.document).reason?.let { missingRecord -> return block(session, missingRecord) }
 
+        if (!verifier.hasCommand(session.projectId, VerificationKind.FAST)) {
+            log.info("{} 는 빠른 검증 명령이 없어 {} 의 퇴근 관문에서 검증하지 않아요", session.projectId, taskId)
+            return HookIngestService.NO_DECISION
+        }
+        val repository = when (val folder = folders.find(session.projectId, taskId, FolderPurpose.VERIFICATION)) {
+            is TaskFolder.Found -> folder.repository
+            is TaskFolder.Missing -> {
+                log.info("세션 {} 의 퇴근 관문에서 {} 의 빠른 검증을 건너뛰어요: {}", sessionId, taskId, folder.reason)
+                return HookIngestService.NO_DECISION
+            }
+        }
+
         val verification = verifier.verify(
             VerificationRequest(
                 projectId = session.projectId,
-                repository = Path.of(session.cwd),
+                repository = repository,
                 kind = VerificationKind.FAST,
                 deadline = VerificationRequest.stopHookDeadline(receivedAt),
                 taskId = taskId.value,

@@ -1,7 +1,5 @@
 package io.github.kitoha.ilgaemi.task.internal
 
-import io.github.kitoha.ilgaemi.session.SessionQuery
-import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.vault.TaskId
@@ -13,7 +11,6 @@ import io.github.kitoha.ilgaemi.verify.Verifier
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.ExecutorService
@@ -23,14 +20,17 @@ import java.util.concurrent.Future
 @Component
 class DoneVerification(
     private val verifier: Verifier,
-    private val sessions: SessionQuery,
-    private val config: ActiveConfig,
+    private val workingDirectories: TaskWorkingDirectories,
     private val commands: TaskCommands,
     private val clock: Clock,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
     private val executor: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
+
+    fun requireWorkingDirectory(projectId: String, id: TaskId) {
+        workingDirectories.require(projectId, id)
+    }
 
     fun start(projectId: String, id: TaskId): Future<*> {
         val declaredAt = clock.instant()
@@ -47,10 +47,7 @@ class DoneVerification(
         val requestedAt = clock.instant()
         return executor.submit {
             try {
-                val workingDirectory = workingDirectoryOf(projectId, id) ?: run {
-                    log.warn("업무 {}/{} 를 다시 검증할 폴더를 찾지 못했어요 (등록되지 않은 프로젝트)", projectId, id)
-                    return@submit
-                }
+                val workingDirectory = workingDirectories.require(projectId, id)
                 val verification = verifier.verify(
                     VerificationRequest(
                         projectId,
@@ -68,10 +65,7 @@ class DoneVerification(
     }
 
     private fun verifyAndAdvance(projectId: String, id: TaskId, deadline: Instant) {
-        val workingDirectory = workingDirectoryOf(projectId, id) ?: run {
-            log.warn("업무 {}/{} 를 검증할 폴더를 찾지 못했어요 (등록되지 않은 프로젝트)", projectId, id)
-            return
-        }
+        val workingDirectory = workingDirectories.require(projectId, id)
         val verification = verifier.verify(
             VerificationRequest(projectId, workingDirectory, VerificationKind.FULL, deadline, taskId = id.value),
         )
@@ -81,10 +75,6 @@ class DoneVerification(
         }
         commands.apply(projectId, id, passed)
     }
-
-    private fun workingDirectoryOf(projectId: String, id: TaskId): Path? =
-        sessions.lastWorkingDirectory(projectId, id.value)?.let(Path::of)
-            ?: config.projects().firstOrNull { it.name == projectId }?.root
 
     private fun passedEvent(verification: Verification): TaskEvent.VerifyPassed? = when {
         verification.grade == Grade.VERIFIED -> TaskEvent.VerifyPassed()

@@ -29,6 +29,10 @@ class TaskProblems {
     fun notReviewable(exception: NotReviewableException) = problem(HttpStatus.CONFLICT, "invalid-transition", exception)
 
     @ExceptionHandler
+    fun approvalBlocked(exception: ApprovalBlockedException) =
+        problem(HttpStatus.CONFLICT, "approval-blocked", exception)
+
+    @ExceptionHandler
     fun conflict(exception: TaskDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
 
     @ExceptionHandler
@@ -62,6 +66,10 @@ class TaskProblems {
     @ExceptionHandler
     fun repositoryUnavailable(exception: RepositoryUnavailableException) =
         problem(HttpStatus.CONFLICT, "repository-unavailable", exception)
+
+    @ExceptionHandler
+    fun verificationFolderNotFound(exception: VerificationFolderNotFoundException) =
+        problem(HttpStatus.CONFLICT, "verification-folder-not-found", exception)
 
     @ExceptionHandler
     fun unauthorized(exception: AntUnauthorizedException) = problem(HttpStatus.UNAUTHORIZED, "unauthorized", exception)

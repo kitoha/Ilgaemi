@@ -379,6 +379,11 @@ export interface components {
         AnswerRequest: {
             text?: string | null;
         };
+        Approval: {
+            blockedReason?: string | null;
+            /** Format: int32 */
+            newTestBaseline?: number | null;
+        };
         AttentionItem: {
             /** Format: int64 */
             at: number;
@@ -513,6 +518,7 @@ export interface components {
         };
         TaskDetail: {
             body: string;
+            gradeVerificationId?: string | null;
             question?: components["schemas"]["Question"] | null;
             task: components["schemas"]["TaskSummary"];
             transitions: components["schemas"]["TransitionView"][];
@@ -535,6 +541,7 @@ export interface components {
             title?: string | null;
         };
         TaskSummary: {
+            approval?: components["schemas"]["Approval"] | null;
             deps: components["schemas"]["TaskLink"][];
             docPath: string;
             documentError?: string | null;
@@ -565,6 +572,7 @@ export interface components {
         };
         TreeComparison: {
             current?: string | null;
+            folderProblem?: string | null;
             same: boolean;
             verified?: string | null;
         };

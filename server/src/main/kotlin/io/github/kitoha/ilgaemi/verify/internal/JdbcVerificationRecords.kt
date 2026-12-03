@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.verify.internal
 
 import io.github.kitoha.ilgaemi.verify.FinishedRun
 import io.github.kitoha.ilgaemi.verify.Grade
+import io.github.kitoha.ilgaemi.verify.VerificationKind
 import io.github.kitoha.ilgaemi.verify.VerificationRecord
 import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import org.slf4j.LoggerFactory
@@ -49,15 +50,16 @@ class JdbcVerificationRecords(
         reader.sql(
             """
             select v.task_id, v.grade from verifications v
-            where v.project_id = :projectId and v.task_id is not null
+            where v.project_id = :projectId and v.task_id is not null and v.finished_at is not null
               and v.id = (
                 select l.id from verifications l
-                where l.project_id = v.project_id and l.task_id = v.task_id
+                where l.project_id = v.project_id and l.task_id = v.task_id and l.finished_at is not null and l.kind = :full
                 order by l.started_at desc, l.id desc limit 1
               )
             """.trimIndent(),
         )
             .param("projectId", projectId)
+            .param("full", VerificationKind.FULL.code)
             .query { rs, _ -> rs.getString("task_id") to rs.getString("grade") }
             .list()
             .toMap()
@@ -66,11 +68,12 @@ class JdbcVerificationRecords(
         reader.sql(
             """
             select task_id, grade, output_tail, finished_at from verifications
-            where project_id = :projectId and task_id is not null and finished_at is not null
+            where project_id = :projectId and task_id is not null and finished_at is not null and kind = :full
             order by finished_at, id
             """.trimIndent(),
         )
             .param("projectId", projectId)
+            .param("full", VerificationKind.FULL.code)
             .query { rs, _ ->
                 val grade = rs.getString("grade")
                 val reason = rs.getString("output_tail")

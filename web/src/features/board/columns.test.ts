@@ -41,12 +41,13 @@ describe('보드 열', () => {
     expect(result.map((dep) => dep.id)).toEqual(['T09'])
   })
 
-  it('검증됨이고 트리가 같을 때만 카드에서 바로 결정한다', () => {
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: true }))).toBe(true)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: false }))).toBe(false)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: null }))).toBe(false)
-    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'insufficient', treeSame: true }))).toBe(false)
-    expect(canDecideOnCard(task({ state: '진행 중', grade: 'verified', treeSame: true }))).toBe(false)
+  it('서버가 승인을 허용한 검증됨 업무만 카드에서 바로 결정한다', () => {
+    const open = { blockedReason: null }
+
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', approval: open }))).toBe(true)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: true, approval: { blockedReason: '검증 중이에요.' } }))).toBe(false)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'verified', treeSame: true }))).toBe(false)
+    expect(canDecideOnCard(task({ state: '리뷰 대기', grade: 'insufficient', approval: { blockedReason: null, newTestBaseline: 3 } }))).toBe(false)
   })
 
   it('승인 시각을 오늘 · 어제 · N일 전으로 적는다', () => {

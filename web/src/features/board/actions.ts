@@ -9,16 +9,15 @@ export const rejectCategories = [
   { code: 'design-mismatch', label: '설계와 다름' },
 ] as const
 
-interface DecisionTarget {
+export interface DecisionTarget {
   projectId: string
   taskId: string
 }
 
-function useDecision(request: (target: DecisionTarget, input: { category: string | null; reason: string }) => Promise<TaskDetail>) {
+function useTaskAction<Input>(request: (target: DecisionTarget, input: Input) => Promise<TaskDetail>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ target, category, reason }: { target: DecisionTarget; category: string | null; reason: string }) =>
-      request(target, { category, reason }),
+    mutationFn: ({ target, input }: { target: DecisionTarget; input: Input }) => request(target, input),
     onSuccess: async (detail, { target }) => {
       queryClient.setQueryData(queryKeys.task(target.taskId), detail)
       await Promise.all([
@@ -34,16 +33,20 @@ function useDecision(request: (target: DecisionTarget, input: { category: string
   })
 }
 
-function path(target: DecisionTarget, action: 'approve' | 'reject'): string {
+function path(target: DecisionTarget, action: 'approve' | 'reject' | 'answer'): string {
   return `/api/tasks/${encodeURIComponent(target.taskId)}/${action}?project=${encodeURIComponent(target.projectId)}`
 }
 
 export function useApprove() {
-  return useDecision((target) => apiFetch<TaskDetail>(path(target, 'approve'), { method: 'POST' }))
+  return useTaskAction<void>((target) => apiFetch<TaskDetail>(path(target, 'approve'), { method: 'POST' }))
 }
 
 export function useReject() {
-  return useDecision((target, input) =>
+  return useTaskAction<{ category: string | null; reason: string }>((target, input) =>
     apiFetch<TaskDetail>(path(target, 'reject'), { method: 'POST', json: { category: input.category, reason: input.reason } }),
   )
+}
+
+export function useAnswer() {
+  return useTaskAction<string>((target, text) => apiFetch<TaskDetail>(path(target, 'answer'), { method: 'POST', json: { text } }))
 }

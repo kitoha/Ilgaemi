@@ -44,7 +44,7 @@ class CliScriptTest {
     fun reset() {
         vault.resolve("업무").deleteRecursively()
         Files.createDirectories(vault.resolve("업무"))
-        listOf("task_transitions", "task_deps", "tasks", "verifications").forEach {
+        listOf("task_transitions", "task_deps", "tasks", "verifications", "sessions").forEach {
             jdbcClient.sql("delete from $it").update()
         }
         Files.writeString(scriptHome.resolve("port"), "$port\n")
@@ -90,13 +90,25 @@ class CliScriptTest {
     }
 
     @Test
-    fun `done is accepted for a task in progress`() {
+    fun `done is accepted for a task in progress that has a session folder`() {
         writeTask("T20", "진행 중")
+        insertSession("T20", repositoryOnBranch("ilgaemi/T20"))
 
         val result = run(listOf("done", "--task", "T20"))
 
         assertThat(result.exitCode).isZero()
         assertThat(result.output).contains("진행 중")
+    }
+
+    @Test
+    fun `done without a folder to verify fails with the server's reason`() {
+        writeTask("T20", "진행 중")
+
+        val result = run(listOf("done", "--task", "T20"))
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains("verification-folder-not-found").contains("ilgaemi start T20")
+        assertThat(stateOf("T20")).isEqualTo("진행 중")
     }
 
     @Test
@@ -234,11 +246,29 @@ class CliScriptTest {
         return Result(process.exitValue(), output)
     }
 
+    private fun repositoryOnBranch(branch: String): Path {
+        val repository = Files.createDirectories(scriptHome.resolve("session-repository"))
+        val process = ProcessBuilder("git", "init", "-q", "-b", branch).directory(repository.toFile()).redirectErrorStream(true).start()
+        check(process.waitFor() == 0) { process.inputStream.readAllBytes().toString(Charsets.UTF_8) }
+        return repository
+    }
+
     private fun writeTask(id: String, state: String) {
         Files.writeString(
             docOf(id),
             TaskFixtures.task(id, state),
         )
+    }
+
+    private fun insertSession(taskId: String, cwd: Path) {
+        jdbcClient.sql(
+            "insert into sessions (id, project_id, task_id, cwd, state, started_at, last_event_at) " +
+                "values (:id, 'alpha', :taskId, :cwd, 'active', 1, 1)",
+        )
+            .param("id", "s-$taskId-${System.nanoTime()}")
+            .param("taskId", taskId)
+            .param("cwd", cwd.toString())
+            .update()
     }
 
     private fun stateOf(id: String): String =
@@ -250,6 +280,11 @@ class CliScriptTest {
         private val scratch: Path = Files.createTempDirectory("ilgaemi-cli-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val vault: Path = Files.createDirectories(scratch.resolve("alpha/vault"))
+
+        init {
+            val process = ProcessBuilder("git", "init", "-q", "-b", "main").directory(vault.parent.toFile()).redirectErrorStream(true).start()
+            check(process.waitFor() == 0) { process.inputStream.readAllBytes().toString(Charsets.UTF_8) }
+        }
 
         @JvmStatic
         @DynamicPropertySource

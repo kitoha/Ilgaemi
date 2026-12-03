@@ -121,8 +121,35 @@ class HistoryApiTest {
 
         assertThat(byTask.getValue("T11")["grade"].stringValue()).isEqualTo("insufficient")
         assertThat(byTask.getValue("T11")["gradeReason"].stringValue()).isEqualTo("건너뛴 테스트가 1개 늘었어요")
-        assertThat(byTask.getValue("T30")["grade"].stringValue()).isEqualTo("failed")
+        assertThat(byTask.getValue("T30")["grade"].isNull).isTrue()
         assertThat(byTask.getValue("T30")["gradeReason"].isNull).isTrue()
+    }
+
+    @Test
+    fun `a blocked entry after a reject does not borrow the older verified run and stays under failures`() {
+        writeTask("T30", "막힘")
+        verification("v1", "T30", "verified", ago(Duration.ofHours(5)))
+        transition("T30", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(4)))
+        transition("T30", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(3)), "다시")
+        verification("v2", "T30", "failed", ago(Duration.ofHours(2)), kind = "fast")
+        transition("T30", "진행 중", "막힘", "ant", ago(Duration.ofHours(1)), "빠른 검증이 계속 실패해요")
+
+        val blocked = history("")["items"][0]
+        val failures = history("?filter=failed")["items"].items()
+
+        assertThat(blocked["to"].stringValue()).isEqualTo("막힘")
+        assertThat(blocked["grade"].isNull).isTrue()
+        assertThat(failures.map { it["to"].stringValue() }).containsExactly("막힘")
+    }
+
+    @Test
+    fun `a fast run finished after the full check does not change the history grade`() {
+        writeTask("T11", "리뷰 대기")
+        transition("T11", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(2)))
+        verification("v1", "T11", "insufficient", ago(Duration.ofHours(4)), "근거 부족")
+        verification("v2", "T11", "verified", ago(Duration.ofHours(3)), kind = "fast")
+
+        assertThat(history("")["items"][0]["grade"].stringValue()).isEqualTo("insufficient")
     }
 
     @Test
@@ -210,13 +237,13 @@ class HistoryApiTest {
         ).param("p", project).param("t", task).param("f", from).param("to", to).param("a", actor).param("r", reason).param("at", at).update()
     }
 
-    private fun verification(id: String, task: String, grade: String, finishedAt: Long, outputTail: String? = null) {
+    private fun verification(id: String, task: String, grade: String, finishedAt: Long, outputTail: String? = null, kind: String = "full") {
         jdbcClient.sql(
             """
             insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, grade, output_tail, started_at, finished_at)
-            values (:id, 'alpha', :t, '/r', 'tree', 'full', 'c', :g, :o, :s, :f)
+            values (:id, 'alpha', :t, '/r', 'tree', :k, 'c', :g, :o, :s, :f)
             """.trimIndent(),
-        ).param("id", id).param("t", task).param("g", grade).param("o", outputTail).param("s", finishedAt - 1).param("f", finishedAt).update()
+        ).param("id", id).param("t", task).param("g", grade).param("o", outputTail).param("s", finishedAt - 1).param("f", finishedAt).param("k", kind).update()
     }
 
     private fun writeTask(id: String, state: String, role: String = "백엔드", record: String? = null) {

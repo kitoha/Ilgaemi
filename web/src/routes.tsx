@@ -5,8 +5,10 @@ import { BoardPage } from './features/board/BoardPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { HomePage } from './features/home/HomePage'
 import { SetupPage } from './features/setup/SetupPage'
+import { TaskDetailPage } from './features/task/TaskDetailPage'
+import { TaskRedirectPage } from './features/task/TaskRedirectPage'
 import { AuthRequiredPage } from './features/auth/AuthRequiredPage'
-import { NotFoundPage, TaskDetailPlaceholderPage } from './pages'
+import { NotFoundPage } from './pages'
 
 export const appRoutes = [
   { path: '/auth-required', element: <AuthRequiredPage /> },
@@ -19,7 +21,8 @@ export const appRoutes = [
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'projects/:projectId/board', element: <BoardPage /> },
       { path: 'projects/:projectId/history', element: <HistoryPage /> },
-      { path: 'projects/:projectId/tasks/:taskId', element: <TaskDetailPlaceholderPage /> },
+      { path: 'projects/:projectId/tasks/:taskId', element: <TaskDetailPage /> },
+      { path: 'tasks/:taskId', element: <TaskRedirectPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
