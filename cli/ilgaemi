@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+unset CDPATH
 
 home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
 host="127.0.0.1"
@@ -8,7 +9,7 @@ usage() {
   cat <<'USAGE'
 사용법: ilgaemi <명령> [인자]
 
-  start <업무ID> [claude 인자...]      업무를 정해 두고 claude를 실행해요
+  start <업무ID> [claude 인자...]      업무 worktree(.worktrees/<업무ID>)를 만들고 그 안에서 claude를 실행해요
   claim [--task ID]                     착수를 선언해요
   ask "질문" [--option "선택지"]...     질문과 개미가 생각한 선택지를 보내요
   wait <기다릴 업무ID> [--task ID]      다른 업무가 끝나기를 기다린다고 선언해요
@@ -132,12 +133,202 @@ declare_task() {
   post hook-token "/api/ant/tasks/$task/$action" ${args[@]+"${args[@]}"}
 }
 
+worktree_on_branch() {
+  git -C "$1" worktree list --porcelain | awk -v RS= -F '\n' -v wanted="branch refs/heads/$2" '
+    {
+      matched = 0
+      stale = "ready"
+      reason = ""
+      for (i = 2; i <= NF; i++) {
+        if ($i == wanted) matched = 1
+        if ($i ~ /^prunable/) stale = "stale"
+        if ($i == "locked initializing") stale = "initializing"
+        else if ($i ~ /^locked/ && stale == "ready") { stale = "locked"; reason = substr($i, 8) }
+      }
+      if (matched) {
+        print stale
+        print substr($1, 10)
+        print reason
+        exit
+      }
+    }'
+}
+
+describe_folder() {
+  local top
+  top="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)"
+  if [ "$top" != "$1" ]; then
+    echo "git worktree가 아니에요"
+    return
+  fi
+  if (cd "$1" && { [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; }); then
+    echo "rebase를 하던 중이에요. 그 폴더에서 git rebase --continue나 --abort로 마쳐 주세요"
+    return
+  fi
+  local branch
+  branch="$(git -C "$1" branch --show-current)"
+  if [ -n "$branch" ]; then
+    echo "지금 브랜치는 ${branch}예요"
+  else
+    echo "지금 체크아웃한 브랜치가 없어요"
+  fi
+}
+
+exclude_task_worktrees() {
+  local root="$1"
+  git -C "$root" check-ignore -q ".worktrees/$2" && return
+  local exclude
+  exclude="$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)/info/exclude"
+  grep -qxF '/.worktrees/' "$exclude" 2>/dev/null && return
+  {
+    mkdir -p "${exclude%/*}" &&
+      { [ -z "$(tail -c 1 "$exclude" 2>/dev/null)" ] || echo >> "$exclude"; } &&
+      echo '/.worktrees/' >> "$exclude"
+  } || echo "경고: /.worktrees/를 git 제외 목록에 넣지 못했어요: $exclude" >&2
+}
+
+fail_worktree_add() {
+  local root="$1" task="$2" folder="$3"
+  if [ "$(git -C "$folder" symbolic-ref --quiet HEAD 2>/dev/null)" = "refs/heads/ilgaemi/$task" ]; then
+    exclude_task_worktrees "$root" "$task"
+    fail "폴더는 만들어졌는데 git이 실패를 알렸어요 (post-checkout 훅 등): $folder
+폴더 내용을 확인한 뒤 다시 start하면 이 폴더를 써요."
+  fi
+  fail "worktree를 만들지 못했어요: $folder"
+}
+
+require_worktrees_inside_root() {
+  local root="$1"
+  local worktrees="$root/.worktrees"
+  [ -e "$worktrees" ] || [ -L "$worktrees" ] || return 0
+  local resolved
+  resolved="$(cd "$worktrees" 2>/dev/null && pwd -P)" ||
+    fail "$worktrees 를 폴더로 열 수 없어요. 옮기거나 정리한 뒤 다시 시도해 주세요."
+  case "$resolved/" in
+    "$root"/*) ;;
+    *) fail "$worktrees 가 프로젝트 루트 밖을 가리켜서 일개미가 세션을 볼 수 없어요: $resolved
+프로젝트 루트: $root
+링크를 정리한 뒤 다시 시도해 주세요." ;;
+  esac
+}
+
+clear_repository_variables() {
+  local name cleared=""
+  for name in GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_NO_REPLACE_OBJECTS \
+    GIT_REPLACE_REF_BASE GIT_PREFIX GIT_INTERNAL_SUPER_PREFIX GIT_SHALLOW_FILE; do
+    [ -n "${!name+set}" ] || continue
+    unset "$name"
+    cleared="$cleared $name"
+  done
+  [ -z "$cleared" ] || echo "경고: 다른 저장소를 가리킬 수 있는 환경 변수를 지우고 시작해요:$cleared" >&2
+}
+
+folder_with_git_entry() {
+  local folder
+  folder="$(pwd -P)"
+  while :; do
+    if [ -e "$folder/.git" ] || [ -L "$folder/.git" ]; then
+      printf '%s\n' "${folder:-/}"
+      return 0
+    fi
+    [ -n "$folder" ] || return 1
+    folder="${folder%/*}"
+  done
+}
+
+enter_task_worktree() {
+  local task="$1"
+  local branch="ilgaemi/$task"
+
+  local listing root
+  listing="$(git worktree list --porcelain)" || fail "worktree 목록을 읽지 못했어요."
+  root="$(printf '%s\n' "$listing" | sed -n '1s/^worktree //p')"
+  [ "$(git -C "$root" rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] ||
+    fail "저장소의 주 worktree를 찾지 못했어요 (bare 저장소, submodule, --separate-git-dir 저장소는 지원하지 않아요): $root"
+
+  local found state="" folder="" lock_reason=""
+  found="$(worktree_on_branch "$root" "$branch")"
+  if [ -n "$found" ]; then
+    state="${found%%$'\n'*}"
+    folder="${found#*$'\n'}"
+    case "$folder" in
+      *$'\n'*)
+        lock_reason="${folder#*$'\n'}"
+        folder="${folder%%$'\n'*}"
+        ;;
+    esac
+  fi
+  if [ "$state" = "locked" ] && [ ! -d "$folder" ]; then
+    fail "잠긴 worktree인데 폴더가 없어요: $folder${lock_reason:+ (잠금 사유: $lock_reason)}
+폴더를 되돌리거나, 필요 없으면 'git worktree unlock \"$folder\"'로 잠금을 푼 뒤 다시 시도해 주세요."
+  fi
+  if [ "$state" = "stale" ]; then
+    git -C "$root" worktree remove "$folder" >&2 || fail "폴더가 없어진 worktree 등록을 지우지 못했어요: $folder"
+    folder=""
+  fi
+  if [ "$state" = "initializing" ]; then
+    fail "worktree를 아직 만드는 중이거나 만들다 끊겼어요: $folder
+만드는 중이면 끝난 뒤 다시 시도해 주세요. 끊긴 거라면 폴더에 남길 파일이 없는지 확인하고 'git worktree remove --force --force \"$folder\"'로 지운 뒤 다시 시도해 주세요."
+  fi
+
+  if [ -n "$folder" ]; then
+    case "$folder/" in
+      "$root"/*) ;;
+      *) fail "$branch 브랜치가 프로젝트 루트 밖 폴더에 있어서 일개미가 세션을 볼 수 없어요: $folder
+프로젝트 루트: $root
+그 폴더를 정리하거나 다른 브랜치로 바꾼 뒤 다시 시도해 주세요." ;;
+    esac
+    echo "기존 worktree를 써요: $folder ($branch)" >&2
+  else
+    require_worktrees_inside_root "$root"
+    folder="$root/.worktrees/$task"
+    if [ -e "$folder" ] || [ -L "$folder" ]; then
+      fail "$folder 폴더가 이미 있는데 $branch 브랜치가 아니에요 ($(describe_folder "$folder")). 옮기거나 정리한 뒤 다시 시도해 주세요."
+    fi
+    if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+      LC_ALL=C git -C "$root" worktree add "$folder" "$branch" >&2 || fail_worktree_add "$root" "$task" "$folder"
+      echo "기존 $branch 브랜치로 worktree를 만들었어요: $folder" >&2
+    else
+      local start_name start_commit
+      start_name="$(git -C "$root" symbolic-ref --quiet refs/remotes/origin/HEAD)"
+      if [ -z "$start_name" ] || ! git -C "$root" rev-parse --verify --quiet "$start_name^{commit}" >/dev/null; then
+        start_name="$(git -C "$root" symbolic-ref --quiet HEAD || echo HEAD)"
+      fi
+      start_commit="$(git -C "$root" rev-parse --verify --quiet "$start_name^{commit}")" ||
+        fail "새 브랜치를 시작할 커밋이 없어요. 첫 커밋을 만든 뒤 다시 시도해 주세요."
+      LC_ALL=C git -C "$root" worktree add --no-track -b "$branch" "$folder" "$start_commit" >&2 ||
+        fail_worktree_add "$root" "$task" "$folder"
+      start_name="${start_name#refs/remotes/}"
+      echo "${start_name#refs/heads/}($(git -C "$root" rev-parse --short "$start_commit"))에서 $branch 브랜치와 worktree를 만들었어요: $folder" >&2
+    fi
+  fi
+
+  exclude_task_worktrees "$root" "$task"
+  cd "$folder" || fail "폴더로 이동할 수 없어요: $folder"
+}
+
+ceiling_hint() {
+  [ -n "${GIT_CEILING_DIRECTORIES:-}" ] || return 0
+  printf '\nGIT_CEILING_DIRECTORIES 설정 때문에 위 폴더의 저장소를 못 찾았을 수 있어요: %s' "$GIT_CEILING_DIRECTORIES"
+}
+
 start_task() {
   [ $# -ge 1 ] || fail "업무 ID가 필요해요: ilgaemi start T23"
   local task="$1"
   shift
   require_task_id "$task"
   command -v claude >/dev/null 2>&1 || fail "claude 명령을 찾을 수 없어요."
+  clear_repository_variables
+  local git_error repository
+  if git_error="$(git rev-parse --git-dir 2>&1 >/dev/null)"; then
+    enter_task_worktree "$task"
+  elif repository="$(folder_with_git_entry)"; then
+    fail "git이 저장소를 읽지 못해서 시작하지 않아요: $repository
+$git_error$(ceiling_hint)"
+  else
+    echo "경고: git 저장소가 아니라서 업무 worktree 없이 지금 폴더에서 시작해요." >&2
+  fi
   ILGAEMI_TASK="$task" exec claude "$@"
 }
 

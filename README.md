@@ -88,6 +88,8 @@ Ilgaemi is in early development and runs from source.
            full: ["./gradlew", "build", "--no-daemon"]
    ```
 
+   `root` must not be a subfolder of the git repository's main checkout. Such a registration is not supported: `ilgaemi start` creates task worktrees under the main checkout, which is outside `root`.
+
 3. Start the daemon, install the hooks and open the screen.
 
    ```bash
@@ -107,6 +109,8 @@ Ilgaemi is in early development and runs from source.
    ```bash
    cli/ilgaemi start T01
    ```
+
+   Run it anywhere inside the project's git repository. It prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Unless git already ignores it, `/.worktrees/` is added to the repository's `.git/info/exclude`. The command fails if the task branch is checked out outside the main checkout, if `.worktrees` is a link leading outside it, or if its worktree is still being created or was left half made. It also fails if there is a `.git` here or above that git cannot read, and it removes variables such as `GIT_DIR` and `GIT_WORK_TREE` before doing anything. Outside a git repository, Claude starts in the current folder with a warning.
 
 The ant declares its progress from inside the session:
 

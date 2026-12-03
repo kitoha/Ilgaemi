@@ -12,6 +12,7 @@ out/
 .claude/settings.local.json
 graphify-out/
 /vault/
+/.worktrees/
 
 .env
 .env.*
