@@ -1,5 +1,7 @@
 import type { Atlas, AtlasFrame } from './atlas'
+import { spriteFor } from './characters'
 import type { OfficeLayout, Room, WallSide } from './layout'
+import { isMoving, type Actor } from './scene'
 
 export type DrawTarget = Pick<CanvasRenderingContext2D, 'drawImage' | 'fillRect' | 'save' | 'restore' | 'translate' | 'scale'> & {
   fillStyle: CanvasRenderingContext2D['fillStyle']
@@ -95,7 +97,25 @@ function drawFurniture(target: DrawTarget, image: CanvasImageSource, atlas: Atla
   }
 }
 
-export function renderOffice(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, layout: OfficeLayout) {
+function drawActors(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, actors: readonly Actor[]) {
+  for (const actor of [...actors].sort((a, b) => a.y - b.y)) {
+    const sprite = spriteFor({ character: actor.character, facing: actor.facing, moving: isMoving(actor), working: actor.working, clock: actor.clock })
+    const frame = frameOf(atlas, sprite.name)
+    const left = Math.round(actor.x - (frame.anchor?.x ?? frame.w / 2))
+    const top = Math.round(actor.y - frame.h - sprite.bounce)
+    if (sprite.flip) {
+      target.save()
+      target.translate(left + frame.w, top)
+      target.scale(-1, 1)
+      target.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h)
+      target.restore()
+    } else {
+      blit(target, image, frame, left, top)
+    }
+  }
+}
+
+export function renderOffice(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, layout: OfficeLayout, actors: readonly Actor[] = []) {
   target.imageSmoothingEnabled = false
   target.fillStyle = officeBackground
   target.fillRect(0, 0, layout.cols * layout.tile, layout.rows * layout.tile)
@@ -108,4 +128,5 @@ export function renderOffice(target: DrawTarget, image: CanvasImageSource, atlas
   for (const room of layout.rooms) {
     drawFurniture(target, image, atlas, room, layout.tile)
   }
+  drawActors(target, image, atlas, actors)
 }
