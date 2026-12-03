@@ -128,6 +128,19 @@ export function configText(port: number, projectLines: string[]): string {
   return ['ilgaemi:', '  schema: 1', `  port: ${port}`, ...projectLines, ''].join('\n')
 }
 
+const WARM_UP_TIMEOUT_MS = 60_000
+
+async function warmUp(baseUrl: string, directorToken: string, projectName: string | null): Promise<void> {
+  const cookie = await loginAsDirector(baseUrl, directorToken)
+  const paths = ['/api/projects', '/api/sessions', '/api/inbox', '/api/role-characters', '/api/setup']
+  if (projectName !== null) {
+    paths.push(`/api/projects/${encodeURIComponent(projectName)}/tasks`)
+  }
+  await Promise.allSettled(
+    paths.map((path) => fetch(`${baseUrl}${path}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(WARM_UP_TIMEOUT_MS) }).then((response) => response.arrayBuffer())),
+  )
+}
+
 export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean } = {}): Promise<RunningDaemon> {
   const registerProject = options.registerProject ?? true
   const java = findJava()
@@ -166,6 +179,7 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   }
 
   const directorToken = readFileSync(join(home, '.ilgaemi', 'director-token'), 'utf8').trim()
+  await warmUp(baseUrl, directorToken, registerProject ? scenario.project.name : null)
   return {
     baseUrl,
     token: readFileSync(join(home, '.ilgaemi', 'hook-token'), 'utf8').trim(),

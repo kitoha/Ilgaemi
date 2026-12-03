@@ -27,7 +27,7 @@ class SessionRoleMigrationTest {
             )
         }
 
-        val result = flyway().load().migrate()
+        val result = flyway().target("4").load().migrate()
 
         assertThat(result.targetSchemaVersion).isEqualTo("4")
         connect().use { connection ->

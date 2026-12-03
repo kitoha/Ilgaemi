@@ -3,6 +3,9 @@ import { Link } from 'react-router'
 import { isApiError } from '../../api/client'
 import { useSessions } from '../../api/queries'
 import { ErrorState } from '../../ui/ErrorState'
+import { CharacterFace } from '../characters/CharacterFace'
+import { characterOf } from '../characters/roleCharacters'
+import { useRoleCharacters } from '../characters/useRoleCharacters'
 import { groupSessions, readSessions } from './grouping'
 import { formatAgo, formatClock, formatDuration, shortSessionId } from './format'
 import type { SessionSummary } from './types'
@@ -57,6 +60,11 @@ function TaskLabel({ session }: { session: SessionSummary }) {
   )
 }
 
+function SessionAvatar({ session }: { session: SessionSummary }) {
+  const character = characterOf(useRoleCharacters(), session.projectId, session.role)
+  return character === null ? <span className={styles.avatar} aria-hidden="true" /> : <CharacterFace character={character} size={38} />
+}
+
 function lastToolLine(session: SessionSummary, now: Date): string {
   if (session.lastTool === null) {
     return '아직 도구를 쓰지 않았어요'
@@ -69,7 +77,7 @@ function WorkingRow({ session, now }: { session: SessionSummary; now: Date }) {
   const elapsed = now.getTime() - new Date(session.startedAt).getTime()
   return (
     <RowShell session={session}>
-      <span className={styles.avatar} aria-hidden="true" />
+      <SessionAvatar session={session} />
       <span className={styles.main}>
         <span className={styles.headline}>
           <strong className={styles.ant}>{antName(session)}</strong>
@@ -124,7 +132,7 @@ function AttentionRow({ session, now }: { session: SessionSummary; now: Date }) 
 function EndedRow({ session }: { session: SessionSummary }) {
   return (
     <RowShell session={session}>
-      <span className={styles.avatar} aria-hidden="true" />
+      <SessionAvatar session={session} />
       <span className={styles.main}>
         <span className={styles.headline}>
           <strong className={styles.ant}>{antName(session)}</strong>

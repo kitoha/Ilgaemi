@@ -5,17 +5,6 @@ export const characters: readonly Character[] = ['cat', 'shiba', 'penguin']
 
 export const walkCycle = [0, 1, 0, 2] as const
 
-export function characterForRole(role: string | null): Character {
-  if (role === null || role === '') {
-    return 'cat'
-  }
-  let hash = 0
-  for (const letter of role) {
-    hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) >>> 0
-  }
-  return characters[hash % characters.length] ?? 'cat'
-}
-
 export interface SpriteChoice {
   name: string
   flip: boolean

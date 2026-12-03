@@ -115,6 +115,33 @@
         "required" : [ "port", "url" ],
         "type" : "object"
       },
+      "Decision" : {
+        "properties" : {
+          "character" : {
+            "type" : [ "string", "null" ]
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "projectId", "role" ],
+        "type" : "object"
+      },
+      "DecisionRequest" : {
+        "properties" : {
+          "decisions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Decision"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "decisions" ],
+        "type" : "object"
+      },
       "FileDiff" : {
         "properties" : {
           "path" : {
@@ -324,6 +351,45 @@
             "type" : [ "string", "null" ]
           }
         },
+        "type" : "object"
+      },
+      "RoleCharacter" : {
+        "properties" : {
+          "character" : {
+            "type" : "string"
+          },
+          "chosen" : {
+            "type" : "boolean"
+          },
+          "pending" : {
+            "type" : "boolean"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "character", "chosen", "pending", "projectId", "role" ],
+        "type" : "object"
+      },
+      "RoleCharacterList" : {
+        "properties" : {
+          "options" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "roles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleCharacter"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "options", "roles" ],
         "type" : "object"
       },
       "SessionList" : {
@@ -1038,6 +1104,50 @@
           }
         },
         "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/role-characters" : {
+      "get" : {
+        "operationId" : "roleCharacters",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleCharacterList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "role-character-controller" ]
+      },
+      "put" : {
+        "operationId" : "decide",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleCharacterList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "role-character-controller" ]
       }
     },
     "/api/sessions" : {

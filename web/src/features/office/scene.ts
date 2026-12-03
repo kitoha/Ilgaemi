@@ -1,6 +1,7 @@
 import type { InboxTask } from '../home/inbox'
 import type { SessionSummary } from '../sessions/types'
-import { characterForRole, type Character, type Facing } from './characters'
+import { characterOf, type RoleCharacter } from '../characters/roleCharacters'
+import type { Character, Facing } from './characters'
 import { roomForProject, type OfficeLayout, type Room } from './layout'
 
 export interface Point {
@@ -86,12 +87,15 @@ function isToday(iso: string | null, now: Date): boolean {
   return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
 }
 
+const DEFAULT_CHARACTER: Character = 'cat'
+
 export function placeSessions(
   sessions: readonly SessionSummary[],
   inbox: readonly InboxTask[],
   projectIds: readonly string[],
   layout: OfficeLayout,
   now: Date,
+  roleCharacters: readonly RoleCharacter[] = [],
 ): Placement[] {
   const lounge = layout.rooms.find((room) => room.kind === 'lounge')
   const ordered = [...sessions].sort((left, right) => left.startedAt.localeCompare(right.startedAt) || left.id.localeCompare(right.id))
@@ -116,7 +120,7 @@ export function placeSessions(
       id: session.id,
       projectId: session.projectId,
       role: session.role,
-      character: characterForRole(session.role),
+      character: characterOf(roleCharacters, session.projectId, session.role) ?? DEFAULT_CHARACTER,
       roomId: room.id,
       seat,
       working,

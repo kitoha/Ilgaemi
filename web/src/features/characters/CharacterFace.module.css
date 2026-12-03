@@ -1,0 +1,8 @@
+.face {
+  flex: none;
+  display: inline-block;
+  border-radius: var(--radius-full);
+  background-color: var(--color-sunken);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}

@@ -90,6 +90,8 @@ test('질문·막힘·리뷰 업무가 보이고 개미가 출근하면 새로�
   await expect(page.getByText('개미 2마리가 일하는 중이에요.')).toBeVisible()
   await caption(page, '마지막 도구 활동도 새로고침 없이 바뀌어요', 2000)
 
+  await page.getByRole('dialog', { name: '새 역할 2개가 왔어요' }).getByRole('button', { name: '나중에' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await working.getByRole('link', { name: '세션 모두 보기' }).click()
   await expect(page).toHaveURL(/\/sessions$/)
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)

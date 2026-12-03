@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.session.internal
 
 import io.github.kitoha.ilgaemi.session.SessionQuery
+import io.github.kitoha.ilgaemi.session.SessionRole
 import io.github.kitoha.ilgaemi.session.SessionSummary
 import io.github.kitoha.ilgaemi.session.StopGateState
 import io.github.kitoha.ilgaemi.session.SessionTaskLink
@@ -63,6 +64,13 @@ class JdbcSessionQuery(
             .query { rs, _ -> SessionTaskLink(rs.getString("task_id"), rs.getString("branch")) }
             .optional()
             .orElse(null)
+
+    override fun roles(): List<SessionRole> =
+        readerJdbcClient.sql(
+            "select project_id, role, min(started_at) as first_seen from sessions where role is not null and role <> '' group by project_id, role",
+        )
+            .query { rs, _ -> SessionRole(rs.getString("project_id"), rs.getString("role"), Instant.ofEpochMilli(rs.getLong("first_seen"))) }
+            .list()
 
     private fun summaryOf(rs: ResultSet, now: Instant): SessionSummary {
         val startedAt = Instant.ofEpochMilli(rs.getLong("started_at"))

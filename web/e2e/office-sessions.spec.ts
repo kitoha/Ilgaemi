@@ -15,6 +15,17 @@ let target: ReplayTarget
 test.beforeAll(async () => {
   daemon = await startDaemon(scenario, { logDirectory: resultsDirectory })
   target = { baseUrl: daemon.baseUrl, token: daemon.token, projectRoot: daemon.projectRoot }
+  const saved = await fetch(`${daemon.baseUrl}/api/role-characters`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Cookie: await daemon.directorCookie(), Origin: daemon.baseUrl },
+    body: JSON.stringify({
+      decisions: [
+        { projectId: scenario.project.name, role: '백엔드', character: 'shiba' },
+        { projectId: scenario.project.name, role: '프런트', character: 'penguin' },
+      ],
+    }),
+  })
+  expect(saved.status).toBe(200)
 })
 
 test.afterAll(async () => {
@@ -48,7 +59,7 @@ async function send(page: Page, stepIndex: number): Promise<void> {
 }
 
 async function bubbleCenterY(page: Page, text: string): Promise<number> {
-  const box = await page.getByRole('listitem').filter({ hasText: text }).boundingBox()
+  const box = await page.getByRole('list', { name: '개미 상태' }).getByRole('listitem').filter({ hasText: text }).boundingBox()
   expect(box).not.toBeNull()
   return (box?.y ?? 0) + (box?.height ?? 0) / 2
 }
@@ -91,6 +102,10 @@ test('세션이 새로고침 없이 책상에 나타나 말풍선을 띄우고, 
   await expect(bubbles.getByRole('listitem')).toHaveCount(2)
 
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const roleStrip = page.getByRole('list', { name: '역할 캐릭터' })
+  await expect(roleStrip.getByRole('button', { name: /백엔드 개미.*시바/ })).toBeVisible()
+  await expect(roleStrip.getByRole('button', { name: /프런트 개미.*펭귄/ })).toBeVisible()
 })
 
 test('일시정지하면 그 프로젝트의 개미가 움직이지 않는다', async ({ page }) => {

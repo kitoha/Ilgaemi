@@ -1,7 +1,8 @@
 import type { InboxTask } from '../home/inbox'
 import { localTime, sessionAt } from '../../test/sessions'
 import type { SessionSummary } from '../sessions/types'
-import { characterForRole, spriteFor } from './characters'
+import type { RoleCharacter } from '../characters/roleCharacters'
+import { spriteFor } from './characters'
 import { officeLayout } from './layout'
 import { isMoving, placeSessions, planPath, reconcileActors, stepActor, type Actor } from './scene'
 
@@ -96,11 +97,25 @@ describe('세션 배치', () => {
 })
 
 describe('캐릭터', () => {
-  it('같은 역할은 항상 같은 캐릭터이고 개미는 없다', () => {
-    expect(characterForRole('백엔드')).toBe(characterForRole('백엔드'))
-    const picked = new Set(['백엔드', '프런트', '인프라', '디자인', 'QA', '기획'].map(characterForRole))
-    expect([...picked].every((character) => ['cat', 'shiba', 'penguin'].includes(character))).toBe(true)
-    expect(characterForRole(null)).toBe('cat')
+  it('방 안 캐릭터는 저장된 역할 대응을 따르고 프로젝트가 다르면 따로 찾는다', () => {
+    const stored: RoleCharacter[] = [
+      { projectId: 'p1', role: '백엔드', character: 'shiba', chosen: true, pending: false },
+      { projectId: 'p2', role: '백엔드', character: 'penguin', chosen: true, pending: false },
+    ]
+    const sessions = [session({ id: 'a', projectId: 'p1', role: '백엔드' }), session({ id: 'b', projectId: 'p2', role: '백엔드', startedAt: localTime(2, 9, 10) })]
+
+    const placements = placeSessions(sessions, [], ['p1', 'p2'], officeLayout, now, stored)
+
+    expect(placements.map((placement) => [placement.id, placement.character])).toEqual([
+      ['a', 'shiba'],
+      ['b', 'penguin'],
+    ])
+  })
+
+  it('저장된 대응이 없거나 역할이 없으면 고양이로 그린다', () => {
+    const placements = placeSessions([session({ id: 'a', role: '문서' }), session({ id: 'b', role: null })], [], ['ilgaemi'], officeLayout, now, [])
+
+    expect(placements.map((placement) => placement.character)).toEqual(['cat', 'cat'])
   })
 
   it('펭귄은 방향 프레임을 [0,1,0,2] 순서로 걷는다', () => {

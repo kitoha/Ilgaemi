@@ -37,6 +37,7 @@ class ConfigReloaderTest {
     @BeforeEach
     fun resetConfig() {
         jdbcClient.sql("delete from sessions").update()
+        jdbcClient.sql("delete from role_characters").update()
         jdbcClient.sql("delete from projects").update()
         writeConfig(projects = listOf("alpha" to rootA))
         reloader.checkNow()
@@ -151,11 +152,14 @@ class ConfigReloaderTest {
         jdbcClient.sql(
             "insert into sessions (id, project_id, cwd, state, started_at, last_event_at) values ('s1', 'alpha', '/x', 'active', 1, 1)",
         ).update()
+        jdbcClient.sql("insert into role_characters (project_id, role, character, reviewed_at) values ('alpha', '백엔드', 'shiba', 1)").update()
 
         writeConfig(projects = listOf("gamma" to rootA))
         reloader.checkNow()
 
         assertThat(projectIds()).containsExactly("gamma")
+        assertThat(jdbcClient.sql("select project_id from role_characters where role = '백엔드'").query(String::class.java).single())
+            .isEqualTo("gamma")
         assertThat(jdbcClient.sql("select project_id from sessions where id = 's1'").query(String::class.java).single())
             .isEqualTo("gamma")
         assertThat(activeConfig.projects().map { it.name }).containsExactly("gamma")

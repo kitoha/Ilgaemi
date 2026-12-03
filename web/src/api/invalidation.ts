@@ -14,7 +14,7 @@ export function keysToInvalidate(event: StreamEvent): QueryKey[] {
         queryKeys.inbox(),
       ]
     case 'session.updated':
-      return [queryKeys.sessions(), queryKeys.inbox()]
+      return [queryKeys.sessions(), queryKeys.roleCharacters(), queryKeys.inbox()]
     case 'verification.started':
       return [queryKeys.task(event.data.taskId)]
     case 'verification.finished':

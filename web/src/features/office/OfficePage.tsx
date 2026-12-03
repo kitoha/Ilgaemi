@@ -2,10 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useInbox, useProjects, useSessions } from '../../api/queries'
 import { ErrorState } from '../../ui/ErrorState'
+import { CharacterDialog } from '../characters/CharacterDialog'
+import { CharacterFace } from '../characters/CharacterFace'
+import { characterLabel, type RoleCharacter } from '../characters/roleCharacters'
+import { useRoleCharacters } from '../characters/useRoleCharacters'
 import { doneCount, readInbox, readProjects, type ProjectSummary } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import { useNow } from '../sessions/useNow'
-import { loadOfficeAssets } from './atlas'
+import { officeAssetsQuery } from './assetsQuery'
 import { officeLayout, workspaceRooms, type Room } from './layout'
 import { OfficeStage } from './OfficeStage'
 import { placeSessions, type Placement } from './scene'
@@ -43,9 +47,34 @@ function ProjectCard({ project, index, working, paused, onTogglePause }: Project
   )
 }
 
+function RoleStrip({ roles, onPick }: { roles: RoleCharacter[]; onPick: (role: RoleCharacter) => void }) {
+  if (roles.length === 0) {
+    return null
+  }
+  return (
+    <ul className={styles.roles} aria-label="역할 캐릭터">
+      {roles.map((role) => (
+        <li key={`${role.projectId}/${role.role}`}>
+          <button type="button" className={styles.roleButton} onClick={() => onPick(role)}>
+            <CharacterFace character={role.character} size={32} />
+            <span className={styles.roleText}>
+              <strong>{role.role} 개미</strong>
+              <span className={styles.roleMeta}>
+                {role.projectId} · {characterLabel(role.character)}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function OfficePage() {
+  const roles = useRoleCharacters()
+  const [changing, setChanging] = useState<RoleCharacter | null>(null)
   const now = useNow(CLOCK_TICK_MS)
-  const assets = useQuery({ queryKey: ['office-assets'], queryFn: loadOfficeAssets, staleTime: Infinity, retry: false })
+  const assets = useQuery(officeAssetsQuery)
   const projectsQuery = useProjects()
   const sessionsQuery = useSessions()
   const inboxQuery = useInbox()
@@ -60,8 +89,8 @@ export function OfficePage() {
   const projectKey = projectIds.join('\n')
   const today = now.toDateString()
   const placements = useMemo<Placement[]>(
-    () => placeSessions(readSessions(sessionsData), readInbox(inboxData), projectKey === '' ? [] : projectKey.split('\n'), officeLayout, new Date(today)),
-    [sessionsData, inboxData, projectKey, today],
+    () => placeSessions(readSessions(sessionsData), readInbox(inboxData), projectKey === '' ? [] : projectKey.split('\n'), officeLayout, new Date(today), roles),
+    [sessionsData, inboxData, projectKey, today, roles],
   )
 
   function roomTitle(room: Room): string {
@@ -96,6 +125,7 @@ export function OfficePage() {
           roomTitle={roomTitle}
         />
       )}
+      <RoleStrip roles={roles} onPick={setChanging} />
       <ul className={styles.cards} aria-label="프로젝트">
         {projects.length === 0 ? <li className={styles.cardsEmpty}>등록된 프로젝트가 없어요. 프로젝트를 등록하면 방과 카드가 여기 나타나요.</li> : null}
         {projects.map((project, index) => (
@@ -109,6 +139,7 @@ export function OfficePage() {
           />
         ))}
       </ul>
+      {changing === null ? null : <CharacterDialog mode="change" roles={[changing]} onClose={() => setChanging(null)} />}
     </section>
   )
 }
