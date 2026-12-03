@@ -1,0 +1,87 @@
+.header {
+  margin-bottom: var(--space-lg);
+}
+
+.title {
+  font-size: var(--text-headline-lg-size);
+  font-weight: var(--text-headline-lg-weight);
+  line-height: var(--text-headline-lg-line);
+  letter-spacing: var(--text-headline-lg-tracking);
+}
+
+.summary {
+  color: var(--color-ink-2);
+  font-size: var(--text-body-md-size);
+  line-height: var(--text-body-md-line);
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: #12141a;
+  margin-bottom: var(--space-lg);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.roomLabel {
+  position: absolute;
+  margin: 12px 0 0 16px;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-full);
+  background: rgba(18, 20, 26, 0.78);
+  color: #f2f2f5;
+  font-size: var(--text-label-md-size);
+  font-weight: 600;
+  line-height: var(--text-label-md-line);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.cardIndex {
+  color: var(--color-ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-sm-size);
+}
+
+.cardName {
+  font-size: var(--text-title-md-size);
+  font-weight: var(--text-title-md-weight);
+}
+
+.cardMeta {
+  color: var(--color-ink-2);
+  font-size: var(--text-body-sm-size);
+}
+
+.cardsEmpty {
+  grid-column: 1 / -1;
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-ink-3);
+  text-align: center;
+}

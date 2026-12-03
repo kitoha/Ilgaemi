@@ -11,11 +11,11 @@ function renderSidebar(path: string, props: Partial<Parameters<typeof Sidebar>[0
 }
 
 describe('사이드바', () => {
-  it('메뉴 넷을 순서대로 보여주고 지금 위치를 강조한다', () => {
+  it('메뉴 다섯을 순서대로 보여주고 지금 위치를 강조한다', () => {
     renderSidebar('/sessions')
 
     const labels = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(labels).toEqual(['오늘 볼 것', '세션', '업무', '기록'])
+    expect(labels).toEqual(['오늘 볼 것', '세션', '업무', '기록', '오피스'])
     expect(screen.getByRole('link', { name: '세션' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: '오늘 볼 것' })).not.toHaveAttribute('aria-current')
   })

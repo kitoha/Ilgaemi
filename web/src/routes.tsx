@@ -18,6 +18,7 @@ export const appRoutes = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'setup', element: <SetupPage /> },
+      { path: 'office', lazy: async () => ({ Component: (await import('./features/office/OfficePage')).OfficePage }) },
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'projects/:projectId/board', element: <BoardPage /> },
       { path: 'projects/:projectId/history', element: <HistoryPage /> },

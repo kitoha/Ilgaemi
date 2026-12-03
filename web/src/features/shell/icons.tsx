@@ -53,6 +53,15 @@ export function HistoryIcon() {
   )
 }
 
+export function OfficeIcon() {
+  return (
+    <Icon>
+      <rect x="2" y="2.6" width="12" height="10.8" rx="2" />
+      <path d="M8 2.6v10.8M2 8h12" />
+    </Icon>
+  )
+}
+
 export function ChevronLeftIcon() {
   return (
     <Icon>
