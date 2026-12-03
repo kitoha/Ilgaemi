@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {"type": "command", "command": "keep.sh"},
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:7420/hooks/SessionStart",
+            "headers": {"Authorization": "Bearer secret-token", "X-Ilgaemi-Task": "$ILGAEMI_TASK"},
+            "allowedEnvVars": ["ILGAEMI_TASK"]
+          }
+        ]
+      }
+    ]
+  }
+}

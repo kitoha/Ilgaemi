@@ -162,7 +162,7 @@ class HookSettingsInstaller(
     private fun bearer() = "Bearer $token"
 
     private fun hookCommand(event: String): String =
-        "curl -q --silent --noproxy '*' --max-time $COMMAND_HOOK_MAX_SECONDS --request POST " +
+        "curl -q --silent --fail --noproxy '*' --max-time $COMMAND_HOOK_MAX_SECONDS --request POST " +
             "--header 'Content-Type: application/json' " +
             "--header '${shellQuoted("Authorization: ${bearer()}")}' " +
             "--header \"$TASK_HEADER: \${$TASK_ENV_VAR:-}\" " +
