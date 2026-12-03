@@ -70,6 +70,12 @@ describe('apiFetch', () => {
     await expect(apiPost('/api/tasks/T1/approve')).resolves.toBeUndefined()
   })
 
+  it('본문이 없는 202도 undefined를 돌려준다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 202 })))
+
+    await expect(apiPost('/api/tasks/T1/verify')).resolves.toBeUndefined()
+  })
+
   it('본문은 JSON으로 보낸다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

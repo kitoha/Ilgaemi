@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TaskDetail } from '../features/board/columns'
+import type { FileDiff, TaskFileList } from '../features/task/evidence/types'
 import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
 import { apiGet, apiPost } from './client'
@@ -44,15 +45,15 @@ export const queryOptions = {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<TaskDetail>(`/api/tasks/${encodeURIComponent(taskId)}`, projectId === undefined ? undefined : { project: projectId }, signal),
   }),
-  taskFiles: (taskId: string) => ({
+  taskFiles: (taskId: string, projectId?: string) => ({
     queryKey: queryKeys.taskFiles(taskId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<unknown>(`/api/tasks/${encodeURIComponent(taskId)}/files`, undefined, signal),
+      apiGet<TaskFileList>(`/api/tasks/${encodeURIComponent(taskId)}/files`, projectId === undefined ? undefined : { project: projectId }, signal),
   }),
-  taskDiff: (taskId: string, path: string) => ({
+  taskDiff: (taskId: string, path: string, projectId?: string) => ({
     queryKey: queryKeys.taskDiff(taskId, path),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<unknown>(`/api/tasks/${encodeURIComponent(taskId)}/files/diff`, { path }, signal),
+      apiGet<FileDiff>(`/api/tasks/${encodeURIComponent(taskId)}/files/diff`, projectId === undefined ? { path } : { path, project: projectId }, signal),
   }),
   sessions: () => ({
     queryKey: queryKeys.sessions(),
@@ -82,6 +83,9 @@ export interface InstallHooksResult {
   updated: string[]
 }
 
+export const reverifyTask = (taskId: string, projectId: string) =>
+  apiPost<void>(`/api/tasks/${encodeURIComponent(taskId)}/verify?project=${encodeURIComponent(projectId)}`)
+
 export const installHooks = () => apiPost<InstallHooksResult>('/api/admin/install-hooks')
 
 export const useInbox = () => useQuery(queryOptions.inbox())
@@ -89,7 +93,7 @@ export const useProjects = () => useQuery(queryOptions.projects())
 export const useBoard = (projectId: string) => useQuery(queryOptions.board(projectId))
 export const useHistory = (projectId: string, filter: string, days: number) => useQuery(queryOptions.history(projectId, filter, days))
 export const useTask = (taskId: string, projectId?: string) => useQuery(queryOptions.task(taskId, projectId))
-export const useTaskFiles = (taskId: string) => useQuery(queryOptions.taskFiles(taskId))
-export const useTaskDiff = (taskId: string, path: string) => useQuery(queryOptions.taskDiff(taskId, path))
+export const useTaskFiles = (taskId: string, projectId?: string) => useQuery(queryOptions.taskFiles(taskId, projectId))
+export const useTaskDiff = (taskId: string, path: string, projectId?: string) => useQuery(queryOptions.taskDiff(taskId, path, projectId))
 export const useSessions = () => useQuery(queryOptions.sessions())
 export const useSetup = () => useQuery(queryOptions.setup())

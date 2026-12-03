@@ -134,12 +134,20 @@ class TaskReader(
             waitingTasks = snapshot.tasks.filter { id in it.document.deps }.map { it.link() },
             transitions = transitions(projectId, id.value),
             verifications = records.map {
-                VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt)
+                VerificationView(it.id, it.kind, it.grade, it.treeHash, it.exitCode, it.testCount, it.startedAt, it.finishedAt, it.outputTail, it.reason)
             },
             tree = treeComparison(evidence),
+            stopBlocks = stopBlocks(projectId, id.value),
             gradeVerificationId = evidence.gradeRecord?.id,
         )
     }
+
+    private fun stopBlocks(projectId: String, taskId: String): Int =
+        reader.sql("select coalesce(sum(stop_blocks), 0) from sessions where project_id = :projectId and task_id = :taskId")
+            .param("projectId", projectId)
+            .param("taskId", taskId)
+            .query(Int::class.java)
+            .single()
 
     private fun evidenceOf(projectId: String, id: TaskId, state: String, records: List<VerificationRecord>): Evidence {
         val reviewable = state == TaskState.REVIEW.label
@@ -171,11 +179,9 @@ class TaskReader(
 
         val gradeRecord: VerificationRecord? = fullRecords.firstOrNull { it.finishedAt != null }
 
-        private val passedRecords = fullRecords.filter { it.grade == Grade.VERIFIED.code }
+        val passedTrees: Set<String> = fullRecords.filter { it.grade == Grade.VERIFIED.code }.map { it.treeHash }.toSet()
 
-        val passedTrees: Set<String> = passedRecords.map { it.treeHash }.toSet()
-
-        val comparisonBaseline: VerificationRecord? = gradeRecord?.takeIf { it.testCountDecreased } ?: passedRecords.firstOrNull()
+        val comparisonBaseline: VerificationRecord? = ApprovalRules.comparisonBaseline(fullRecords)
     }
 
     override fun history(projectId: String, filter: HistoryFilter, days: Int): History? {

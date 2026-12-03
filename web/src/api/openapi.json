@@ -503,6 +503,10 @@
               "type" : "null"
             } ]
           },
+          "stopBlocks" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "task" : {
             "$ref" : "#/components/schemas/TaskSummary"
           },
@@ -528,7 +532,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "body", "task", "transitions", "tree", "verifications", "waitingTasks" ],
+        "required" : [ "body", "stopBlocks", "task", "transitions", "tree", "verifications", "waitingTasks" ],
         "type" : "object"
       },
       "TaskFileList" : {
@@ -703,6 +707,12 @@
           },
           "kind" : {
             "type" : "string"
+          },
+          "outputTail" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
           },
           "startedAt" : {
             "format" : "int64",

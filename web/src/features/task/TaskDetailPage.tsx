@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
-import { queryOptions } from '../../api/queries'
+import { queryOptions, reverifyTask } from '../../api/queries'
 import { useAnswer, useApprove } from '../board/actions'
 import type { TaskDetail } from '../board/columns'
 import { RejectDialog } from '../board/RejectDialog'
@@ -14,6 +14,8 @@ import { useNow } from '../sessions/useNow'
 import { AnswerPanel } from './AnswerPanel'
 import { checklistProgress, mergeSameTitle, parseBody, splitSolution, type Section } from './body'
 import { approvalGate, buildTimeline, machineLine } from './detail'
+import { FilesCard, VerificationCard } from './evidence/Evidence'
+import { useSkipMarkers } from './evidence/useSkipMarkers'
 import { Blocks } from './Rich'
 import { InfoPanel, TimelinePanel } from './SidePanels'
 import styles from './TaskDetailPage.module.css'
@@ -83,6 +85,21 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const loaded = task.data !== undefined
+  const reviewable = task.data?.task.state === '리뷰 대기'
+  const showFiles = task.data !== undefined && (task.data.verifications.length > 0 || !['질문 있음', '할 일', '선행 대기'].includes(task.data.task.state))
+  const files = useQuery({ ...queryOptions.taskFiles(taskId, projectId), enabled: showFiles })
+  const skips = useSkipMarkers(taskId, projectId, files.data?.files ?? [], reviewable)
+  const [openPaths, setOpenPaths] = useState<ReadonlySet<string>>(new Set())
+  const [jumpToSkip, setJumpToSkip] = useState(0)
+  const reverify = useMutation({ mutationFn: () => reverifyTask(taskId, projectId) })
+  const verificationCount = task.data?.verifications.length
+  const seenVerificationCount = useRef(verificationCount)
+  useEffect(() => {
+    if (seenVerificationCount.current !== verificationCount) {
+      seenVerificationCount.current = verificationCount
+      reverify.reset()
+    }
+  })
 
   useEffect(() => {
     if (loaded) {
@@ -130,7 +147,31 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const progress = checklistProgress(criteria?.blocks ?? [])
   const extras = parsed.sections.filter((candidate) => !recordTitles.includes(candidate.title) && !isQuestionNote(candidate))
   const session = pickSession(readSessions(sessions.data), summary.projectId, summary.id)
+  const changedAfterVerification = (files.data?.files ?? []).filter((file) => file.changedAfterVerification === true).length
+  const reasonText =
+    gate.reason !== null && !gate.verifying && summary.grade === 'verified' && changedAfterVerification > 0
+      ? gate.reason.replace('파일이 바뀌었어요', `파일 ${changedAfterVerification}개가 바뀌었어요`)
+      : gate.reason
+  const firstSkip = skips[0]
   const showConfirmation = solution.confirmation !== null || detail.verifications.length > 0
+
+  function togglePath(path: string) {
+    setOpenPaths((current) => {
+      const next = new Set(current)
+      if (!next.delete(path)) {
+        next.add(path)
+      }
+      return next
+    })
+  }
+
+  function showSkipLine() {
+    const first = skips[0]
+    if (first !== undefined) {
+      setOpenPaths((current) => new Set(current).add(first.path))
+      setJumpToSkip((count) => count + 1)
+    }
+  }
 
   function selectOption(index: number) {
     const previous = selectedOption === null ? null : `${selectedOption + 1}번으로 가요. `
@@ -220,11 +261,38 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             {summary.documentError ? <p className={styles.error}>{summary.documentError}</p> : null}
           </header>
 
-          {gate.visible && gate.reason !== null ? (
-            <div className={styles.reasonBox} role="status">
-              {gate.reason}
+          {gate.visible && reasonText !== null ? (
+            <div className={styles.reasonRow} role="status">
+              <span>{reasonText}</span>
+              <span className={styles.reasonActions}>
+                {firstSkip === undefined ? null : (
+                  <button type="button" className={styles.linkButton} onClick={showSkipLine}>
+                    그 줄 보기
+                  </button>
+                )}
+                <button type="button" className={styles.reverify} disabled={gate.verifying || reverify.isPending || reverify.isSuccess} onClick={() => reverify.mutate()}>
+                  {gate.verifying ? '검증 중' : reverify.isSuccess ? '검증 시작함' : '다시 검증'}
+                </button>
+              </span>
             </div>
           ) : null}
+          {gate.visible && gate.allowed && firstSkip !== undefined ? (
+            <div className={styles.reasonRow} role="status">
+              <span>
+                건너뛰기 표식이 추가됐어요 · {firstSkip.path}
+                {firstSkip.line === null ? '' : ` ${firstSkip.line}번 줄`}
+              </span>
+              <button type="button" className={styles.linkButton} onClick={showSkipLine}>
+                그 줄 보기
+              </button>
+            </div>
+          ) : null}
+          {reverify.isError ? (
+            <p className={styles.error} role="alert">
+              {describeError(reverify.error)}
+            </p>
+          ) : null}
+          {reverify.isSuccess ? <p className={styles.hint}>전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.</p> : null}
 
           <RecordSection title="문제">{section('문제')?.blocks.length ? <Blocks blocks={section('문제')?.blocks ?? []} /> : <Empty />}</RecordSection>
           <RecordSection title="해결">
@@ -256,6 +324,21 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             </RecordSection>
           ))}
         </article>
+        <VerificationCard records={detail.verifications} gradeRecordId={detail.gradeVerificationId} now={now} stopBlocks={detail.stopBlocks} />
+        {showFiles ? (
+          <FilesCard
+            taskId={summary.id}
+            projectId={summary.projectId}
+            files={files.data}
+            error={files.error}
+            loading={files.isPending}
+            done={summary.state === '완료'}
+            skips={skips}
+            openPaths={openPaths}
+            onToggle={togglePath}
+            jumpToSkip={jumpToSkip}
+          />
+        ) : null}
       </div>
       <aside className={styles.sidebar} aria-label="업무 정보와 진행 기록">
         <InfoPanel detail={detail} session={session} now={now} />

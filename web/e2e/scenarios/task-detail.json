@@ -1,11 +1,51 @@
 {
   "name": "task-detail",
-  "project": { "name": "demo" },
+  "project": {
+    "name": "demo"
+  },
   "tasks": [
-    { "id": "T07", "title": "Boot 뼈대", "role": "백엔드", "state": "완료" },
-    { "id": "T09", "title": "훅 수신", "role": "백엔드", "state": "리뷰 대기", "deps": ["T07"], "document": "hook-receipt-review.md" },
-    { "id": "T12", "title": "Modulith verify", "role": "백엔드", "state": "질문 있음", "deps": ["T07"], "document": "modulith-question.md" },
-    { "id": "T05", "title": "GitHub Actions CI", "role": "인프라", "state": "할 일" }
+    {
+      "id": "T07",
+      "title": "Boot 뼈대",
+      "role": "백엔드",
+      "state": "완료"
+    },
+    {
+      "id": "T09",
+      "title": "훅 수신",
+      "role": "백엔드",
+      "state": "리뷰 대기",
+      "deps": [
+        "T07"
+      ],
+      "document": "hook-receipt-review.md"
+    },
+    {
+      "id": "T10",
+      "title": "세션과 업무 연결",
+      "role": "백엔드",
+      "state": "리뷰 대기",
+      "deps": [
+        "T07"
+      ],
+      "document": "session-link-review.md"
+    },
+    {
+      "id": "T12",
+      "title": "Modulith verify",
+      "role": "백엔드",
+      "state": "질문 있음",
+      "deps": [
+        "T07"
+      ],
+      "document": "modulith-question.md"
+    },
+    {
+      "id": "T05",
+      "title": "GitHub Actions CI",
+      "role": "인프라",
+      "state": "할 일"
+    }
   ],
   "sessions": {},
   "steps": []

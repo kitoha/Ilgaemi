@@ -40,6 +40,8 @@ export const scenariosDir = join(here, '..', 'scenarios')
 
 export const documentsDir = join(scenariosDir, 'documents')
 
+export const filesDir = join(scenariosDir, 'files')
+
 export const hookFixturesDir = join(here, '..', '..', '..', 'server', 'src', 'test', 'resources', 'hooks')
 
 export function loadScenario(name: string): Scenario {

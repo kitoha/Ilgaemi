@@ -8,6 +8,7 @@ export interface ProblemDetail {
 export const problemTypes = {
   invalidTransition: '/problems/invalid-transition',
   conflict: '/problems/conflict',
+  verificationFolderNotFound: '/problems/verification-folder-not-found',
   unreachable: '/problems/unreachable',
   unknown: 'about:blank',
 } as const
@@ -108,7 +109,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (response.status === 204) {
     return undefined as T
   }
-  return (await response.json()) as T
+  const text = await response.text()
+  return (text === '' ? undefined : JSON.parse(text)) as T
 }
 
 export function apiGet<T>(path: string, params?: QueryParams, signal?: AbortSignal): Promise<T> {

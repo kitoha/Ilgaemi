@@ -23,7 +23,7 @@ class JdbcVerificationRecords(
     override fun forTask(projectId: String, taskId: String): List<VerificationRecord> =
         reader.sql(
             """
-            select id, kind, grade, repo_path, tree_hash, exit_code, test_count, started_at, finished_at
+            select id, kind, grade, repo_path, tree_hash, exit_code, test_count, output_tail, started_at, finished_at
             from verifications
             where project_id = :projectId and task_id = :taskId
             order by started_at desc, id desc
@@ -32,16 +32,20 @@ class JdbcVerificationRecords(
             .param("projectId", projectId)
             .param("taskId", taskId)
             .query { rs, _ ->
+                val grade = rs.getString("grade")
+                val outputTail = rs.getString("output_tail")
                 VerificationRecord(
                     id = rs.getString("id"),
                     kind = rs.getString("kind"),
-                    grade = rs.getString("grade"),
+                    grade = grade,
                     repoPath = rs.getString("repo_path"),
                     treeHash = rs.getString("tree_hash"),
                     exitCode = rs.getObject("exit_code")?.let { (it as Number).toInt() },
                     testCount = rs.getObject("test_count")?.let { (it as Number).toInt() },
                     startedAt = rs.getLong("started_at"),
                     finishedAt = rs.getObject("finished_at")?.let { (it as Number).toLong() },
+                    outputTail = outputTail,
+                    reason = insufficientReason(grade, outputTail),
                 )
             }
             .list()
@@ -76,15 +80,17 @@ class JdbcVerificationRecords(
             .param("full", VerificationKind.FULL.code)
             .query { rs, _ ->
                 val grade = rs.getString("grade")
-                val reason = rs.getString("output_tail")
-                    ?.takeIf { grade == Grade.INSUFFICIENT.code }
-                    ?.substringBefore('\n')
-                    ?.trim()
-                    ?.ifEmpty { null }
-                rs.getString("task_id") to FinishedRun(rs.getLong("finished_at"), grade, reason)
+                rs.getString("task_id") to FinishedRun(rs.getLong("finished_at"), grade, insufficientReason(grade, rs.getString("output_tail")))
             }
             .list()
             .groupBy({ it.first }, { it.second })
+
+    private fun insufficientReason(grade: String, outputTail: String?): String? =
+        outputTail
+            ?.takeIf { grade == Grade.INSUFFICIENT.code }
+            ?.substringBefore('\n')
+            ?.trim()
+            ?.ifEmpty { null }
 
     override fun currentTree(repository: Path): String? {
         if (!Files.isDirectory(repository)) return null
