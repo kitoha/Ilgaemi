@@ -48,19 +48,38 @@ class DirectionTaskDocuments(private val documents: TaskDocuments) : DirectionTa
         }
         val next = (heading + 1 until lines.size).firstOrNull { lines[it].startsWith("## ") } ?: lines.size
         val section = lines.subList(heading + 1, next)
-        val firstAnswer = section.indexOfFirst { line -> LABELS.any { line.startsWith("- $it:") } }
-        val kept = if (firstAnswer < 0) section.toList() else section.take(firstAnswer)
-        val rewritten = kept.dropLastWhile { it.isBlank() } + answerLines(answers) + ""
+        val (position, others) = withoutAnswers(section)
+        val rewritten = if (position == null) {
+            others.dropLastWhile { it.isBlank() } + answerLines(answers) + ""
+        } else {
+            others.take(position) + answerLines(answers) + others.drop(position)
+        }
         section.clear()
         lines.addAll(heading + 1, rewritten)
         return document.copy(body = lines.joinToString(newline))
+    }
+
+    private fun withoutAnswers(section: List<String>): Pair<Int?, List<String>> {
+        var position: Int? = null
+        var insideAnswer = false
+        val others = mutableListOf<String>()
+        section.forEach { line ->
+            val startsAnswer = LABELS.any { line.startsWith("- $it:") }
+            insideAnswer = startsAnswer || (insideAnswer && line.startsWith(CONTINUATION) && line.isNotBlank())
+            if (!insideAnswer) {
+                others += line
+            } else if (position == null) {
+                position = others.size
+            }
+        }
+        return position to others
     }
 
     private fun answerLines(answers: DirectionAnswers): List<String> =
         LABELS.zip(listOf(answers.building, answers.mustKeep, answers.mustNotDo)).flatMap { (label, answer) ->
             val written = answer.trim().lines().map { it.trim() }.filter { it.isNotEmpty() }.map(::contained)
             val first = written.firstOrNull() ?: NO_ANSWER
-            listOf("- $label: $first") + written.drop(1).map { "  $it" }
+            listOf("- $label: $first") + written.drop(1).map { "$CONTINUATION$it" }
         }
 
     private fun contained(line: String): String =
@@ -72,6 +91,7 @@ class DirectionTaskDocuments(private val documents: TaskDocuments) : DirectionTa
         const val OPEN_STATE = "할 일"
         const val PROBLEM_HEADING = "## 문제"
         const val NO_ANSWER = "(답 없음)"
+        const val CONTINUATION = "  "
         const val MAX_ATTEMPTS = 3
         val LABELS = listOf("무엇을 만드나", "꼭 지킬 것", "하지 않을 것")
         val BLOCK_MARKERS = listOf("#", "```", "~~~")

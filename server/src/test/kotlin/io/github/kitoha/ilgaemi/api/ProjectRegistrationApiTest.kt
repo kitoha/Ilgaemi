@@ -266,6 +266,19 @@ class ProjectRegistrationApiTest {
     }
 
     @Test
+    fun `correcting answers keeps what the director wrote below them`() {
+        val vault = registeredWithNewVault("noted")
+        val path = "/api/projects/noted/direction-task"
+        val document = vault.resolve("업무/T01-방향-문서-초안.md")
+        Files.writeString(document, TaskFixtures.resource("vault/direction/noted.md"))
+
+        val (status, _) = send("PUT", path, mapOf("building" to "예약 앱", "mustNotDo" to "회원 가입"))
+
+        assertThat(status).isEqualTo(200)
+        assertThat(document).content().isEqualTo(TaskFixtures.resource("vault/direction/noted-reanswered.md"))
+    }
+
+    @Test
     fun `answers are refused once the task has started, or without a first answer, or without the task`() {
         val vault = registeredWithNewVault("started")
         val path = "/api/projects/started/direction-task"
