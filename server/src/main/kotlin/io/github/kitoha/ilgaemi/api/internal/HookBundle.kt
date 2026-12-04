@@ -1,7 +1,11 @@
 package io.github.kitoha.ilgaemi.api.internal
 
 enum class HookBundle(val code: String, val required: Boolean, val events: List<String>) {
-    RECORD("record", true, listOf("SessionStart", "UserPromptSubmit", "PostToolUse", "SubagentStop", "SessionEnd")),
+    RECORD(
+        "record",
+        true,
+        listOf("SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "SubagentStop", "SessionEnd"),
+    ),
     SAFETY("safety", false, listOf("PreToolUse")),
     GATE("gate", false, listOf("Stop"));
 
