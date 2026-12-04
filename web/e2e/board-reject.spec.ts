@@ -72,4 +72,12 @@ test('분류 칩을 고른 반려가 서버에서 받아들여져 업무가 할 
   const document = readdirSync(vault).find((name) => name.startsWith('T14-'))
   expect(document).toBeDefined()
   expect(readFileSync(join(vault, document as string), 'utf8')).toContain('실패 경로 테스트가 없어요')
+
+  await page.goto(`${daemon.baseUrl}/projects/demo/history`)
+  const rejected = page.getByRole('listitem').filter({ hasText: 'T14' })
+  await expect(rejected).toContainText('리뷰 대기')
+  await expect(rejected).toContainText('할 일')
+  await expect(rejected).toContainText('반려')
+  await expect(rejected).toContainText('실패 경로 테스트가 없어요')
+  await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', 'history-reject.png'), fullPage: true })
 })
