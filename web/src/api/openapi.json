@@ -1,6 +1,59 @@
 {
   "components" : {
     "schemas" : {
+      "Activity" : {
+        "properties" : {
+          "at" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "sessionId" : {
+            "type" : [ "string", "null" ]
+          },
+          "taskId" : {
+            "type" : [ "string", "null" ]
+          },
+          "taskTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "count", "failed", "id", "kind", "projectId", "text" ],
+        "type" : "object"
+      },
+      "ActivityList" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Activity"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "activities" ],
+        "type" : "object"
+      },
       "AnswerRequest" : {
         "properties" : {
           "text" : {
@@ -1492,6 +1545,40 @@
         "tags" : [ "project-registration-controller" ]
       }
     },
+    "/api/projects/{id}/activities" : {
+      "get" : {
+        "operationId" : "ofProject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : "50",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "activity-controller" ]
+      }
+    },
     "/api/projects/{id}/direction-task" : {
       "get" : {
         "operationId" : "directionTask",
@@ -1749,6 +1836,47 @@
           }
         },
         "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/activities" : {
+      "get" : {
+        "operationId" : "ofTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : "50",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "activity-controller" ]
       }
     },
     "/api/tasks/{id}/answer" : {

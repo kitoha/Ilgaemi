@@ -15,9 +15,9 @@ describe('사이드바', () => {
     renderSidebar('/sessions')
 
     const labels = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(labels).toEqual(['오늘 볼 것', '세션', '업무', '기록', '오피스', '설정'])
+    expect(labels).toEqual(['홈', '세션', '업무', '기록', '오피스', '설정'])
     expect(screen.getByRole('link', { name: '세션' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: '오늘 볼 것' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current')
   })
 
   it('업무 상세에서는 업무 메뉴를, 기록 화면에서는 기록 메뉴를 강조한다', () => {
@@ -46,7 +46,7 @@ describe('사이드바', () => {
   it('개수가 있는 메뉴에만 개수를 보여준다', () => {
     renderSidebar('/', { counts: { today: 4, tasks: 47 } })
 
-    expect(screen.getByRole('link', { name: /^오늘 볼 것\s*4$/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^홈\s*4$/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^업무\s*47$/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '세션' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '기록' })).toBeInTheDocument()

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { describeError } from '../../api/errors'
-import { gradeBadge, stateTone, taskPath } from '../home/inbox'
+import { taskStatus } from '../../ui/taskStatus'
+import { gradeBadge, taskPath } from '../home/inbox'
 import { useApprove } from './actions'
 import { approvedLabel, blockedReason, canDecideOnCard, pendingDeps, type BoardTask } from './columns'
 import { RejectDialog } from './RejectDialog'
@@ -77,7 +78,7 @@ function Reason({ task, now }: { task: BoardTask; now: Date }) {
             </Link>
           </span>
         ))}{' '}
-        완료를 기다려요
+        끝나면 시작해요
       </p>
     )
   }
@@ -102,9 +103,7 @@ function Reason({ task, now }: { task: BoardTask; now: Date }) {
 
 export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
   const grade = gradeBadge(task)
-  const stateBadge = task.state === '질문 있음' || task.state === '막힘' ? { label: task.state, tone: stateTone(task.state) } : null
-  const waitingBadge = task.state === '선행 대기' ? { label: '대기', tone: 'neutral' } : null
-  const badge = grade ?? stateBadge ?? waitingBadge
+  const badge = grade ?? taskStatus(task.state).badge
   return (
     <li className={styles.card}>
       {task.documentError ? <Badge tone="blocked">문서 오류</Badge> : badge === null ? null : <Badge tone={badge.tone}>{badge.label}</Badge>}

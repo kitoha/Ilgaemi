@@ -45,12 +45,21 @@ class ConfigReloaderTest {
         events.clear()
     }
 
-    private fun writeConfig(projects: List<Pair<String, Path>>, port: Int = 7420, db: String? = null) {
+    private fun writeConfig(
+        projects: List<Pair<String, Path>>,
+        port: Int = 7420,
+        db: String? = null,
+        notificationsEnabled: Boolean? = null,
+    ) {
         val lines = buildList {
             add("ilgaemi:")
             add("  schema: 1")
             add("  port: $port")
             db?.let { add("  db: $it") }
+            notificationsEnabled?.let {
+                add("  notifications:")
+                add("    enabled: $it")
+            }
             add("  env:")
             add("    PATH: /usr/bin")
             add("  projects:")
@@ -74,6 +83,17 @@ class ConfigReloaderTest {
         jdbcClient.sql("select id || '@' || root_path from projects order by id").query(String::class.java).list()
 
     private fun projectIds(): List<String?> = jdbcClient.sql("select id from projects order by id").query(String::class.java).list()
+
+    @Test
+    fun `notifications are turned off and back on by the file without a restart`() {
+        writeConfig(projects = listOf("alpha" to rootA), notificationsEnabled = false)
+        reloader.checkNow()
+        assertThat(activeConfig.notificationsEnabled()).isFalse()
+
+        writeConfig(projects = listOf("alpha" to rootA))
+        reloader.checkNow()
+        assertThat(activeConfig.notificationsEnabled()).isTrue()
+    }
 
     @Test
     fun `a project added to the file is registered without a restart`() {

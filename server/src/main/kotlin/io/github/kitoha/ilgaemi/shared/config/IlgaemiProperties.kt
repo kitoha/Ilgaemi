@@ -11,6 +11,7 @@ class IlgaemiProperties(
     val db: Path,
     val env: Map<String, String> = emptyMap(),
     val allowedOrigins: List<String> = emptyList(),
+    val notifications: Notifications = Notifications(),
     userHome: Path,
     projects: List<Project> = emptyList(),
 ) {
@@ -30,6 +31,11 @@ class IlgaemiProperties(
             vault = HomePaths.expand(vault.toString(), userHome.toString()),
         )
     }
+
+    data class Notifications(
+        val enabled: Boolean = true,
+        val osascript: String = "/usr/bin/osascript",
+    )
 
     data class Verify(
         val fast: List<String> = emptyList(),

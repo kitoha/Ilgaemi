@@ -51,7 +51,6 @@
 }
 
 .list,
-.antGrid,
 .projectList {
   margin: 0;
   padding: 0;
@@ -72,6 +71,10 @@
   gap: var(--space-md);
   min-height: 78px;
   padding: var(--space-md) var(--space-lg) var(--space-md) var(--space-md);
+}
+
+.row[data-expanded='true'] {
+  align-items: flex-start;
 }
 
 .row + .row {
@@ -136,6 +139,7 @@
   align-items: center;
   justify-content: center;
   min-width: 52px;
+  max-width: 100%;
   min-height: 32px;
   padding: 0 var(--space-md);
   border-radius: var(--radius-full);
@@ -153,8 +157,113 @@
   color: var(--color-on-accent);
 }
 
+.action:disabled,
+.primaryAction:disabled,
+.textAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.action,
+.primaryAction,
+.textAction {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.textAction {
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  background: none;
+  color: var(--color-accent);
+  font-size: var(--text-label-lg-size);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.writing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.textarea {
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.rowError {
+  color: var(--status-blocked-fg);
+  font-size: var(--text-body-sm-size);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.announcement {
+  padding: 0 var(--space-xs);
+  color: var(--status-done-fg);
+  font-size: var(--text-body-md-size);
+}
+
+.announcement:not(:empty) {
+  margin-bottom: var(--space-sm);
+}
+
+.live {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-lg);
+  margin-bottom: var(--space-section);
+}
+
+.liveColumn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.activityBody {
+  position: relative;
+  flex: 1 0 360px;
+}
+
+.activityBody > * {
+  position: absolute;
+  inset: 0;
+}
+
+@media (max-width: 1099px) {
+  .live {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .action:focus-visible,
 .primaryAction:focus-visible,
+.textAction:focus-visible,
+.textarea:focus-visible,
 .groupLink:focus-visible {
   outline: 3px solid var(--color-focus);
 }
@@ -230,53 +339,6 @@
 
 .emptyLine {
   padding: 0 var(--space-xs);
-}
-
-.antGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: var(--space-md);
-}
-
-.antCard {
-  display: flex;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
-}
-
-.avatar {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background: var(--color-ink);
-}
-
-.antMain {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-
-.antName {
-  font-size: var(--text-title-md-size);
-  font-weight: var(--text-title-md-weight);
-}
-
-.antTask {
-  font-size: var(--text-body-md-size);
-}
-
-.antTool {
-  color: var(--color-ink-3);
-  font-size: var(--text-body-sm-size);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .projectCard {

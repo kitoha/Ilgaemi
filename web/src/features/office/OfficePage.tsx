@@ -1,25 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import { useInbox, useProjects, useSessions } from '../../api/queries'
+import { useState } from 'react'
 import { ErrorState } from '../../ui/ErrorState'
 import { CharacterDialog } from '../characters/CharacterDialog'
 import { CharacterFace } from '../characters/CharacterFace'
 import { characterLabel, type RoleCharacter } from '../characters/roleCharacters'
-import { useRoleCharacters } from '../characters/useRoleCharacters'
-import { doneCount, readInbox, readProjects, type ProjectSummary } from '../home/inbox'
-import { readSessions } from '../sessions/grouping'
-import { useNow } from '../sessions/useNow'
-import { officeAssetsQuery } from './assetsQuery'
-import { officeLayout, workspaceRooms, type Room } from './layout'
+import { doneCount, type ProjectSummary } from '../home/inbox'
 import { OfficeStage } from './OfficeStage'
-import { placeSessions, type Placement } from './scene'
+import { prefersReducedMotion, useOfficeScene } from './useOfficeScene'
 import styles from './OfficePage.module.css'
-
-const CLOCK_TICK_MS = 60_000
-
-function usePrefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 interface ProjectCardProps {
   project: ProjectSummary
@@ -37,7 +24,7 @@ function ProjectCard({ project, index, working, paused, onTogglePause }: Project
       <span className={styles.cardIndex}>{String(index + 1).padStart(2, '0')}</span>
       <strong className={styles.cardName}>{project.id}</strong>
       <span className={styles.cardMeta}>
-        진행률 {ratio}% · {project.total}개 중 {done}개 완료
+        진행률 {ratio}% · {project.total}개 중 {done}개 끝
       </span>
       <span className={styles.cardMeta}>{working > 0 ? `${working}마리 일하는 중` : '지금 일하는 개미가 없어요'}</span>
       <button type="button" className={styles.pause} aria-pressed={paused} onClick={onTogglePause}>
@@ -71,31 +58,9 @@ function RoleStrip({ roles, onPick }: { roles: RoleCharacter[]; onPick: (role: R
 }
 
 export function OfficePage() {
-  const roles = useRoleCharacters()
+  const { roles, assets, projects, sessions, placements, ready, roomTitle } = useOfficeScene()
   const [changing, setChanging] = useState<RoleCharacter | null>(null)
-  const now = useNow(CLOCK_TICK_MS)
-  const assets = useQuery(officeAssetsQuery)
-  const projectsQuery = useProjects()
-  const sessionsQuery = useSessions()
-  const inboxQuery = useInbox()
-  const projectsData = projectsQuery.data
-  const sessionsData = sessionsQuery.data
-  const inboxData = inboxQuery.data
-  const ready = !projectsQuery.isPending && !sessionsQuery.isPending && !inboxQuery.isPending
-  const projects = readProjects(projectsData)
-  const sessions = readSessions(sessionsData)
   const [pausedProjects, setPausedProjects] = useState<ReadonlySet<string>>(new Set())
-  const projectIds = projects.map((project) => project.id)
-  const projectKey = projectIds.join('\n')
-  const today = now.toDateString()
-  const placements = useMemo<Placement[]>(
-    () => placeSessions(readSessions(sessionsData), readInbox(inboxData), projectKey === '' ? [] : projectKey.split('\n'), officeLayout, new Date(today), roles),
-    [sessionsData, inboxData, projectKey, today, roles],
-  )
-
-  function roomTitle(room: Room): string {
-    return room.kind === 'workspace' ? (projectIds[workspaceRooms(officeLayout).indexOf(room)] ?? room.label) : room.label
-  }
 
   function togglePause(projectId: string) {
     setPausedProjects((current) => {
@@ -120,7 +85,7 @@ export function OfficePage() {
           assets={assets.data}
           placements={placements}
           frozenProjects={pausedProjects}
-          reducedMotion={usePrefersReducedMotion()}
+          reducedMotion={prefersReducedMotion()}
           ready={ready}
           roomTitle={roomTitle}
         />

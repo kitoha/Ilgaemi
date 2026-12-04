@@ -43,7 +43,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`업무 보드 스크린샷 (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto(await daemon.openUrl('/projects/demo/board'))
-    await expect(page.getByText('12개 중 1개 완료')).toBeVisible()
+    await expect(page.getByText('12개 중 1개 끝')).toBeVisible()
     await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', `board-${colorScheme}.png`), fullPage: true })
   })
 }
@@ -56,12 +56,12 @@ test('다른 탭에서 개미가 질문하면 새로고침 없이 카드가 할 
   })
 
   const todo = page.getByRole('region', { name: /^할 일/ })
-  const progress = page.getByRole('region', { name: /^진행 중/ })
+  const progress = page.getByRole('region', { name: /^하는 중/ })
   await expect(todo).toContainText('세션과 업무 연결')
   await expect(todo.getByRole('link', { name: 'T09' })).toBeVisible()
-  await expect(todo).toContainText('완료를 기다려요')
-  await expect(page.getByRole('region', { name: /^완료/ })).toContainText('T03')
-  await expect(page.getByRole('region', { name: /^리뷰 대기/ }).getByRole('link', { name: '자세히 보기' })).toBeVisible()
+  await expect(todo).toContainText('끝나면 시작해요')
+  await expect(page.getByRole('region', { name: /^끝/ })).toContainText('T03')
+  await expect(page.getByRole('region', { name: /^판정 대기/ }).getByRole('link', { name: '자세히 보기' })).toBeVisible()
   await expect(todo.getByRole('button', { name: /개 더 보기/ })).toBeVisible()
   await expect(progress).toContainText('ProcessRunner')
   await caption(page, '업무 상태 7개가 칸 4개로 묶여 보여요', 2500)

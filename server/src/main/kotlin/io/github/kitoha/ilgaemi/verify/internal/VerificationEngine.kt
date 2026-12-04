@@ -7,6 +7,7 @@ import io.github.kitoha.ilgaemi.verify.Grade
 import io.github.kitoha.ilgaemi.verify.Verification
 import io.github.kitoha.ilgaemi.verify.VerificationFinished
 import io.github.kitoha.ilgaemi.verify.VerificationKind
+import io.github.kitoha.ilgaemi.verify.VerificationRecords
 import io.github.kitoha.ilgaemi.verify.VerificationRequest
 import io.github.kitoha.ilgaemi.verify.VerificationStarted
 import io.github.kitoha.ilgaemi.verify.Verifier
@@ -115,7 +116,7 @@ class VerificationEngine(
                     VerificationOwner(projectId, taskId, null),
                     exitCode = source.exitCode,
                     testCount = source.testCount,
-                    note = "디렉터 승인으로 테스트 수 기준을 ${source.testCount}개로 다시 잡음 (원래 기록 ${source.id})",
+                    note = "${VerificationRecords.BASELINE_NOTE_PREFIX} ${source.testCount}개로 다시 잡음 (원래 기록 ${source.id})",
                 )
             }
 
