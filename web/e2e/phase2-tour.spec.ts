@@ -68,6 +68,13 @@ async function send(stepIndex: number): Promise<void> {
   }
 }
 
+async function postponeNewRole(page: Page): Promise<void> {
+  const newRole = page.getByRole('dialog', { name: /새 역할/ })
+  await expect(newRole).toBeVisible()
+  await newRole.getByRole('button', { name: '나중에' }).click()
+  await expect(newRole).toHaveCount(0)
+}
+
 function vaultDirectory(): string {
   return join(daemon.home, 'ilgaemi', scenario.project.name)
 }
@@ -127,8 +134,9 @@ async function homeWithLiveActivity(page: Page): Promise<void> {
   await scrollTo(page, activity)
   await captionAndHold(page, '개미가 일하면 활동이 실시간으로 쌓여요', 1000)
   await send(0)
-  await expect(activity).toBeVisible()
+  await postponeNewRole(page)
   await send(1)
+  await postponeNewRole(page)
   await expect(activity).toContainText('pnpm build')
   await scrollTo(page, activity)
   await send(2)
@@ -227,9 +235,6 @@ async function wrapUp(page: Page): Promise<void> {
 
 test('2판 둘러보기: 첫 실행부터 오늘 정리까지', async ({ page }) => {
   test.setTimeout(240_000)
-  await page.addLocatorHandler(page.getByRole('dialog', { name: /새 역할/ }), async (newRole) => {
-    await newRole.getByRole('button', { name: '나중에' }).click()
-  })
   await firstRun(page)
   await homeWithLiveActivity(page)
   await createTaskAndStart(page)
