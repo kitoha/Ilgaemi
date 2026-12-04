@@ -48,6 +48,14 @@ class JdbcSessionQuery(
             .optional()
             .orElse(null)
 
+    override fun editsAfterLastReview(projectId: String, taskId: String, reviewer: String): List<String?> =
+        readerJdbcClient.sql(EDITS_AFTER_LAST_REVIEW)
+            .param("projectId", projectId)
+            .param("taskId", taskId)
+            .param("reviewer", reviewer)
+            .query { rs, _ -> rs.getString("path") }
+            .list()
+
     override fun lastWorkingDirectory(projectId: String, taskId: String): String? =
         readerJdbcClient.sql(
             "select cwd from sessions where project_id = :projectId and task_id = :taskId order by last_event_at desc, started_at desc limit 1",
@@ -119,6 +127,18 @@ class JdbcSessionQuery(
         get(index)?.takeIf(JsonNode::isString)?.stringValue()?.takeIf(String::isNotBlank)
 
     private companion object {
+        const val EDITS_AFTER_LAST_REVIEW =
+            "with task_sessions as (select id from sessions where project_id = :projectId and task_id = :taskId), " +
+                "last_review as (select coalesce(max(id), 0) as id from events " +
+                "where session_id in (select id from task_sessions) and event = 'SubagentStop' " +
+                "and json_extract(payload, '$.agent_type') = :reviewer) " +
+                "select coalesce(json_extract(payload, '$.tool_input.file_path'), " +
+                "json_extract(payload, '$.tool_input.notebook_path')) as path from events " +
+                "where session_id in (select id from task_sessions) and event = 'PostToolUse' " +
+                "and id > (select id from last_review) " +
+                "and json_extract(payload, '$.tool_name') in ('Edit', 'MultiEdit', 'Write', 'NotebookEdit') " +
+                "and coalesce(json_extract(payload, '$.agent_type'), '') <> :reviewer " +
+                "order by id"
         val ENDED_SESSIONS_KEPT: Duration = Duration.ofHours(24)
         const val MAX_TARGET_LENGTH = 200
         const val TOOL_NAME = 0

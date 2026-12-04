@@ -656,8 +656,30 @@ class HookSettingsInstallerTest {
         assertThat(status.missingEvents).isEmpty()
         assertThat(status.missingAgents).containsExactly("ilgaemi-reviewer")
         assertThat(status.bundles.single { it.bundle == HookBundle.GATE }.installed).isFalse()
-        assertThat(installer().install().reviewerAgent).isEqualTo(AgentChange.UPDATED)
+        val edited = Files.readString(agent)
+        val reinstalled = installer().install()
+        assertThat(reinstalled.reviewerAgent).isEqualTo(AgentChange.UPDATED)
+        assertThat(reinstalled.reviewerAgentBackupPath).isEqualTo(claudeHome.resolve("agents/ilgaemi-reviewer.md.ilgaemi-backup-20261130T010203Z"))
+        assertThat(Files.readString(reinstalled.reviewerAgentBackupPath!!)).isEqualTo(edited)
         assertThat(installer().inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `a file with the reviewer name that is not ours is never overwritten and the gate bundle says why`() {
+        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
+        val mine = "---\nname: my-reviewer\n---\n내가 만든 에이전트\n"
+        Files.writeString(agent, mine)
+
+        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
+        val result = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
+        assertThat(result.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
+        assertThat(result.reviewerAgentProblem).contains(agent.toString()).contains("덮지 않았어요")
+        assertThat(Files.readString(agent)).isEqualTo(mine)
+        val gate = installer().inspect().bundles.single { it.bundle == HookBundle.GATE }
+        assertThat(gate.installed).isFalse()
+        assertThat(gate.agentProblems).containsExactly(result.reviewerAgentProblem)
     }
 
     @Test

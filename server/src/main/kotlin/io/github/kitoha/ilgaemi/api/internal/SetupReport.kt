@@ -41,6 +41,7 @@ data class SetupReport(
         val installed: Boolean,
         val missingEvents: List<String>,
         val missingAgents: List<String>,
+        val agentProblems: List<String>,
     )
 }
 
@@ -85,6 +86,7 @@ class SetupReporter(
                         installed = status.installed,
                         missingEvents = status.missingEvents,
                         missingAgents = status.missingAgents,
+                        agentProblems = status.agentProblems,
                     )
                 },
             ),

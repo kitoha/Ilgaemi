@@ -353,6 +353,15 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).getByLabelText('검증 출력 끝부분')).toHaveTextContent('FAILED 17 tests')
   })
 
+  it('전체 검사는 통과했지만 검토가 없어 판정 대기로 못 간 이유를 검증 기록에 보여 준다', async () => {
+    const hold = '전체 검사는 통과했지만 마지막 코드 변경 뒤 검토가 없어서 리뷰 대기로 옮기지 않았어요. 개미가 검토를 받고 다시 퇴근을 선언하면 옮겨져요.'
+    serveWithFiles({ ...detail(), reviewHold: hold }, [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText(hold)).toBeInTheDocument()
+  })
+
   it('빠른 검증은 기록에 남기되 등급에 안 들어간다고 말하고, 등급을 정한 전체 검증을 짚어 준다', async () => {
     const records = [
       { id: 'v2', kind: 'fast', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 3, startedAt: 9_000, finishedAt: 10_000 },

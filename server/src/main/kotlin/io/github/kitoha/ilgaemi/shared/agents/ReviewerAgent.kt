@@ -1,10 +1,14 @@
 package io.github.kitoha.ilgaemi.shared.agents
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.Clock
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
-class ReviewerAgent(agentsDirectory: Path) {
+class ReviewerAgent(agentsDirectory: Path, private val clock: Clock) {
 
     val file: Path = agentsDirectory.resolve("$NAME.md")
 
@@ -13,25 +17,33 @@ class ReviewerAgent(agentsDirectory: Path) {
             .use { it.readAllBytes().toString(Charsets.UTF_8) }
     }
 
+    val occupiedMessage: String
+        get() = "$file 는 일개미가 만든 검토 에이전트가 아니라서 덮지 않았어요. 이름을 바꾸거나 옮긴 뒤 다시 설치해 주세요."
+
     fun isInstalled(): Boolean = Files.isRegularFile(file)
 
     fun isCurrent(): Boolean = isInstalled() && readOrNull() == definition
 
+    fun isOccupied(): Boolean = isInstalled() && !isOurs()
+
     fun plannedChange(install: Boolean): AgentChange = when {
         install && !isInstalled() -> AgentChange.ADDED
-        install && !isCurrent() -> AgentChange.UPDATED
-        !install && isOurs() -> AgentChange.REMOVED
+        install && isCurrent() -> AgentChange.UNCHANGED
+        install && !isOurs() -> AgentChange.SKIPPED
+        install -> AgentChange.UPDATED
+        isOurs() -> AgentChange.REMOVED
         else -> AgentChange.UNCHANGED
     }
 
-    fun apply(install: Boolean): AgentChange {
+    fun apply(install: Boolean): AgentResult {
         val change = plannedChange(install)
+        val backup = if (change == AgentChange.UPDATED || (change == AgentChange.REMOVED && !isCurrent())) backUp() else null
         when (change) {
             AgentChange.ADDED, AgentChange.UPDATED -> write()
             AgentChange.REMOVED -> Files.deleteIfExists(file)
-            AgentChange.UNCHANGED -> Unit
+            AgentChange.SKIPPED, AgentChange.UNCHANGED -> Unit
         }
-        return change
+        return AgentResult(change, backup)
     }
 
     private fun isOurs(): Boolean {
@@ -42,8 +54,15 @@ class ReviewerAgent(agentsDirectory: Path) {
 
     private fun readOrNull(): String? = try {
         Files.readString(file)
-    } catch (unreadable: java.io.IOException) {
+    } catch (unreadable: IOException) {
         null
+    }
+
+    private fun backUp(): Path {
+        val stamp = BACKUP_STAMP.format(clock.instant().atOffset(ZoneOffset.UTC))
+        val backup = file.resolveSibling("${file.fileName}.ilgaemi-backup-$stamp")
+        Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        return backup
     }
 
     private fun write() {
@@ -62,15 +81,19 @@ class ReviewerAgent(agentsDirectory: Path) {
         const val NAME = "ilgaemi-reviewer"
         private const val FRONTMATTER_FENCE = "---"
         private const val DEFINITION_RESOURCE = "/claude-agents/$NAME.md"
+        private val BACKUP_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
 
-        fun besideSettings(settingsPath: Path): ReviewerAgent =
-            ReviewerAgent(settingsPath.toAbsolutePath().parent.resolve("agents"))
+        fun besideSettings(settingsPath: Path, clock: Clock): ReviewerAgent =
+            ReviewerAgent(settingsPath.toAbsolutePath().parent.resolve("agents"), clock)
     }
 }
+
+data class AgentResult(val change: AgentChange, val backupPath: Path?)
 
 enum class AgentChange(val code: String) {
     ADDED("added"),
     UPDATED("updated"),
     REMOVED("removed"),
+    SKIPPED("skipped"),
     UNCHANGED("unchanged"),
 }
