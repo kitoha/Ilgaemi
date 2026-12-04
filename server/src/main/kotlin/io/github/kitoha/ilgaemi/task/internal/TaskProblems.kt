@@ -7,6 +7,7 @@ import io.github.kitoha.ilgaemi.task.TaskDocumentConflictException
 import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
 import io.github.kitoha.ilgaemi.vault.DirectionDocumentConflictException
+import io.github.kitoha.ilgaemi.vault.DirectionDocumentUnreadableException
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
@@ -38,6 +39,14 @@ class TaskProblems {
 
     @ExceptionHandler
     fun directionConflict(exception: DirectionDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
+
+    @ExceptionHandler
+    fun directionUnreadable(exception: DirectionDocumentUnreadableException) =
+        problem(HttpStatus.CONFLICT, "direction-document-unreadable", exception)
+
+    @ExceptionHandler
+    fun directorMemoNotSaved(exception: DirectorMemoNotSavedException) =
+        problem(HttpStatus.INTERNAL_SERVER_ERROR, "director-memo-not-saved", exception)
 
     @ExceptionHandler
     fun notFound(exception: TaskNotFoundException) = problem(HttpStatus.NOT_FOUND, "task-not-found", exception)
