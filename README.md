@@ -83,7 +83,7 @@ scripts/package.sh
 ILGAEMI_DOWNLOAD_URL="file://$PWD/build/dist" bash build/dist/install.sh
 ```
 
-The program lives in `~/.ilgaemi/app` and the command is linked at `~/.local/bin/ilgaemi`. Running the installer again replaces the program with the newer one.
+The program lives in `~/.ilgaemi/app` and the command is linked at `~/.local/bin/ilgaemi`. Running the installer again replaces the program with the newer one. If the newer one does not start, the previous one is put back and registered again.
 
 To remove it:
 

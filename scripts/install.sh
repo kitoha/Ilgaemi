@@ -54,11 +54,56 @@ add_to_path() {
   echo "$profile 에 PATH를 더했어요. 새 터미널을 열면 ilgaemi 명령을 쓸 수 있어요."
 }
 
+launchd_label="io.github.kitoha.ilgaemi"
+launchctl_command="${ILGAEMI_LAUNCHCTL:-launchctl}"
+launchd_domain="gui/$(id -u)"
+launchd_plist="${ILGAEMI_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}/$launchd_label.plist"
+work_dir=""
+app_dir=""
+service_stopped=""
+app_replaced=""
+
+stop_service() {
+  "$launchctl_command" bootout "$launchd_domain/$launchd_label" >/dev/null 2>&1 || true
+}
+
+start_service() {
+  local attempt=0
+  until "$launchctl_command" bootstrap "$launchd_domain" "$launchd_plist" >/dev/null 2>&1; do
+    [ "$attempt" -lt 5 ] || return 1
+    sleep 1
+    attempt=$((attempt + 1))
+  done
+}
+
+restore_previous() {
+  local previous_plist="$work_dir/previous.plist"
+  [ -n "$app_replaced" ] || [ -f "$previous_plist" ] || return 0
+  stop_service
+  if [ -n "$app_replaced" ]; then
+    rm -rf "$app_dir" && mv "$app_dir.old" "$app_dir" && echo "이전 버전으로 되돌렸어요." >&2
+  fi
+  if [ -f "$previous_plist" ]; then
+    cp "$previous_plist" "$launchd_plist"
+    start_service || echo "로그인 실행을 바로 켜지 못했어요. 다시 로그인하면 켜져요: $launchd_plist" >&2
+  else
+    rm -f "$launchd_plist"
+  fi
+}
+
+finish() {
+  local status=$?
+  set +e
+  [ -z "$service_stopped" ] || restore_previous
+  rm -rf "$work_dir"
+  exit "$status"
+}
+
 main() {
   local base_url="${ILGAEMI_DOWNLOAD_URL:-https://github.com/kitoha/Ilgaemi/releases/latest/download}"
   local home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
   local bin_dir="${ILGAEMI_BIN_DIR:-$HOME/.local/bin}"
-  local app_dir="$home_dir/app"
+  app_dir="$home_dir/app"
   local link="$bin_dir/ilgaemi"
   local platform name expected
   platform="${ILGAEMI_PLATFORM:-$(detect_platform)}"
@@ -69,7 +114,7 @@ main() {
   fi
 
   work_dir="$(mktemp -d)"
-  trap 'rm -rf "$work_dir"' EXIT
+  trap finish EXIT
   echo "일개미를 내려받아요 ($platform)..."
   curl -q --fail --silent --show-error --location "$base_url/$name" --output "$work_dir/$name" ||
     fail "내려받지 못했어요: $base_url/$name"
@@ -83,7 +128,9 @@ main() {
   [ -x "$unpacked/bin/ilgaemi" ] && [ -f "$unpacked/lib/server.jar" ] && [ -x "$unpacked/runtime/bin/java" ] ||
     fail "내려받은 묶음의 구성이 달라요: $name"
 
-  "$unpacked/bin/ilgaemi" uninstall-launchd >/dev/null
+  [ ! -f "$launchd_plist" ] || cp "$launchd_plist" "$work_dir/previous.plist"
+  service_stopped=1
+  stop_service
   local port waited=0
   port="$(configured_port "$home_dir")"
   while answers "$port"; do
@@ -95,10 +142,12 @@ main() {
 
   mkdir -p "$home_dir" "$bin_dir"
   chmod 700 "$home_dir"
-  rm -rf "$app_dir.old"
-  [ ! -e "$app_dir" ] || mv "$app_dir" "$app_dir.old"
+  if [ -e "$app_dir" ]; then
+    rm -rf "$app_dir.old"
+    mv "$app_dir" "$app_dir.old"
+    app_replaced=1
+  fi
   mv "$unpacked" "$app_dir"
-  rm -rf "$app_dir.old"
   ln -sfn "$app_dir/bin/ilgaemi" "$link"
   add_to_path "$bin_dir"
 
@@ -112,6 +161,8 @@ main() {
     sleep 1
     waited=$((waited + 1))
   done
+  service_stopped=""
+  rm -rf "$app_dir.old"
   "$app_dir/bin/ilgaemi" open
   echo "설치했어요. 지우려면: ilgaemi uninstall"
 }
