@@ -54,7 +54,7 @@ test('오늘 정리는 일지를 바로 보여 주고 방향 점검은 만든 �
   const taskId = (await link.innerText()).split(' ')[0] as string
   await check.getByRole('button', { name: '출근시키기' }).click()
   await expect(check).toContainText('명령을 복사했어요.')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`ilgaemi start ${taskId}`)
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`ilgaemi start ${taskId} --project demo`)
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.screenshot({ path: join(screenshotsDirectory, `wrap-up-direction-${colorScheme}.png`), animations: 'disabled' })

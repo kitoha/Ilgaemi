@@ -93,7 +93,7 @@ export function NewTaskDialog({ projectIds, initialProjectId, onClose }: NewTask
         {created !== undefined ? (
           <div className={styles.result}>
             <p className={styles.resultText}>{withObjectParticle(created.id)} 만들었어요.</p>
-            <StartButton taskId={created.id} />
+            <StartButton projectId={created.projectId} taskId={created.id} />
             <div className={styles.actions}>
               <button type="button" className={styles.secondary} onClick={onClose} autoFocus>
                 닫기

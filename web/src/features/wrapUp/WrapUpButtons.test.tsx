@@ -79,15 +79,17 @@ describe('오늘 정리·방향 점검 버튼', () => {
     [true, '방향 점검 업무를 만들었어요.'],
     [false, '오늘 방향 점검은 T41이에요.'],
   ])('방향 점검(새로 만듦: %s)은 업무 링크와 출근 버튼으로 이어진다', async (created, message) => {
+    const user = userEvent.setup()
     serve({ [checkUrl]: check(created) })
     renderButtons()
 
-    await userEvent.click(screen.getByRole('button', { name: '방향 점검' }))
+    await user.click(screen.getByRole('button', { name: '방향 점검' }))
 
     const dialog = await screen.findByRole('dialog', { name: '방향 점검' })
     expect(await within(dialog).findByText(message)).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'T41 방향 점검 2026-12-05' })).toHaveAttribute('href', '/projects/demo/tasks/T41')
-    expect(within(dialog).getByRole('button', { name: '출근시키기' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '출근시키기' }))
+    expect(await window.navigator.clipboard.readText()).toBe('ilgaemi start T41 --project demo')
   })
 
   it('프로젝트가 둘 이상이면 고른 프로젝트에만 만든다', async () => {
