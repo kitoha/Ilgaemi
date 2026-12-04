@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api.internal
 
+import io.github.kitoha.ilgaemi.shared.agents.AgentChange
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -556,5 +557,57 @@ class HookSettingsInstallerTest {
         assertThat(Files.readString(settingsFile)).isEqualTo(original)
         assertThat(claudeHome.resolve("ilgaemi")).doesNotExist()
         Files.list(claudeHome).use { files -> assertThat(files.map { it.fileName.toString() }).containsExactly("settings.json") }
+    }
+
+    @Test
+    fun `the gate bundle installs the reviewer agent beside the settings and turning the gate off removes it`() {
+        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+
+        val installed = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(installed.reviewerAgent).isEqualTo(AgentChange.ADDED)
+        assertThat(installed.reviewerAgentPath).isEqualTo(agent)
+        assertThat(Files.readString(agent)).startsWith("---\nname: ilgaemi-reviewer\n").contains("model: sonnet").contains("## 검토")
+        assertThat(installer().install(setOf(HookBundle.RECORD, HookBundle.GATE)).reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
+
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(narrowed.reviewerAgent).isEqualTo(AgentChange.REMOVED)
+        assertThat(agent).doesNotExist()
+    }
+
+    @Test
+    fun `an edited reviewer agent makes the gate bundle missing until it is reinstalled`() {
+        installer().install()
+        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+        Files.writeString(agent, Files.readString(agent).replace("model: sonnet", "model: haiku"))
+
+        val status = installer().inspect()
+
+        assertThat(status.installed).isFalse()
+        assertThat(status.missingEvents).isEmpty()
+        assertThat(status.missingAgents).containsExactly("ilgaemi-reviewer")
+        assertThat(status.bundles.single { it.bundle == HookBundle.GATE }.installed).isFalse()
+        assertThat(installer().install().reviewerAgent).isEqualTo(AgentChange.UPDATED)
+        assertThat(installer().inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `a file with the reviewer name that is not ours stays when the gate is off`() {
+        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
+        Files.writeString(agent, "---\nname: my-reviewer\n---\n내가 만든 에이전트\n")
+
+        val result = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(result.reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
+        assertThat(Files.readString(agent)).contains("내가 만든 에이전트")
+    }
+
+    @Test
+    fun `a preview tells that the reviewer agent would be added without writing it`() {
+        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.ADDED)
+        assertThat(claudeHome.resolve("agents")).doesNotExist()
     }
 }

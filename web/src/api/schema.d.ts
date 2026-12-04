@@ -514,6 +514,7 @@ export interface components {
             chosen: boolean;
             id: string;
             installed: boolean;
+            missingAgents: string[];
             missingEvents: string[];
             required: boolean;
         };
@@ -583,6 +584,8 @@ export interface components {
             addition: string;
             bundles: string[];
             removed: string[];
+            reviewerAgent: string;
+            reviewerAgentPath: string;
             settingsPath: string;
             updated: string[];
         };
@@ -602,6 +605,8 @@ export interface components {
             backupPath?: string | null;
             bundles: string[];
             removed: string[];
+            reviewerAgent: string;
+            reviewerAgentPath: string;
             settingsPath: string;
             updated: string[];
         };

@@ -1,5 +1,7 @@
 package io.github.kitoha.ilgaemi.api.internal
 
+import io.github.kitoha.ilgaemi.shared.agents.AgentChange
+import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -21,6 +23,8 @@ data class HookInstallResult(
     val added: List<String>,
     val updated: List<String>,
     val removed: List<String>,
+    val reviewerAgentPath: Path,
+    val reviewerAgent: AgentChange,
 )
 
 data class HookInstallPreview(
@@ -30,14 +34,17 @@ data class HookInstallPreview(
     val updated: List<String>,
     val removed: List<String>,
     val addition: String,
+    val reviewerAgentPath: Path,
+    val reviewerAgent: AgentChange,
 )
 
 data class HookBundleStatus(
     val bundle: HookBundle,
     val chosen: Boolean,
     val missingEvents: List<String>,
+    val missingAgents: List<String> = emptyList(),
 ) {
-    val installed: Boolean get() = missingEvents.isEmpty()
+    val installed: Boolean get() = missingEvents.isEmpty() && missingAgents.isEmpty()
 }
 
 data class HookInstallStatus(
@@ -50,7 +57,10 @@ data class HookInstallStatus(
             bundles.any { it.chosen && event in it.missingEvents }
         }
 
-    val installed: Boolean get() = missingEvents.isEmpty() && error == null
+    val missingAgents: List<String>
+        get() = bundles.filter { it.chosen }.flatMap { it.missingAgents }.distinct()
+
+    val installed: Boolean get() = missingEvents.isEmpty() && missingAgents.isEmpty() && error == null
 }
 
 class HookSettingsInstaller(
@@ -60,6 +70,7 @@ class HookSettingsInstaller(
     private val clock: Clock,
     private val mapper: ObjectMapper,
     private val choice: HookBundleChoice,
+    private val reviewerAgent: ReviewerAgent = ReviewerAgent.besideSettings(settingsPath),
 ) {
 
     fun inspect(): HookInstallStatus {
@@ -98,6 +109,8 @@ class HookSettingsInstaller(
             updated = changes.updated,
             removed = changes.removed,
             addition = written.replace(token, MASKED_TOKEN),
+            reviewerAgentPath = reviewerAgent.file,
+            reviewerAgent = reviewerAgent.plannedChange(HookBundle.GATE in bundles),
         )
     }
 
@@ -114,17 +127,30 @@ class HookSettingsInstaller(
             write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
             backup
         }
+        val agentChange = reviewerAgent.apply(HookBundle.GATE in bundles)
         choice.save(bundles)
-        return HookInstallResult(settingsPath, backupPath, bundles, changes.added, changes.updated, changes.removed)
+        return HookInstallResult(
+            settingsPath = settingsPath,
+            backupPath = backupPath,
+            bundles = bundles,
+            added = changes.added,
+            updated = changes.updated,
+            removed = changes.removed,
+            reviewerAgentPath = reviewerAgent.file,
+            reviewerAgent = agentChange,
+        )
     }
 
     private fun status(missing: List<String>, error: String?): HookInstallStatus {
         val chosen = choice.read()
         val bundles = HookBundle.entries.map { bundle ->
-            HookBundleStatus(bundle, bundle in chosen, bundle.events.filter { it in missing })
+            HookBundleStatus(bundle, bundle in chosen, bundle.events.filter { it in missing }, missingAgentsOf(bundle))
         }
         return HookInstallStatus(settingsPath, bundles, error)
     }
+
+    private fun missingAgentsOf(bundle: HookBundle): List<String> =
+        if (bundle == HookBundle.GATE && !reviewerAgent.isCurrent()) listOf(ReviewerAgent.NAME) else emptyList()
 
     private fun apply(root: ObjectNode, bundles: Set<HookBundle>): Changes {
         val hooks = hooksSection(root)
