@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/direction-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["directionCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/history": {
         parameters: {
             query?: never;
@@ -463,6 +479,14 @@ export interface components {
         };
         DecisionRequest: {
             decisions: components["schemas"]["Decision"][];
+        };
+        DirectionCheck: {
+            created: boolean;
+            date: string;
+            projectId: string;
+            reportPath: string;
+            taskId: string;
+            title: string;
         };
         FileDiff: {
             path: string;
@@ -915,6 +939,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DailySummary"];
+                };
+            };
+        };
+    };
+    directionCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectionCheck"];
                 };
             };
         };
