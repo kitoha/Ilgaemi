@@ -1,0 +1,12 @@
+{
+  "session_id": "{{session}}",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-alpha/{{session}}.jsonl",
+  "cwd": "{{cwd}}",
+  "permission_mode": "acceptEdits",
+  "agent_id": "a5c1e0f2d9b84f7e1",
+  "agent_type": "{{agent}}",
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "/Users/dev/.claude/projects/-Users-dev-alpha/{{session}}/subagents/agent-a5c1e0f2d9b84f7e1.jsonl",
+  "last_assistant_message": "- 검토 개미(2026-12-05): 완료 기준 2번을 채우는 테스트가 없어요"
+}

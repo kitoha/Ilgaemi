@@ -1,5 +1,7 @@
 package io.github.kitoha.ilgaemi.api.internal
 
+import io.github.kitoha.ilgaemi.shared.agents.AgentChange
+import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -17,8 +19,12 @@ class UnreadableSettingsException(message: String, cause: Throwable? = null) : R
 data class HookInstallResult(
     val settingsPath: Path,
     val backupPath: Path?,
+    val bundles: Set<HookBundle>,
     val added: List<String>,
     val updated: List<String>,
+    val removed: List<String>,
+    val reviewerAgentPath: Path,
+    val reviewerAgent: AgentChange,
 )
 
 data class HookRemovalResult(
@@ -26,13 +32,40 @@ data class HookRemovalResult(
     val backupPath: Path?,
     val removed: List<String>,
 )
+data class HookInstallPreview(
+    val settingsPath: Path,
+    val bundles: Set<HookBundle>,
+    val added: List<String>,
+    val updated: List<String>,
+    val removed: List<String>,
+    val addition: String,
+    val reviewerAgentPath: Path,
+    val reviewerAgent: AgentChange,
+)
+
+data class HookBundleStatus(
+    val bundle: HookBundle,
+    val chosen: Boolean,
+    val missingEvents: List<String>,
+    val missingAgents: List<String> = emptyList(),
+) {
+    val installed: Boolean get() = missingEvents.isEmpty() && missingAgents.isEmpty()
+}
 
 data class HookInstallStatus(
     val settingsPath: Path,
-    val missingEvents: List<String>,
+    val bundles: List<HookBundleStatus>,
     val error: String?,
 ) {
-    val installed: Boolean get() = missingEvents.isEmpty() && error == null
+    val missingEvents: List<String>
+        get() = HookSettingsInstaller.EVENTS.filter { event ->
+            bundles.any { it.chosen && event in it.missingEvents }
+        }
+
+    val missingAgents: List<String>
+        get() = bundles.filter { it.chosen }.flatMap { it.missingAgents }.distinct()
+
+    val installed: Boolean get() = missingEvents.isEmpty() && missingAgents.isEmpty() && error == null
 }
 
 class HookSettingsInstaller(
@@ -41,53 +74,85 @@ class HookSettingsInstaller(
     private val token: String,
     private val clock: Clock,
     private val mapper: ObjectMapper,
+    private val choice: HookBundleChoice,
+    private val reviewerAgent: ReviewerAgent = ReviewerAgent.besideSettings(settingsPath),
 ) {
 
     fun inspect(): HookInstallStatus {
         val original = try {
             settingsPath.takeIf(Files::exists)?.let(Files::readString)
         } catch (failure: java.io.IOException) {
-            return HookInstallStatus(settingsPath, EVENTS, "$settingsPath cannot be read: ${failure.message}")
+            return status(EVENTS, "$settingsPath cannot be read: ${failure.message}")
         }
         val root = try {
             parseRoot(original)
         } catch (failure: UnreadableSettingsException) {
-            return HookInstallStatus(settingsPath, EVENTS, failure.message ?: "settings file cannot be read")
+            return status(EVENTS, failure.message ?: "settings file cannot be read")
         }
         val hooks = root.get("hooks") as? ObjectNode
         val missing = EVENTS.filter { event ->
             val groups = hooks?.get(event) as? ArrayNode
             groups == null || groups.none { group -> ownHooks(group, event).any { isCurrent(it, event) } }
         }
-        return HookInstallStatus(settingsPath, missing, null)
+        return status(missing, null)
     }
 
-    fun install(): HookInstallResult {
+    fun preview(requested: Set<HookBundle>? = null): HookInstallPreview {
+        val bundles = requested ?: choice.read()
+        val root = parseRoot(settingsPath.takeIf(Files::exists)?.let(Files::readString))
+        val changes = apply(root, bundles)
+        val addition = mapper.createObjectNode()
+        val hooks = addition.putObject("hooks")
+        (changes.added + changes.updated).forEach { event ->
+            hooks.putArray(event).addObject().putArray("hooks").add(desiredHook(event))
+        }
+        val written = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(addition)
+        return HookInstallPreview(
+            settingsPath = settingsPath,
+            bundles = bundles,
+            added = changes.added,
+            updated = changes.updated,
+            removed = changes.removed,
+            addition = written.replace(token, MASKED_TOKEN),
+            reviewerAgentPath = reviewerAgent.file,
+            reviewerAgent = reviewerAgent.plannedChange(HookBundle.GATE in bundles),
+        )
+    }
+
+    @Synchronized
+    fun install(requested: Set<HookBundle>? = null): HookInstallResult {
+        val bundles = requested ?: choice.read()
         val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
         val root = parseRoot(original)
-        val hooks = hooksSection(root)
-        val added = mutableListOf<String>()
-        val updated = mutableListOf<String>()
-        EVENTS.forEach { event ->
-            when (mergeEvent(hooks, event)) {
-                Merge.ADDED -> added += event
-                Merge.UPDATED -> updated += event
-                Merge.UNCHANGED -> Unit
-            }
+        val changes = apply(root, bundles)
+        val backupPath = if (changes.isEmpty()) {
+            null
+        } else {
+            val backup = original?.let { backUp() }
+            write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+            backup
         }
-        if (added.isEmpty() && updated.isEmpty()) {
-            return HookInstallResult(settingsPath, null, added, updated)
-        }
-        val backupPath = original?.let { backUp() }
-        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
-        return HookInstallResult(settingsPath, backupPath, added, updated)
+        val agentChange = reviewerAgent.apply(HookBundle.GATE in bundles)
+        choice.save(bundles)
+        return HookInstallResult(
+            settingsPath = settingsPath,
+            backupPath = backupPath,
+            bundles = bundles,
+            added = changes.added,
+            updated = changes.updated,
+            removed = changes.removed,
+            reviewerAgentPath = reviewerAgent.file,
+            reviewerAgent = agentChange,
+        )
     }
 
+    @Synchronized
     fun uninstall(): HookRemovalResult {
         val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
         val root = parseRoot(original)
+        reviewerAgent.apply(false)
         val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
-        val removed = hooks.propertyNames().toList().filter { event -> removeOwnHooks(hooks, event) }
+        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
         if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
         if (hooks.isEmpty) root.remove("hooks")
         val backupPath = backUp()
@@ -95,19 +160,51 @@ class HookSettingsInstaller(
         return HookRemovalResult(settingsPath, backupPath, removed)
     }
 
-    private fun removeOwnHooks(hooks: ObjectNode, event: String): Boolean {
-        val groups = hooks.get(event) as? ArrayNode ?: return false
-        var removedAny = false
-        for (groupIndex in groups.size() - 1 downTo 0) {
-            val entries = groups.get(groupIndex).get("hooks") as? ArrayNode ?: continue
-            val own = (entries.size() - 1 downTo 0).filter { (entries.get(it) as? ObjectNode)?.isIlgaemiHook(event) == true }
-            if (own.isEmpty()) continue
-            own.forEach(entries::remove)
-            removedAny = true
-            if (entries.isEmpty) groups.remove(groupIndex)
+    private fun status(missing: List<String>, error: String?): HookInstallStatus {
+        val chosen = choice.read()
+        val bundles = HookBundle.entries.map { bundle ->
+            HookBundleStatus(bundle, bundle in chosen, bundle.events.filter { it in missing }, missingAgentsOf(bundle))
         }
-        if (removedAny && groups.isEmpty) hooks.remove(event)
-        return removedAny
+        return HookInstallStatus(settingsPath, bundles, error)
+    }
+
+    private fun missingAgentsOf(bundle: HookBundle): List<String> =
+        if (bundle == HookBundle.GATE && !reviewerAgent.isCurrent()) listOf(ReviewerAgent.NAME) else emptyList()
+
+    private fun apply(root: ObjectNode, bundles: Set<HookBundle>): Changes {
+        val hooks = hooksSection(root)
+        val added = mutableListOf<String>()
+        val updated = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        EVENTS.forEach { event ->
+            if (HookBundle.of(event) !in bundles) {
+                if (removeEvent(hooks, event)) removed += event
+                return@forEach
+            }
+            when (mergeEvent(hooks, event)) {
+                Merge.ADDED -> added += event
+                Merge.UPDATED -> updated += event
+                Merge.UNCHANGED -> Unit
+            }
+        }
+        return Changes(added, updated, removed)
+    }
+
+    private fun removeEvent(hooks: ObjectNode, event: String): Boolean {
+        val groups = hooks.get(event) as? ArrayNode ?: return false
+        var removed = false
+        val emptied = mutableListOf<Int>()
+        (0 until groups.size()).forEach { index ->
+            val entries = groups.get(index).get("hooks") as? ArrayNode ?: return@forEach
+            val ours = (0 until entries.size()).filter { (entries.get(it) as? ObjectNode)?.isIlgaemiHook(event) == true }
+            if (ours.isEmpty()) return@forEach
+            ours.asReversed().forEach(entries::remove)
+            removed = true
+            if (entries.isEmpty) emptied += index
+        }
+        emptied.asReversed().forEach(groups::remove)
+        if (removed && groups.isEmpty) hooks.remove(event)
+        return removed
     }
 
     private fun parseRoot(original: String?): ObjectNode {
@@ -247,6 +344,10 @@ class HookSettingsInstaller(
 
     private enum class Merge { ADDED, UPDATED, UNCHANGED }
 
+    private data class Changes(val added: List<String>, val updated: List<String>, val removed: List<String>) {
+        fun isEmpty(): Boolean = added.isEmpty() && updated.isEmpty() && removed.isEmpty()
+    }
+
     companion object {
         val EVENTS: List<String> = listOf(
             "SessionStart",
@@ -257,6 +358,7 @@ class HookSettingsInstaller(
             "SubagentStop",
             "SessionEnd",
         )
+        private const val MASKED_TOKEN = "••••••"
         private const val SESSION_START_EVENT = "SessionStart"
         private const val COMMAND_HOOK_MAX_SECONDS = 10
         private const val STOP_EVENT = "Stop"

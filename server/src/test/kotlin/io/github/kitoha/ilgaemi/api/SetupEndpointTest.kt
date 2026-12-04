@@ -89,6 +89,9 @@ class SetupEndpointTest {
         assertThat(setup["hooks"]["installed"].asBoolean()).isFalse()
         assertThat(setup["hooks"]["missingEvents"]).hasSize(HookSettingsInstaller.EVENTS.size)
         assertThat(setup["hooks"]["settingsPath"].asString()).isEqualTo(settingsFile.toString())
+        assertThat(setup["hooks"]["bundles"].toList().map { it["id"].asString() }).containsExactly("record", "safety", "gate")
+        assertThat(setup["hooks"]["bundles"][0]["required"].asBoolean()).isTrue()
+        assertThat(setup["hooks"]["bundles"][2]["missingEvents"].toString()).isEqualTo("[\"Stop\"]")
     }
 
     @Test

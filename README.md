@@ -66,7 +66,7 @@ SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 
 - A session is linked to a task by the `X-Ilgaemi-Task` header (set by `ilgaemi start`) or by working on an `ilgaemi/<task-id>` branch.
 - The vault is the source of truth. SQLite only holds events and caches that can be rebuilt from it.
-- Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. Ilgaemi's own data lives in `~/.ilgaemi/`.
+- Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. With the gate bundle it also writes the review agent `~/.claude/agents/ilgaemi-reviewer.md`, which the stop gate asks the ant to call before finishing, and removes it when the gate bundle is turned off. Ilgaemi's own data lives in `~/.ilgaemi/`.
 
 ## Install (macOS)
 

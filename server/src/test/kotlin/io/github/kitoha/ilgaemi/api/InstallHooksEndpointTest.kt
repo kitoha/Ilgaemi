@@ -24,13 +24,44 @@ class InstallHooksEndpointTest {
     private val mapper = JsonMapper.builder().build()
     private val httpClient = HttpClient.newHttpClient()
 
-    private fun post(action: String = "install-hooks"): HttpResponse<String> = httpClient.send(
-        HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/admin/$action"))
+    private fun post(body: String? = null, path: String = "/api/admin/install-hooks"): HttpResponse<String> = httpClient.send(
+        HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path"))
             .asDirector(port, ilgaemiHome)
-            .POST(HttpRequest.BodyPublishers.noBody())
+            .apply { if (body != null) header("Content-Type", "application/json") }
+            .POST(body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
             .build(),
         HttpResponse.BodyHandlers.ofString(),
     )
+
+    @Test
+    fun `a request without the record bundle or with an unknown bundle is refused`() {
+        Files.writeString(settingsFile, "{}")
+
+        val withoutRecord = post("""{"bundles":["safety","gate"]}""")
+        val empty = post("""{"bundles":[]}""")
+        val unknown = post("""{"bundles":["record","other"]}""")
+
+        listOf(withoutRecord, empty, unknown).forEach { assertThat(it.statusCode()).isEqualTo(400) }
+        assertThat(mapper.readTree(withoutRecord.body())["type"].asString()).isEqualTo("/problems/record-bundle-required")
+        assertThat(Files.readString(settingsFile)).isEqualTo("{}")
+    }
+
+    @Test
+    fun `the chosen bundles are previewed and then installed`() {
+        Files.writeString(settingsFile, "{}")
+
+        val preview = mapper.readTree(post("""{"bundles":["record"]}""", "/api/admin/install-hooks/preview").body())
+
+        assertThat(preview["added"].toString()).contains("SessionStart").doesNotContain("Stop\"]", "PreToolUse")
+        assertThat(preview["addition"].asString()).contains("/hooks/SessionStart")
+        assertThat(Files.readString(settingsFile)).isEqualTo("{}")
+
+        val installed = mapper.readTree(post("""{"bundles":["record"]}""").body())
+
+        assertThat(installed["bundles"].toString()).isEqualTo("[\"record\"]")
+        assertThat(Files.readString(settingsFile)).doesNotContain("/hooks/PreToolUse")
+        post("""{"bundles":["record","safety","gate"]}""")
+    }
 
     @Test
     fun `installing merges into the existing settings file and reports what changed`() {
@@ -64,7 +95,7 @@ class InstallHooksEndpointTest {
         Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
         post()
 
-        val response = post("uninstall-hooks")
+        val response = post(path = "/api/admin/uninstall-hooks")
 
         assertThat(response.statusCode()).isEqualTo(200)
         val body = mapper.readTree(response.body())
@@ -79,7 +110,7 @@ class InstallHooksEndpointTest {
     fun `uninstalling leaves an unreadable settings file alone`() {
         Files.writeString(settingsFile, "{ broken")
 
-        val response = post("uninstall-hooks")
+        val response = post(path = "/api/admin/uninstall-hooks")
 
         assertThat(response.statusCode()).isEqualTo(409)
         assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
