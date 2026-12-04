@@ -11,12 +11,17 @@ import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.stereotype.Component
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.HexFormat
+
+class ConfigRejectedException(reason: String) : RuntimeException(reason)
 
 @Component
 class ConfigReloader(
@@ -64,12 +69,70 @@ class ConfigReloader(
         try {
             apply(parse(bytes))
         } catch (failure: Exception) {
-            val reason = generateSequence<Throwable>(failure) { it.cause }.last().message ?: failure.toString()
+            val reason = rootReason(failure)
             log.warn("config reload failed; keeping the previous settings: {}", reason)
             activeConfig.fail(reason)
         }
         events.publishEvent(SetupUpdated)
     }
+
+    @Synchronized
+    fun requireEditable(edit: (String?) -> String) {
+        val original = configFile.takeIf(Files::exists)?.let(Files::readAllBytes)
+        withByteOrderMarkKept(original?.let(::decoded), edit)
+    }
+
+    @Synchronized
+    fun rewrite(edit: (String?) -> String) {
+        val target = if (Files.exists(configFile)) configFile.toRealPath() else configFile.toAbsolutePath()
+        val original = target.takeIf(Files::exists)?.let(Files::readAllBytes)
+        val updated = withByteOrderMarkKept(original?.let(::decoded), edit).toByteArray(Charsets.UTF_8)
+        replaceFile(target, original, updated)
+        try {
+            apply(parse(updated))
+        } catch (failure: Exception) {
+            restore(target, original, updated)
+            throw ConfigRejectedException(rootReason(failure))
+        }
+        lastModified = runCatching { Files.getLastModifiedTime(configFile) }.getOrNull()
+        lastHash = hashOf(updated)
+        events.publishEvent(SetupUpdated)
+    }
+
+    private fun decoded(bytes: ByteArray): String =
+        try {
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (invalid: CharacterCodingException) {
+            throw UneditableConfigException("설정 파일이 UTF-8이 아니에요")
+        }
+
+    private fun withByteOrderMarkKept(original: String?, edit: (String?) -> String): String {
+        if (original == null || !original.startsWith(BYTE_ORDER_MARK)) return edit(original)
+        return BYTE_ORDER_MARK + edit(original.removePrefix(BYTE_ORDER_MARK))
+    }
+
+    private fun replaceFile(target: Path, expected: ByteArray?, updated: ByteArray) {
+        Files.createDirectories(target.parent)
+        val temp = Files.createTempFile(target.parent, ".${target.fileName}", ".ilgaemi-tmp")
+        try {
+            Files.write(temp, updated)
+            if (expected != null) Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target))
+            val current = target.takeIf(Files::exists)?.let(Files::readAllBytes)
+            if (!current.contentEquals(expected)) {
+                throw ConfigRejectedException("저장하는 사이에 설정 파일이 바뀌었어요. 다시 시도해 주세요")
+            }
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+    }
+
+    private fun restore(target: Path, original: ByteArray?, written: ByteArray) {
+        if (original == null) Files.deleteIfExists(target) else replaceFile(target, written, original)
+    }
+
+    private fun rootReason(failure: Exception): String =
+        generateSequence<Throwable>(failure) { it.cause }.last().message ?: failure.toString()
 
     private fun apply(reloaded: Reloaded) {
         val names = reloaded.projects.map { it.name }
@@ -105,6 +168,7 @@ class ConfigReloader(
         const val ROOT_KEY = "ilgaemi"
         const val PORT_KEY = "port"
         const val DB_KEY = "db"
+        const val BYTE_ORDER_MARK = "\uFEFF"
         val log = LoggerFactory.getLogger(ConfigReloader::class.java)
     }
 }

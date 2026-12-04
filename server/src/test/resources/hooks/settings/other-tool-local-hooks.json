@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "http", "url": "http://127.0.0.1:9999/other-tool/hooks/Stop", "headers": { "X-Ilgaemi-Task": "$ILGAEMI_TASK" } },
+          { "type": "http", "url": "http://127.0.0.1:9999/hooks/Stop", "headers": { "Authorization": "Bearer other-tool-token" } }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          { "type": "http", "url": "http://127.0.0.1:9999/hooks/PreToolUse" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "curl --data-binary @- 'http://127.0.0.1:9999/hooks/SessionStart'" }
+        ]
+      }
+    ]
+  }
+}
