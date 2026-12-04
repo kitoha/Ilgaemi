@@ -8,6 +8,8 @@ interface TaskDocuments {
 
     fun read(projectId: String, id: TaskId): StoredTaskDocument?
 
+    fun create(projectId: String, draft: TaskDraft): StoredTaskDocument
+
     fun update(projectId: String, id: TaskId, expectedHash: String, change: (TaskDocument) -> TaskDocument): CasResult
 }
 
@@ -15,6 +17,13 @@ data class StoredTaskDocument(
     val document: TaskDocument,
     val hash: String,
     val docPath: String,
+)
+
+data class TaskDraft(
+    val state: String,
+    val role: String?,
+    val deps: List<TaskId>,
+    val body: String,
 )
 
 data class InvalidTaskDocument(
