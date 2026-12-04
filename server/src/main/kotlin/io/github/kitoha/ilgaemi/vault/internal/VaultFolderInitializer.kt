@@ -19,8 +19,14 @@ class VaultFolderInitializer : VaultFolders {
         return true
     }
 
+    override fun isBlankOverview(file: Path): Boolean =
+        Files.isRegularFile(file) &&
+            Files.readAllBytes(file).contentEquals(template(OVERVIEW_FILE).use { it.readAllBytes() })
+
+    private fun template(name: String) = ClassPathResource("$TEMPLATES/$name").inputStream
+
     private fun copyTemplate(name: String, target: Path) {
-        ClassPathResource("$TEMPLATES/$name").inputStream.use { Files.copy(it, target) }
+        template(name).use { Files.copy(it, target) }
     }
 
     private companion object {
