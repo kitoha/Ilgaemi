@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/install-hooks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewHooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rebuild": {
         parameters: {
             query?: never;
@@ -148,6 +164,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["folder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -157,6 +205,22 @@ export interface paths {
         };
         get: operations["projects"];
         put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -446,6 +510,13 @@ export interface components {
             commit: string;
             ref?: string | null;
         };
+        Bundle: {
+            chosen: boolean;
+            id: string;
+            installed: boolean;
+            missingEvents: string[];
+            required: boolean;
+        };
         ChangedArea: {
             /** Format: int32 */
             files: number;
@@ -465,6 +536,11 @@ export interface components {
             /** Format: int32 */
             deleted?: number | null;
             path: string;
+        };
+        CheckCandidate: {
+            fast: string[];
+            full: string[];
+            tool: string;
         };
         Config: {
             error?: string | null;
@@ -489,11 +565,26 @@ export interface components {
             text: string;
             truncated: boolean;
         };
+        GitProblem: {
+            command?: string | null;
+            message: string;
+            repository?: string | null;
+            type: string;
+        };
         Hooks: {
+            bundles: components["schemas"]["Bundle"][];
             error?: string | null;
             installed: boolean;
             missingEvents: string[];
             settingsPath: string;
+        };
+        HooksPreviewResponse: {
+            added: string[];
+            addition: string;
+            bundles: string[];
+            removed: string[];
+            settingsPath: string;
+            updated: string[];
         };
         InboxResponse: {
             attention: components["schemas"]["AttentionItem"][];
@@ -503,9 +594,14 @@ export interface components {
             items: components["schemas"]["TaskSummary"][];
             projectErrors: components["schemas"]["ProjectError"][];
         };
+        InstallHooksRequest: {
+            bundles?: string[] | null;
+        };
         InstallHooksResponse: {
             added: string[];
             backupPath?: string | null;
+            bundles: string[];
+            removed: string[];
             settingsPath: string;
             updated: string[];
         };
@@ -530,10 +626,33 @@ export interface components {
             problems: string[];
             root: string;
             vault: string;
+            verify: components["schemas"]["Verify"];
+        };
+        ProjectCandidate: {
+            gitProblem?: components["schemas"]["GitProblem"] | null;
+            /** Format: int64 */
+            lastOpenedAt: number;
+            path: string;
+            registeredAs?: string | null;
+            suggestedName: string;
         };
         ProjectError: {
             projectId: string;
             reason: string;
+        };
+        ProjectFolder: {
+            checks: components["schemas"]["CheckCandidate"][];
+            gitProblem?: components["schemas"]["GitProblem"] | null;
+            path: string;
+            registeredAs?: string | null;
+            suggestedName: string;
+        };
+        ProjectRequest: {
+            excludeFromGit: boolean;
+            name?: string | null;
+            root?: string | null;
+            vault?: string | null;
+            verify?: components["schemas"]["VerifyCommands"] | null;
         };
         ProjectSummary: {
             counts: {
@@ -556,6 +675,14 @@ export interface components {
             projects: number;
             /** Format: int32 */
             tasks: number;
+        };
+        RegisteredProject: {
+            excludedFromGit: boolean;
+            name: string;
+            root: string;
+            vault: string;
+            vaultCreated: boolean;
+            verify: components["schemas"]["VerifyCommands"];
         };
         RejectRequest: {
             category?: string | null;
@@ -708,6 +835,14 @@ export interface components {
             testCount?: number | null;
             treeHash: string;
         };
+        Verify: {
+            fast: string[];
+            full: string[];
+        };
+        VerifyCommands: {
+            fast: string[];
+            full: string[];
+        };
     };
     responses: never;
     parameters: never;
@@ -724,7 +859,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -733,6 +872,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InstallHooksResponse"];
+                };
+            };
+        };
+    };
+    previewHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HooksPreviewResponse"];
                 };
             };
         };
@@ -927,6 +1090,48 @@ export interface operations {
             };
         };
     };
+    candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectCandidate"][];
+                };
+            };
+        };
+    };
+    folder: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectFolder"];
+                };
+            };
+        };
+    };
     projects: {
         parameters: {
             query?: never;
@@ -943,6 +1148,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectSummary"][];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegisteredProject"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegisteredProject"];
                 };
             };
         };
