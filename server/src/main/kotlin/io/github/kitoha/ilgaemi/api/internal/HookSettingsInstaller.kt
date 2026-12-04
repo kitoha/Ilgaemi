@@ -197,17 +197,21 @@ class HookSettingsInstaller(
     }
 
     private fun ObjectNode.isIlgaemiHook(event: String): Boolean = when (get("type")?.asString()) {
-        "http" -> get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
+        "http" -> get("url")?.asString()?.let { ownUrl(event).matches(it) } == true &&
+            (get("headers")?.has(TASK_HEADER) == true || get("headers")?.get("Authorization")?.asString() == bearer())
         "command" -> usesCommandHook(event) &&
             get("command")?.asString()?.let { isOwnCommand(it, event) } == true
         else -> false
     }
 
     private fun isOwnCommand(command: String, event: String): Boolean =
-        command.startsWith("curl ") && ownCommandTarget(event).containsMatchIn(command)
+        command.startsWith("curl ") && command.contains("$TASK_HEADER:") && ownCommandTarget(event).containsMatchIn(command)
 
-    private fun ownCommandTarget(event: String) =
-        Regex("'${Regex.escape(LOCAL_HOOK_PREFIX)}\\d+/hooks/${Regex.escape(event)}'")
+    private fun ownUrl(event: String) = Regex(ownUrlPattern(event))
+
+    private fun ownCommandTarget(event: String) = Regex("'${ownUrlPattern(event)}'")
+
+    private fun ownUrlPattern(event: String) = "${Regex.escape(LOCAL_HOOK_PREFIX)}\\d+/hooks/${Regex.escape(event)}"
 
     private fun usesCommandHook(event: String) = event == SESSION_START_EVENT
 
