@@ -24,6 +24,9 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.charset.Charset
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.CompletableFuture
 import java.time.LocalDate
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
@@ -261,6 +264,81 @@ class VerdictApiTest {
     }
 
     @Test
+    fun `the card reads bold and checkbox confirmations the way the stop gate does`() {
+        writeTask("styled-record")
+
+        val card = getJson("/api/tasks/T20/verdict-card")
+
+        assertThat(card["confirmations"].items().map { it.stringValue() }).containsExactly(
+            "고정 파일 6개 재생 계약 테스트 통과",
+            "`./gradlew test` 통과",
+            "훅 서버를 내린 채 세션을 열어 봄",
+        )
+        assertThat(card["solutions"].items().map { it["text"].stringValue() }).containsExactly("events와 sessions를 한 트랜잭션으로 묶어 저장")
+    }
+
+    @Test
+    fun `redirecting the same task at once leaves one director memo`() {
+        writeTask("review-task")
+        Files.writeString(vault.resolve(OVERVIEW), TaskFixtures.document("verdict/overview"))
+
+        val responses = (1..3).map { index ->
+            CompletableFuture.supplyAsync { postJson("/api/tasks/T20/redirect", """{"reason":"동시에 누름 $index"}""") }
+        }.map { it.join() }
+
+        assertThat(responses.map { it.statusCode() }.sorted()).containsExactly(200, 409, 409)
+        assertThat(Regex("동시에 누름").findAll(Files.readString(vault.resolve(OVERVIEW))).count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `redirecting leaves the overview alone when the task cannot be saved`() {
+        writeTask("review-task")
+        Files.writeString(vault.resolve(OVERVIEW), TaskFixtures.document("verdict/overview"))
+        val tasks = vault.resolve("업무")
+        Files.setPosixFilePermissions(tasks, PosixFilePermissions.fromString("r-xr-xr-x"))
+        val response = try {
+            postJson("/api/tasks/T20/redirect", """{"reason":"저장 실패"}""")
+        } finally {
+            Files.setPosixFilePermissions(tasks, PosixFilePermissions.fromString("rwxr-xr-x"))
+        }
+
+        assertThat(response.statusCode()).isGreaterThanOrEqualTo(400)
+        assertThat(Files.readString(vault.resolve(OVERVIEW))).isEqualTo(TaskFixtures.document("verdict/overview"))
+        assertThat(stateOf()).isEqualTo("리뷰 대기")
+    }
+
+    @Test
+    fun `redirecting tells the director when the task moved but the director memo could not be written`() {
+        writeTask("review-task")
+        Files.writeString(vault.resolve(OVERVIEW), TaskFixtures.document("verdict/overview"))
+        Files.setPosixFilePermissions(vault, PosixFilePermissions.fromString("r-xr-xr-x"))
+        val response = try {
+            postJson("/api/tasks/T20/redirect", """{"reason":"메모 실패"}""")
+        } finally {
+            Files.setPosixFilePermissions(vault, PosixFilePermissions.fromString("rwxr-xr-x"))
+        }
+
+        assertProblem(response, 500, "/problems/director-memo-not-saved")
+        assertThat(json(response)["detail"].stringValue()).contains("할 일로 돌렸지만")
+        assertThat(stateOf()).isEqualTo("할 일")
+        assertThat(Files.readString(taskDocument())).contains("방향 고치기: 메모 실패")
+        assertThat(Files.readString(vault.resolve(OVERVIEW))).isEqualTo(TaskFixtures.document("verdict/overview"))
+    }
+
+    @Test
+    fun `a direction document that is not utf-8 is refused before anything changes`() {
+        writeTask("review-task")
+        val original = TaskFixtures.document("verdict/overview").toByteArray(Charsets.UTF_8) + "옛 메모\n".toByteArray(Charset.forName("MS949"))
+        Files.write(vault.resolve(OVERVIEW), original)
+
+        val response = postJson("/api/tasks/T20/redirect", """{"reason":"인코딩"}""")
+
+        assertProblem(response, 409, "/problems/direction-document-unreadable")
+        assertThat(Files.readAllBytes(vault.resolve(OVERVIEW))).isEqualTo(original)
+        assertThat(stateOf()).isEqualTo("리뷰 대기")
+    }
+
+    @Test
     fun `a remaining step becomes a new task through the new task api and the task being judged stays`() {
         writeTask("review-task")
         val draft = getJson("/api/tasks/T20/verdict-card")["next"].items().first()
@@ -350,6 +428,8 @@ class VerdictApiTest {
     }
 
     private fun taskDocument(): Path = vault.resolve("업무/T20-훅-수신.md")
+
+    private fun stateOf(): String = Regex("(?m)^state: (.*)$").find(Files.readString(taskDocument()))!!.groupValues[1]
 
     private fun assertProblem(response: HttpResponse<String>, status: Int, type: String) {
         assertThat(response.statusCode()).isEqualTo(status)

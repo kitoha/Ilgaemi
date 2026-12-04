@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.task.internal
 
 import io.github.kitoha.ilgaemi.task.SolutionItem
+import io.github.kitoha.ilgaemi.vault.RecordFormat
 
 class VerdictRecord private constructor(sections: Map<String, List<String>>) {
 
@@ -11,8 +12,8 @@ class VerdictRecord private constructor(sections: Map<String, List<String>>) {
 
     init {
         val solutionItems = items(sections[SOLUTION].orEmpty())
-        confirmations = solutionItems.mapNotNull { CONFIRMATION.matchEntire(it)?.groupValues?.get(1)?.trim() }.filter { it.isNotEmpty() }
-        solutions = solutionItems.filterNot { CONFIRMATION.matches(it) }.map { item ->
+        confirmations = solutionItems.mapNotNull(RecordFormat::confirmationOf).filter { it.isNotEmpty() }
+        solutions = solutionItems.filter { RecordFormat.confirmationOf(it) == null }.map { item ->
             val commit = COMMIT_SUFFIX.find(item)
             SolutionItem(text = commit?.let { item.removeRange(it.range).trim() } ?: item, commit = commit?.groupValues?.get(1))
         }
@@ -35,7 +36,6 @@ class VerdictRecord private constructor(sections: Map<String, List<String>>) {
         private val FENCE = Regex("^\\s*(```|~~~)")
         private val LIST_MARKER = Regex("^\\s*(?:[-*+]|\\d+[.)])\\s+")
         private val CHECKBOX = Regex("^\\[( |x|X)]\\s+(.+)$")
-        private val CONFIRMATION = Regex("^확인\\s*[:：]\\s*(.*)$")
         private val COMMIT_SUFFIX = Regex("\\s*(?:[·,]\\s*)?커밋\\s+`?([0-9a-fA-F]{7,40})`?\\s*$")
 
         fun of(body: String): VerdictRecord {
