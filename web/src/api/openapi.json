@@ -84,6 +84,27 @@
         "required" : [ "binary", "path" ],
         "type" : "object"
       },
+      "CheckCandidate" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "tool" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fast", "full", "tool" ],
+        "type" : "object"
+      },
       "Config" : {
         "properties" : {
           "error" : {
@@ -288,6 +309,32 @@
         "required" : [ "name", "problems", "root", "vault", "verify" ],
         "type" : "object"
       },
+      "ProjectCandidate" : {
+        "properties" : {
+          "gitProblem" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GitProblem"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "lastOpenedAt" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "registeredAs" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "lastOpenedAt", "path", "suggestedName" ],
+        "type" : "object"
+      },
       "ProjectError" : {
         "properties" : {
           "projectId" : {
@@ -302,6 +349,12 @@
       },
       "ProjectFolder" : {
         "properties" : {
+          "checks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CheckCandidate"
+            },
+            "type" : "array"
+          },
           "gitProblem" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/GitProblem"
@@ -319,7 +372,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "path", "suggestedName" ],
+        "required" : [ "checks", "path", "suggestedName" ],
         "type" : "object"
       },
       "ProjectRequest" : {
@@ -1153,6 +1206,27 @@
           }
         },
         "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/project-candidates" : {
+      "get" : {
+        "operationId" : "candidates",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProjectCandidate"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
       }
     },
     "/api/project-folders" : {

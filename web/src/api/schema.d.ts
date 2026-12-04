@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-folders": {
         parameters: {
             query?: never;
@@ -455,6 +471,11 @@ export interface components {
             deleted?: number | null;
             path: string;
         };
+        CheckCandidate: {
+            fast: string[];
+            full: string[];
+            tool: string;
+        };
         Config: {
             error?: string | null;
             path: string;
@@ -516,11 +537,20 @@ export interface components {
             vault: string;
             verify: components["schemas"]["Verify"];
         };
+        ProjectCandidate: {
+            gitProblem?: components["schemas"]["GitProblem"] | null;
+            /** Format: int64 */
+            lastOpenedAt: number;
+            path: string;
+            registeredAs?: string | null;
+            suggestedName: string;
+        };
         ProjectError: {
             projectId: string;
             reason: string;
         };
         ProjectFolder: {
+            checks: components["schemas"]["CheckCandidate"][];
             gitProblem?: components["schemas"]["GitProblem"] | null;
             path: string;
             registeredAs?: string | null;
@@ -912,6 +942,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InboxResponse"];
+                };
+            };
+        };
+    };
+    candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectCandidate"][];
                 };
             };
         };

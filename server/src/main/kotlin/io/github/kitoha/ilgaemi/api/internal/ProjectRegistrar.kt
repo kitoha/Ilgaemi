@@ -9,6 +9,8 @@ import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
 import io.github.kitoha.ilgaemi.shared.config.ProjectEntry
 import io.github.kitoha.ilgaemi.shared.config.ProjectsYaml
 import io.github.kitoha.ilgaemi.vault.VaultFolders
+import io.github.kitoha.ilgaemi.verify.CheckCandidate
+import io.github.kitoha.ilgaemi.verify.CheckCommandFinder
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.io.IOException
@@ -47,6 +49,15 @@ data class ProjectFolder(
     val suggestedName: String,
     val registeredAs: String?,
     val gitProblem: GitProblem?,
+    val checks: List<CheckCandidate>,
+)
+
+data class ProjectCandidate(
+    val path: String,
+    val suggestedName: String,
+    val registeredAs: String?,
+    val gitProblem: GitProblem?,
+    val lastOpenedAt: Long,
 )
 
 class InvalidProjectRequestException(reason: String) : RuntimeException(reason)
@@ -63,6 +74,8 @@ class ProjectRegistrar(
     private val configReloader: ConfigReloader,
     private val gitFolders: GitFolders,
     private val vaultFolders: VaultFolders,
+    private val claudeProjectHistory: ClaudeProjectHistory,
+    private val checkCommandFinder: CheckCommandFinder,
     @Value("\${ilgaemi.user-home}") private val userHome: String,
 ) {
 
@@ -74,10 +87,33 @@ class ProjectRegistrar(
         return ProjectFolder(
             path = path.toString(),
             suggestedName = suggestedName(path),
-            registeredAs = activeConfig.projects().firstOrNull { real(it.root) == real(path) }?.name,
+            registeredAs = registeredAs(path),
             gitProblem = gitProblem(path),
+            checks = checkCommandFinder.find(path),
         )
     }
+
+    fun candidates(): List<ProjectCandidate> {
+        val notProjects = setOf(real(Path.of(userHome)), Path.of("/"))
+        return claudeProjectHistory.openedFolders()
+            .asSequence()
+            .filterNot { real(it.path) in notProjects }
+            .filterNot { gitFolders.inspect(it.path) == GitFolder.LinkedCheckout }
+            .take(MAX_CANDIDATES)
+            .map { opened ->
+                ProjectCandidate(
+                    path = opened.path.toString(),
+                    suggestedName = suggestedName(opened.path),
+                    registeredAs = registeredAs(opened.path),
+                    gitProblem = gitProblem(opened.path),
+                    lastOpenedAt = opened.lastOpenedAt,
+                )
+            }
+            .toList()
+    }
+
+    private fun registeredAs(folder: Path): String? =
+        activeConfig.projects().firstOrNull { real(it.root) == real(folder) }?.name
 
     @Synchronized
     fun register(request: ProjectRequest): RegisteredProject {
@@ -228,6 +264,7 @@ class ProjectRegistrar(
         const val NOT_A_GIT_REPOSITORY = "/problems/not-a-git-repository"
         const val UNSUPPORTED_GIT_FOLDER = "/problems/unsupported-git-folder"
         const val MAX_NAME_LENGTH = 64
+        const val MAX_CANDIDATES = 30
         const val DEFAULT_NAME = "project"
     }
 }

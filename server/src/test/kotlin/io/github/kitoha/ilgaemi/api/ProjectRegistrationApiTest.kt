@@ -195,6 +195,39 @@ class ProjectRegistrationApiTest {
     }
 
     @Test
+    fun `folders opened with claude code are offered with their registration and git state`() {
+        val app = repository("opened-app")
+        val plain = Files.createDirectories(workspace.resolve("opened-plain")).toRealPath()
+        val linked = Files.createDirectories(workspace.resolve("opened-linked")).toRealPath()
+        Files.writeString(linked.resolve(".git"), "gitdir: ${app.resolve(".git/worktrees/linked")}\n")
+        listOf(app, plain, linked).forEach { opened ->
+            val entry = claudeProjects.resolve(opened.toString().replace(Regex("[^A-Za-z0-9]"), "-"))
+            Files.createDirectories(entry)
+        }
+
+        val (status, body) = send("GET", "/api/project-candidates")
+
+        assertThat(status).isEqualTo(200)
+        val byPath = body.toList().associateBy { it["path"].asString() }
+        assertThat(byPath.keys).contains(app.toString(), plain.toString()).doesNotContain(linked.toString())
+        assertThat(byPath.getValue(app.toString())["suggestedName"].asString()).isEqualTo("opened-app")
+        assertThat(byPath.getValue(app.toString())["gitProblem"].isNull).isTrue()
+        assertThat(byPath.getValue(plain.toString())["gitProblem"]["command"].asString()).isEqualTo("git init '$plain'")
+    }
+
+    @Test
+    fun `checking a folder suggests check commands without running them`() {
+        val root = repository("with-checks")
+        Files.writeString(root.resolve("gradlew"), "#!/bin/sh\ntouch ran-by-mistake\n")
+
+        val (_, body) = send("GET", "/api/project-folders?path=${URLEncoder.encode(root.toString(), Charsets.UTF_8)}")
+
+        assertThat(body["checks"][0]["tool"].asString()).isEqualTo("gradle")
+        assertThat(body["checks"][0]["fast"].toString()).isEqualTo("[\"./gradlew\",\"test\",\"--no-daemon\"]")
+        assertThat(root.resolve("ran-by-mistake")).doesNotExist()
+    }
+
+    @Test
     fun `updating changes only the given values and keeps the rest of the file`() {
         val root = send("GET", "/api/setup").second["projects"][0]["root"].asString()
         val newVault = workspace.resolve("moved-vault")
@@ -253,6 +286,7 @@ class ProjectRegistrationApiTest {
         private val scratch: Path = Files.createTempDirectory("ilgaemi-registration-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve("home"))
         private val configFile: Path = scratch.resolve("config.yml")
+        private val claudeProjects: Path = scratch.resolve("claude/projects")
 
         @JvmStatic
         @DynamicPropertySource
@@ -261,6 +295,7 @@ class ProjectRegistrationApiTest {
             registry.add("ilgaemi.db") { ilgaemiHome.resolve("ilgaemi.db").toString() }
             registry.add("ilgaemi.claude-settings") { scratch.resolve("claude/settings.json").toString() }
             registry.add("ilgaemi.config-file") { configFile.toString() }
+            registry.add("ilgaemi.claude-projects") { claudeProjects.toString() }
             registry.add("ilgaemi.setup.watch-interval") { "1h" }
         }
     }
