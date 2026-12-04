@@ -1,0 +1,9 @@
+{
+  "name": "demo",
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "vite build"
+  }
+}

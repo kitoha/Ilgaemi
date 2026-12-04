@@ -86,7 +86,22 @@ Ilgaemi is in early development and runs from source.
    ./gradlew build
    ```
 
-2. Register a project in `~/.ilgaemi/config.yml`.
+2. Start the daemon and open the screen.
+
+   ```bash
+   java -jar server/build/libs/server.jar
+   cli/ilgaemi open
+   ```
+
+   To start the daemon at every login on macOS, register it with launchd. The plist records your current `PATH` and `JAVA_HOME` so verification commands find the same tools, so run it from a shell where they work. launchd restarts the daemon if it exits with a non-zero code, which includes being killed with `kill`, so stop it with `cli/ilgaemi uninstall-launchd`. Logs go to `~/.ilgaemi/daemon.log`.
+
+   ```bash
+   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
+   ```
+
+3. Follow the first-run screen. Pick a project folder, choose where its documents go, confirm the check commands, install the hooks and answer three questions about what you are building. You can change these later under Settings (설정).
+
+   The screen writes `~/.ilgaemi/config.yml` for you. You can also edit it by hand.
 
    ```yaml
    ilgaemi:
@@ -102,20 +117,6 @@ Ilgaemi is in early development and runs from source.
    ```
 
    `root` must not be a subfolder of the git repository's main checkout. Such a registration is not supported: `ilgaemi start` creates task worktrees under the main checkout, which is outside `root`.
-
-3. Start the daemon, install the hooks and open the screen.
-
-   ```bash
-   java -jar server/build/libs/server.jar
-   cli/ilgaemi install-hooks
-   cli/ilgaemi open
-   ```
-
-   To start the daemon at every login on macOS, register it with launchd. The plist records your current `PATH` and `JAVA_HOME` so verification commands find the same tools, so run it from a shell where they work. launchd restarts the daemon if it exits with a non-zero code, which includes being killed with `kill`, so stop it with `cli/ilgaemi uninstall-launchd`. Logs go to `~/.ilgaemi/daemon.log`.
-
-   ```bash
-   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
-   ```
 
 4. Start an ant on a task.
 

@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from './api/queryClient'
 import { App } from './App'
 import { appRoutes } from './routes'
+import { demoProject, hookBundles } from './test/setupReport'
 
 class IdleEventSource {
   readyState = 0
@@ -148,8 +149,8 @@ describe('앱 셸', () => {
       return {
         daemon: { url: 'http://127.0.0.1:7420', port: 7420 },
         config: { path: '/home/config.yml', error: null, restartRequired: [] },
-        projects: Array.from({ length: projects }, () => ({ name: 'demo', root: '/r', vault: '/v', problems: [] })),
-        hooks: { settingsPath: '/s.json', installed, missingEvents: [], error: null },
+        projects: Array.from({ length: projects }, () => demoProject),
+        hooks: { settingsPath: '/s.json', installed, missingEvents: [], error: null, bundles: hookBundles(undefined, installed) },
       }
     }
 
