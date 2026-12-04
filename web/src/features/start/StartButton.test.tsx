@@ -12,15 +12,11 @@ interface Server {
   sessions: SessionSummary[]
 }
 
-function serve({ projects = ['ilgaemi'], sessions = [] }: { projects?: string[]; sessions?: SessionSummary[] } = {}): Server {
+function serve({ sessions = [] }: { sessions?: SessionSummary[] } = {}): Server {
   const server: Server = { sessions }
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) =>
-      Promise.resolve(
-        new Response(JSON.stringify(url === '/api/projects' ? projects.map((id) => ({ id, total: 0, counts: {} })) : { sessions: server.sessions })),
-      ),
-    ),
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ sessions: server.sessions })))),
   )
   return server
 }
@@ -53,10 +49,10 @@ describe('출근 버튼', () => {
 
     await user.click(screen.getByRole('button', { name: '출근시키기' }))
 
-    expect(await window.navigator.clipboard.readText()).toBe('ilgaemi start T42')
+    expect(await window.navigator.clipboard.readText()).toBe('ilgaemi start T42 --project ilgaemi')
     expect(screen.getByText('출근 기다리는 중')).toBeInTheDocument()
     expect(screen.getByText('명령을 복사했어요. 터미널에 붙여넣으면 개미가 출근해요.')).toBeInTheDocument()
-    expect(screen.getByText('ilgaemi start T42')).toBeInTheDocument()
+    expect(screen.getByText('ilgaemi start T42 --project ilgaemi')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '다시 복사' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
   })
@@ -93,16 +89,6 @@ describe('출근 버튼', () => {
     expect(screen.getByRole('button', { name: '출근시키기' })).toBeInTheDocument()
   })
 
-  it('프로젝트가 둘 이상이면 다른 프로젝트의 같은 번호가 시작되지 않게 프로젝트를 붙인다', async () => {
-    serve({ projects: ['ilgaemi', 'shop-api'] })
-    const { user, settled } = renderButton()
-    await settled()
-
-    await user.click(screen.getByRole('button', { name: '출근시키기' }))
-
-    expect(await window.navigator.clipboard.readText()).toBe('ilgaemi start T42 --project ilgaemi')
-  })
-
   it('먼저 끝낼 업무가 남았으면 버튼을 끄고 이유를 보인다', async () => {
     serve()
     const { settled } = renderButton(['T07', 'T09'])
@@ -121,7 +107,7 @@ describe('출근 버튼', () => {
     await user.click(screen.getByRole('button', { name: '출근시키기' }))
 
     expect(screen.getByText('직접 복사해 주세요.')).toBeInTheDocument()
-    expect(screen.getByText('ilgaemi start T42')).toBeInTheDocument()
+    expect(screen.getByText('ilgaemi start T42 --project ilgaemi')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '다시 복사' }))
     expect(screen.getByText('직접 복사해 주세요.')).toBeInTheDocument()
   })
@@ -133,7 +119,7 @@ describe('프로젝트 이름에 빈칸이 있을 때', () => {
   })
 
   it('셸에서 한 인자가 되게 따옴표로 감싼다', async () => {
-    serve({ projects: ["my shop's", 'ilgaemi'] })
+    serve()
     const user = userEvent.setup()
     const client = createQueryClient()
     render(

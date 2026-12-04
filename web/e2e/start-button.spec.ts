@@ -41,7 +41,7 @@ test('화면에서 만든 업무의 출근 명령을 복사하고 세션이 연�
 
   await dialog.getByRole('button', { name: '출근시키기' }).click()
   await expect(dialog).toContainText('출근 기다리는 중')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('ilgaemi start T01')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('ilgaemi start T01 --project demo')
 
   const result = await replayStep(scenario, 0, { baseUrl: daemon.baseUrl, token: daemon.token, projectRoot: daemon.projectRoot })
   expect(result.status).toBe(200)
