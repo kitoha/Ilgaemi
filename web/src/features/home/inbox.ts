@@ -1,11 +1,10 @@
 import type { components } from '../../api/schema'
+import { statusNames, type Tone } from '../../ui/taskStatus'
 import { formatDuration } from '../sessions/format'
 
 export type InboxTask = components['schemas']['TaskSummary']
 export type InboxReport = components['schemas']['InboxResponse']
 export type ProjectSummary = components['schemas']['ProjectSummary']
-
-export type Tone = 'question' | 'blocked' | 'review' | 'warn' | 'done' | 'neutral'
 
 export function readInbox(data: unknown): InboxTask[] {
   const items = (data as Partial<InboxReport> | null | undefined)?.items
@@ -22,21 +21,11 @@ export function oldestFirst(tasks: readonly InboxTask[]): InboxTask[] {
   return [...tasks].sort((left, right) => (left.waitingSince ?? 0) - (right.waitingSince ?? 0))
 }
 
-export const stateTones: Record<string, Tone> = {
-  '질문 있음': 'question',
-  '막힘': 'blocked',
-  '리뷰 대기': 'review',
-}
-
-export function stateTone(state: string): Tone {
-  return stateTones[state] ?? 'neutral'
-}
-
 const gradeBadges: Record<string, { label: string; tone: Tone }> = {
-  verified: { label: '검증됨', tone: 'done' },
+  verified: { label: '검사 통과', tone: 'done' },
   insufficient: { label: '근거 부족', tone: 'warn' },
-  failed: { label: '검증 실패', tone: 'blocked' },
-  none: { label: '검증 없음', tone: 'neutral' },
+  failed: { label: '검사 실패', tone: 'blocked' },
+  none: { label: '검사 전', tone: 'neutral' },
 }
 
 export function gradeBadge(task: InboxTask): { label: string; tone: Tone } | null {
@@ -49,7 +38,7 @@ export function gradeBadge(task: InboxTask): { label: string; tone: Tone } | nul
 const fallbackReasons: Record<string, string> = {
   '질문 있음': '개미가 답을 기다려요.',
   '막힘': '개미가 막혀서 멈췄어요.',
-  '리뷰 대기': '검토를 기다려요.',
+  '리뷰 대기': '판정을 기다려요.',
 }
 
 export function reasonLine(task: InboxTask): string {
@@ -69,13 +58,17 @@ export function taskPath(task: Pick<InboxTask, 'projectId' | 'id'>): string {
   return `/projects/${encodeURIComponent(task.projectId)}/tasks/${encodeURIComponent(task.id)}`
 }
 
-const countOrder = ['질문 있음', '막힘', '리뷰 대기', '진행 중'] as const
-
 export function projectCountLine(project: ProjectSummary): string {
-  return countOrder
-    .map((state) => [state, project.counts[state] ?? 0] as const)
-    .filter(([, count]) => count > 0)
-    .map(([state, count]) => `${state.replace(' 있음', '')} ${count}`)
+  const count = (state: string) => project.counts[state] ?? 0
+  const entries: [string, number][] = [
+    [statusNames.progress, count('진행 중') + count('막힘')],
+    [statusNames.review, count('리뷰 대기')],
+    ['질문', count('질문 있음')],
+    ['막힘', count('막힘')],
+  ]
+  return entries
+    .filter(([, total]) => total > 0)
+    .map(([name, total]) => `${name} ${total}`)
     .join(' · ')
 }
 

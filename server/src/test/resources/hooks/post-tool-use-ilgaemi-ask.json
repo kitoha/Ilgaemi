@@ -1,0 +1,25 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
+  "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "ilgaemi ask \"어느 쪽으로 할까요?\" --option \"A\" --option \"B\"",
+    "description": "Ask the director"
+  },
+  "tool_response": {
+    "stdout": "T10: 질문 있음",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_01IlgaemiAsk",
+  "duration_ms": 12
+}

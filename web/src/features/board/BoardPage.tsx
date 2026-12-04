@@ -92,7 +92,7 @@ export function BoardPage() {
         <h1 className={styles.title}>업무</h1>
         {notFound ? (
           <ErrorState title="이 프로젝트를 찾을 수 없어요" message="등록된 프로젝트인지 설정 파일을 확인해 주세요.">
-            <Link to="/">오늘 볼 것으로 돌아가기</Link>
+            <Link to="/">홈으로 돌아가기</Link>
           </ErrorState>
         ) : (
           <ErrorState title="업무를 불러오지 못했어요" message={describeError(board.error)} onRetry={() => void board.refetch()} />

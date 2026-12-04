@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { mostSpecificStatus } from '../../ui/taskStatus'
 import { formatDuration, shortSessionId } from '../sessions/format'
 import type { SessionSummary } from '../sessions/types'
 import type { TaskDetail } from '../board/columns'
@@ -41,7 +42,7 @@ export function InfoPanel({ detail, session, now }: { detail: TaskDetail; sessio
             <span className={styles.chips}>
               {task.deps.map((dep) => (
                 <Link key={dep.id} to={taskLink(task.projectId, dep.id)} className={styles.depChip}>
-                  {dep.id} <span data-done={dep.state === '완료'}>{dep.state ?? '알 수 없음'}</span>
+                  {dep.id} <span data-done={dep.state === '완료'}>{dep.state == null ? '알 수 없음' : mostSpecificStatus(dep.state).label}</span>
                 </Link>
               ))}
             </span>
