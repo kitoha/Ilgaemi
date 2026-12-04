@@ -24,8 +24,8 @@ class InstallHooksEndpointTest {
     private val mapper = JsonMapper.builder().build()
     private val httpClient = HttpClient.newHttpClient()
 
-    private fun post(): HttpResponse<String> = httpClient.send(
-        HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/admin/install-hooks"))
+    private fun post(action: String = "install-hooks"): HttpResponse<String> = httpClient.send(
+        HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/admin/$action"))
             .asDirector(port, ilgaemiHome)
             .POST(HttpRequest.BodyPublishers.noBody())
             .build(),
@@ -56,6 +56,32 @@ class InstallHooksEndpointTest {
 
         assertThat(response.statusCode()).isEqualTo(409)
         assertThat(mapper.readTree(response.body())["type"].asString()).isEqualTo("/problems/settings-unreadable")
+        assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
+    }
+
+    @Test
+    fun `uninstalling takes out only the ilgaemi hooks and reports what changed`() {
+        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        post()
+
+        val response = post("uninstall-hooks")
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        val body = mapper.readTree(response.body())
+        assertThat(body["settingsPath"].asString()).isEqualTo(settingsFile.toString())
+        assertThat(body["backupPath"].asString()).startsWith("$settingsFile.ilgaemi-backup-")
+        assertThat(body["removed"].toString()).contains("\"Stop\"", "\"SessionStart\"")
+        assertThat(mapper.readTree(Files.readString(settingsFile)))
+            .isEqualTo(mapper.readTree("""{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}"""))
+    }
+
+    @Test
+    fun `uninstalling leaves an unreadable settings file alone`() {
+        Files.writeString(settingsFile, "{ broken")
+
+        val response = post("uninstall-hooks")
+
+        assertThat(response.statusCode()).isEqualTo(409)
         assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
     }
 

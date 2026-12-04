@@ -68,7 +68,32 @@ SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 - The vault is the source of truth. SQLite only holds events and caches that can be rebuilt from it.
 - Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. Ilgaemi's own data lives in `~/.ilgaemi/`.
 
-## Requirements
+## Install (macOS)
+
+One command downloads a bundle with its own Java runtime, puts `ilgaemi` on your `PATH`, starts the daemon at every login and opens the first-run screen. You need only Git and Claude Code.
+
+```bash
+curl -fsSL https://github.com/kitoha/Ilgaemi/releases/latest/download/install.sh | bash
+```
+
+No release is published yet, so the command above does not work today. Until then, build the bundle yourself and install it from disk (building needs a full JDK 25, Node.js and pnpm).
+
+```bash
+scripts/package.sh
+ILGAEMI_DOWNLOAD_URL="file://$PWD/build/dist" bash build/dist/install.sh
+```
+
+The program lives in `~/.ilgaemi/app` and the command is linked at `~/.local/bin/ilgaemi`. Running the installer again replaces the program with the newer one.
+
+To remove it:
+
+```bash
+ilgaemi uninstall
+```
+
+This removes Ilgaemi's hooks from `~/.claude/settings.json` (your other hooks stay, and a backup is written first), the login start and the program. Your task documents, and the settings and records in `~/.ilgaemi/`, are kept.
+
+## Requirements to run from source
 
 - macOS or Linux
 - Java 25
@@ -78,7 +103,7 @@ SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 
 ## Getting Started
 
-Ilgaemi is in early development and runs from source.
+Ilgaemi is in early development. These steps run it from source.
 
 1. Build the daemon. The web app is built into the same jar.
 
@@ -189,7 +214,7 @@ ilgaemi/
   server/    Kotlin + Spring Boot daemon (module boundaries checked by Spring Modulith)
   web/       React + TypeScript screen, served by the daemon
   cli/       ilgaemi shell script for ants and the director
-  scripts/   demo.sh
+  scripts/   demo.sh, package.sh (bundle with a Java runtime), install.sh
   docs/      demo recordings
 ```
 

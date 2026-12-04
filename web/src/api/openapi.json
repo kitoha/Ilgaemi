@@ -689,6 +689,24 @@
         "required" : [ "same" ],
         "type" : "object"
       },
+      "UninstallHooksResponse" : {
+        "properties" : {
+          "backupPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "removed", "settingsPath" ],
+        "type" : "object"
+      },
       "VerificationView" : {
         "properties" : {
           "exitCode" : {
@@ -771,6 +789,24 @@
           }
         },
         "tags" : [ "rebuild-controller" ]
+      }
+    },
+    "/api/admin/uninstall-hooks" : {
+      "post" : {
+        "operationId" : "uninstallHooks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UninstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
       }
     },
     "/api/ant/tasks/{id}/ask" : {

@@ -21,6 +21,12 @@ data class HookInstallResult(
     val updated: List<String>,
 )
 
+data class HookRemovalResult(
+    val settingsPath: Path,
+    val backupPath: Path?,
+    val removed: List<String>,
+)
+
 data class HookInstallStatus(
     val settingsPath: Path,
     val missingEvents: List<String>,
@@ -75,6 +81,33 @@ class HookSettingsInstaller(
         val backupPath = original?.let { backUp() }
         write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
         return HookInstallResult(settingsPath, backupPath, added, updated)
+    }
+
+    fun uninstall(): HookRemovalResult {
+        val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
+        val root = parseRoot(original)
+        val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
+        val removed = hooks.propertyNames().toList().filter { event -> removeOwnHooks(hooks, event) }
+        if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
+        if (hooks.isEmpty) root.remove("hooks")
+        val backupPath = backUp()
+        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+        return HookRemovalResult(settingsPath, backupPath, removed)
+    }
+
+    private fun removeOwnHooks(hooks: ObjectNode, event: String): Boolean {
+        val groups = hooks.get(event) as? ArrayNode ?: return false
+        var removedAny = false
+        for (groupIndex in groups.size() - 1 downTo 0) {
+            val entries = groups.get(groupIndex).get("hooks") as? ArrayNode ?: continue
+            val own = (entries.size() - 1 downTo 0).filter { (entries.get(it) as? ObjectNode)?.isIlgaemiHook(event) == true }
+            if (own.isEmpty()) continue
+            own.forEach(entries::remove)
+            removedAny = true
+            if (entries.isEmpty) groups.remove(groupIndex)
+        }
+        if (removedAny && groups.isEmpty) hooks.remove(event)
+        return removedAny
     }
 
     private fun parseRoot(original: String?): ObjectNode {
