@@ -299,6 +299,20 @@
         "required" : [ "decisions" ],
         "type" : "object"
       },
+      "DirectionAnswersRequest" : {
+        "properties" : {
+          "building" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustKeep" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustNotDo" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "DirectionCheck" : {
         "properties" : {
           "created" : {
@@ -321,6 +335,21 @@
           }
         },
         "required" : [ "created", "date", "projectId", "reportPath", "taskId", "title" ],
+        "type" : "object"
+      },
+      "DirectionTask" : {
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "answered", "state", "taskId" ],
         "type" : "object"
       },
       "FileDiff" : {
@@ -1118,6 +1147,24 @@
         "required" : [ "same" ],
         "type" : "object"
       },
+      "UninstallHooksResponse" : {
+        "properties" : {
+          "backupPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "removed", "settingsPath" ],
+        "type" : "object"
+      },
       "VerdictCard" : {
         "properties" : {
           "approvable" : {
@@ -1345,6 +1392,24 @@
           }
         },
         "tags" : [ "rebuild-controller" ]
+      }
+    },
+    "/api/admin/uninstall-hooks" : {
+      "post" : {
+        "operationId" : "uninstallHooks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UninstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
       }
     },
     "/api/ant/start" : {
@@ -1869,6 +1934,66 @@
           }
         },
         "tags" : [ "direction-check-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-task" : {
+      "get" : {
+        "operationId" : "directionTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      },
+      "put" : {
+        "operationId" : "answerDirection",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DirectionAnswersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
       }
     },
     "/api/projects/{id}/history" : {
