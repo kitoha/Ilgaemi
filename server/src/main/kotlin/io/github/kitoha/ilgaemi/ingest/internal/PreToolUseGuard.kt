@@ -5,7 +5,9 @@ import io.github.kitoha.ilgaemi.session.SessionTaskLink
 import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import io.github.kitoha.ilgaemi.task.TaskState
+import io.github.kitoha.ilgaemi.vault.DirectionTasks
 import io.github.kitoha.ilgaemi.vault.TaskId
+import io.github.kitoha.ilgaemi.vault.VaultFolders
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -19,6 +21,8 @@ class PreToolUseGuard(
     private val activeConfig: ActiveConfig,
     private val sessionQuery: SessionQuery,
     private val taskQuery: TaskQuery,
+    private val directionTasks: DirectionTasks,
+    private val vaultFolders: VaultFolders,
 ) {
 
     fun decide(projectId: String, sessionId: String, body: String): Map<String, Any> {
@@ -28,7 +32,7 @@ class PreToolUseGuard(
         val link = sessionQuery.linkOf(sessionId) ?: return ALLOW
         val reason = secretReason(tool, input)
             ?: branchReason(tool, input, link)
-            ?: forbiddenEditReason(projectId, tool, input)
+            ?: forbiddenEditReason(projectId, link, tool, input)
             ?: waitingTaskReason(projectId, link, tool)
         return reason?.let(::deny) ?: ALLOW
     }
@@ -77,17 +81,22 @@ class PreToolUseGuard(
         rest.split(Regex("\\s+")).any { argument -> MAIN_REFSPEC.matches(argument) }
     }
 
-    private fun forbiddenEditReason(projectId: String, tool: String, input: JsonNode): String? {
+    private fun forbiddenEditReason(projectId: String, link: SessionTaskLink, tool: String, input: JsonNode): String? {
         if (tool !in EDIT_TOOLS) return null
         val target = editPaths(input).firstOrNull() ?: return null
         val project = activeConfig.projects().firstOrNull { it.name == projectId }
         val overview = project?.let { normalized(it.vault.resolve(OVERVIEW_FILE).toString()) }
-        if (overview != null && normalized(target) == overview) {
-            return "설계 개요는 고칠 수 없어요. 바꾸고 싶으면 업무 문서에 제안으로 남겨 주세요"
-        }
+        if (overview != null && normalized(target) == overview) return overviewReason(projectId, link, overview)
         val name = normalized(target)?.fileName?.toString() ?: return null
         if (isEnvFile(name)) return "`.env` 파일은 개미가 고치지 않아요. 비밀 값은 디렉터가 직접 정해요"
         return null
+    }
+
+    private fun overviewReason(projectId: String, link: SessionTaskLink, overview: Path): String? {
+        val onDirectionTask = runCatching { directionTasks.find(projectId)?.taskId == link.taskId }.getOrDefault(false)
+        if (!onDirectionTask) return "설계 개요는 고칠 수 없어요. 바꾸고 싶으면 업무 문서에 제안으로 남겨 주세요"
+        if (vaultFolders.isBlankOverview(overview)) return null
+        return "설계 개요는 빈 양식일 때 한 번만 쓸 수 있어요. 더 바꿀 것은 업무 문서에 제안으로 남겨 주세요"
     }
 
     private fun isEnvFile(name: String): Boolean =
