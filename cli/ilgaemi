@@ -9,7 +9,8 @@ usage() {
   cat <<'USAGE'
 사용법: ilgaemi <명령> [인자]
 
-  start <업무ID> [claude 인자...]      업무 worktree(.worktrees/<업무ID>)를 만들고 그 안에서 claude를 실행해요
+  start [업무ID] [claude 인자...]      업무 worktree(.worktrees/<업무ID>)를 만들고 그 안에서 claude를 실행해요
+                                        아무 폴더에서나 돼요. ID가 없으면 지금 프로젝트의 다음 할 일을 골라요
   claim [--task ID]                     착수를 선언해요
   ask "질문" [--option "선택지"]...     질문과 개미가 생각한 선택지를 보내요
   wait <기다릴 업무ID> [--task ID]      다른 업무가 끝나기를 기다린다고 선언해요
@@ -313,14 +314,211 @@ ceiling_hint() {
   printf '\nGIT_CEILING_DIRECTORIES 설정 때문에 위 폴더의 저장소를 못 찾았을 수 있어요: %s' "$GIT_CEILING_DIRECTORIES"
 }
 
+ask_daemon_for_target() {
+  local port_file="$home_dir/port" port token=""
+  [ -r "$port_file" ] || return 2
+  port="$(tr -d '[:space:]' < "$port_file")"
+  case "$port" in
+    '' | *[!0-9]*) return 2 ;;
+  esac
+  [ -r "$home_dir/hook-token" ] && token="$(tr -d '[:space:]' < "$home_dir/hook-token")"
+
+  local response status
+  response="$(
+    printf 'Authorization: Bearer %s\n' "$token" |
+      curl --disable --noproxy '*' --silent --show-error --fail-with-body --max-time 30 \
+        --header @- --request POST \
+        --data-urlencode "cwd=$1" --data-urlencode "repository=$2" \
+        --data-urlencode "task=$3" --data-urlencode "project=$4" \
+        "http://$host:$port/api/ant/start" 2>&1
+  )"
+  status=$?
+  case "$status" in
+    0) printf '%s\n' "$response" ;;
+    7 | 28 | 52 | 56) return 2 ;;
+    *)
+      local detail
+      detail="$(printf '%s' "$response" | sed -n 's/.*"detail":"\([^"]*\)".*/\1/p')"
+      printf '%s\n' "${detail:-$response}" >&2
+      return 1
+      ;;
+  esac
+}
+
+config_projects() {
+  [ -r "$home_dir/config.yml" ] || return 0
+  awk -v apostrophe="'" '
+    function value(raw) {
+      sub(/^[ \t]+/, "", raw)
+      if (substr(raw, 1, 1) == "\"") {
+        raw = substr(raw, 2)
+        sub(/"[ \t]*(#.*)?$/, "", raw)
+        gsub(/\\"/, "\"", raw)
+        gsub(/\\\\/, "\\", raw)
+      } else if (substr(raw, 1, 1) == apostrophe) {
+        raw = substr(raw, 2)
+        sub(apostrophe "[ \t]*(#.*)?$", "", raw)
+        gsub(apostrophe apostrophe, apostrophe, raw)
+      } else {
+        sub(/[ \t]+#.*$/, "", raw)
+        sub(/[ \t]+$/, "", raw)
+      }
+      return raw
+    }
+    function flush() {
+      if (name != "" && root != "") print name "\t" root "\t" vault
+      name = ""; root = ""; vault = ""
+    }
+    { sub(/\r$/, "") }
+    /^[ \t]*(#.*)?$/ { next }
+    {
+      indent = match($0, /[^ ]/) - 1
+      text = substr($0, indent + 1)
+    }
+    inside && (indent < list || (indent == list && text !~ /^-/)) { flush(); inside = 0 }
+    !inside && text ~ /^projects:[ \t]*(#.*)?$/ { inside = 1; list = indent; column = -1; next }
+    !inside { next }
+    text ~ /^-([ \t]|$)/ && (column < 0 || indent < column) {
+      flush()
+      match(text, /^-[ \t]*/)
+      column = indent + RLENGTH
+      text = substr(text, RLENGTH + 1)
+      indent = column
+    }
+    indent == column && match(text, /^(name|root|vault):/) {
+      key = substr(text, 1, RLENGTH - 1)
+      found = value(substr(text, RLENGTH + 1))
+      if (key == "name") name = found
+      if (key == "root") root = found
+      if (key == "vault") vault = found
+    }
+    END { flush() }
+  ' "$home_dir/config.yml"
+}
+
+expand_home() {
+  case "$1" in
+    "~") printf '%s' "$HOME" ;;
+    "~/"*) printf '%s/%s' "$HOME" "${1#??}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+vault_has_task() {
+  local tasks="$1/업무"
+  [ -d "$tasks" ] || return 1
+  find "$tasks/" -name '.*' -prune -o -type f -name '*.md' -exec awk -v wanted="$2" '
+    FNR == 1 { open = ($0 ~ /^---\r?$/); next }
+    open && /^---\r?$/ { open = 0 }
+    open && /^id[ \t]*:/ {
+      sub(/^id[ \t]*:[ \t]*/, "")
+      sub(/[ \t\r]*(#.*)?$/, "")
+      gsub(/["\047]/, "")
+      if ($0 == wanted) print FILENAME
+    }
+  ' {} + 2>/dev/null | grep -q .
+}
+
+resolve_target_from_config() {
+  local cwd="$1" repository="$2" task="$3" project="$4"
+  local entries
+  entries="$(config_projects)"
+  if [ -z "$entries" ]; then
+    [ -n "$task" ] && [ -z "$project" ] || server_down
+    printf '%s\n\n\n' "$task"
+    return 0
+  fi
+
+  local name root vault real folder here="" here_cwd="" here_repository="" cwd_length=0 repository_length=0
+  local chosen="" chosen_root="" matches=""
+  while IFS=$'\t' read -r name root vault; do
+    root="$(expand_home "$root")"
+    real="$(cd "$root" 2>/dev/null && pwd -P)" || continue
+    for folder in cwd repository; do
+      case "${!folder}/" in
+        "$real"/*)
+          if [ "$folder" = cwd ] && [ "${#real}" -gt "$cwd_length" ]; then
+            here_cwd="$name"; cwd_length="${#real}"
+          elif [ "$folder" = repository ] && [ "${#real}" -gt "$repository_length" ]; then
+            here_repository="$name"; repository_length="${#real}"
+          fi
+          ;;
+      esac
+    done
+  done <<< "$entries"
+  here="${here_cwd:-$here_repository}"
+
+  [ -n "$task" ] || fail "일개미 서버가 꺼져 있어 다음 할 일을 고를 수 없어요. ilgaemi start <업무ID>로 알려 주세요."
+  local wanted="${project:-$here}"
+  while IFS=$'\t' read -r name root vault; do
+    root="$(expand_home "$root")"
+    vault="$(expand_home "$vault")"
+    if [ -n "$wanted" ]; then
+      [ "$name" = "$wanted" ] || continue
+      if [ -n "$project" ] && ! vault_has_task "$vault" "$task"; then
+        fail "프로젝트 $name 에 업무 $task 가 없어요"
+      fi
+    else
+      vault_has_task "$vault" "$task" || continue
+    fi
+    chosen="$name"
+    chosen_root="$root"
+    matches="${matches:+$matches, }$name"
+  done <<< "$entries"
+
+  if [ -z "$chosen" ]; then
+    [ -z "$project" ] || fail "등록되지 않은 프로젝트예요: '$project'"
+    fail "업무 $task 가 있는 등록된 프로젝트를 찾지 못했어요"
+  fi
+  [ "$matches" = "$chosen" ] ||
+    fail "업무 $task 가 여러 프로젝트에 있어요 ($matches). ilgaemi start $task --project 이름으로 골라 주세요"
+  [ "$chosen" != "$here" ] || chosen_root=""
+  printf '%s\n%s\n%s\n' "$task" "$chosen" "$chosen_root"
+}
+
 start_task() {
-  [ $# -ge 1 ] || fail "업무 ID가 필요해요: ilgaemi start T23"
-  local task="$1"
-  shift
-  require_task_id "$task"
+  local task="" project=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --project) [ $# -ge 2 ] || fail "--project 뒤에 프로젝트 이름이 필요해요"; project="$2"; shift 2 ;;
+      -*) break ;;
+      *)
+        [ -z "$task" ] || break
+        require_task_id "$1"
+        task="$1"
+        shift
+        ;;
+    esac
+  done
   command -v claude >/dev/null 2>&1 || fail "claude 명령을 찾을 수 없어요."
   clear_repository_variables
-  local git_error repository
+
+  local cwd repository
+  cwd="$(pwd -P)"
+  repository="$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+
+  local target status
+  target="$(ask_daemon_for_target "$cwd" "$repository" "$task" "$project")"
+  status=$?
+  if [ "$status" -eq 2 ]; then
+    target="$(resolve_target_from_config "$cwd" "$repository" "$task" "$project")" || exit 1
+    [ ! -r "$home_dir/config.yml" ] ||
+      echo "경고: 일개미 서버가 꺼져 있어요. 서버를 켜기 전에는 기록이 남지 않아요." >&2
+  elif [ "$status" -ne 0 ]; then
+    exit 1
+  fi
+
+  local chosen_task="" chosen_project="" move_to=""
+  { read -r chosen_task; IFS= read -r chosen_project; IFS= read -r move_to; } <<< "$target"
+  require_task_id "$chosen_task"
+  [ -n "$task" ] || echo "다음 할 일 $chosen_task 로 출근해요." >&2
+  task="$chosen_task"
+  if [ -n "$move_to" ]; then
+    cd "$move_to" || fail "프로젝트 폴더로 이동할 수 없어요: $move_to"
+    echo "$chosen_project 프로젝트에서 시작해요: $move_to" >&2
+  fi
+
+  local git_error
   if git_error="$(git rev-parse --git-dir 2>&1 >/dev/null)"; then
     enter_task_worktree "$task"
   elif repository="$(folder_with_git_entry)"; then

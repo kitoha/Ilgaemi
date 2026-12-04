@@ -4,6 +4,7 @@ import { isApiError } from '../../api/client'
 import { useInbox, useProjects, useSessions, useSetup } from '../../api/queries'
 import { ErrorState } from '../../ui/ErrorState'
 import { ActivityStream } from '../activity/ActivityStream'
+import { NewTaskButton } from '../newTask/NewTaskButton'
 import { readSessions } from '../sessions/grouping'
 import { useNow } from '../sessions/useNow'
 import { isSetupComplete, readSetup } from '../setup/steps'
@@ -89,12 +90,17 @@ export function HomePage() {
   return (
     <section aria-busy={loading}>
       <header className={styles.header}>
-        <h1 className={styles.title}>홈</h1>
-        <p className={styles.summary}>
-          {loading
-            ? '불러오는 중이에요.'
-            : `확인할 일 ${tasks.length}건 · ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
-        </p>
+        <div>
+          <h1 className={styles.title}>홈</h1>
+          <p className={styles.summary}>
+            {loading
+              ? '불러오는 중이에요.'
+              : `확인할 일 ${tasks.length}건 · ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
+          </p>
+        </div>
+        <div className={styles.headerActions}>
+          <NewTaskButton />
+        </div>
       </header>
 
       <section className={styles.group} aria-labelledby="home-inbox">
