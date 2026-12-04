@@ -4,13 +4,16 @@ import io.github.kitoha.ilgaemi.shared.config.ActiveConfig
 import io.github.kitoha.ilgaemi.vault.CasResult
 import io.github.kitoha.ilgaemi.vault.StoredTaskDocument
 import io.github.kitoha.ilgaemi.vault.TaskDocument
+import io.github.kitoha.ilgaemi.vault.TaskDocumentChanged
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.TaskDocuments
+import io.github.kitoha.ilgaemi.vault.TaskDraft
 import io.github.kitoha.ilgaemi.vault.TaskId
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultScan
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Component
 import java.nio.ByteBuffer
@@ -28,6 +31,7 @@ class VaultTaskDocuments(
     private val writtenHashes: WrittenHashes,
     private val cache: TaskCache,
     private val index: TaskPathIndex,
+    private val events: ApplicationEventPublisher,
 ) : TaskDocuments {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -39,6 +43,67 @@ class VaultTaskDocuments(
     }
 
     override fun read(projectId: String, id: TaskId): StoredTaskDocument? = locate(projectId, id)?.toStored()
+
+    override fun create(projectId: String, draft: TaskDraft): StoredTaskDocument {
+        val root = vaultRoot(projectId)
+        val created = locks.withLock(projectId) { write(projectId, root, draft) }
+        events.publishEvent(
+            TaskDocumentChanged(
+                projectId = projectId,
+                taskId = created.document.id,
+                docPath = created.docPath,
+                previousState = null,
+                state = created.document.state,
+                suspectedOverwrite = false,
+            ),
+        )
+        return created
+    }
+
+    private fun write(projectId: String, root: Path, draft: TaskDraft): StoredTaskDocument {
+        val tasksDir = tasksDirectory(projectId, root)
+        val id = NextTaskId.after(scanner.scan(root), scanner.taskFiles(root))
+        val document = TaskDocument(id = id, state = draft.state, role = draft.role, deps = draft.deps, body = draft.body)
+        val bytes = FrontmatterCodec.encode(document).toByteArray(Charsets.UTF_8)
+        val hash = ContentHash.of(bytes)
+        val fileName = TaskFileName.of(id, document.title)
+        val target = tasksDir.resolve(fileName)
+        val temp = tasksDir.resolve(".$fileName$TEMP_SUFFIX")
+        try {
+            writeDurably(temp, bytes)
+            writtenHashes.record(target, hash)
+            Files.move(temp, target)
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+        val docPath = "${VaultScanner.TASKS_DIR}/$fileName"
+        index.put(projectId, id, target)
+        refreshCache(projectId, document, docPath, hash, target)
+        return StoredTaskDocument(document, hash, docPath)
+    }
+
+    private fun tasksDirectory(projectId: String, root: Path): Path {
+        val realRoot = root.toRealPath()
+        val tasksDir = realRoot.resolve(VaultScanner.TASKS_DIR)
+        if (!Files.exists(tasksDir)) Files.createDirectory(tasksDir)
+        if (!Files.isDirectory(tasksDir) || !tasksDir.toRealPath().startsWith(realRoot)) {
+            throw VaultUnavailableException(projectId, tasksDir)
+        }
+        return tasksDir
+    }
+
+    private fun writeDurably(file: Path, bytes: ByteArray) {
+        FileChannel.open(
+            file,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.TRUNCATE_EXISTING,
+            StandardOpenOption.WRITE,
+        ).use { channel ->
+            val buffer = ByteBuffer.wrap(bytes)
+            while (buffer.hasRemaining()) channel.write(buffer)
+            channel.force(true)
+        }
+    }
 
     override fun update(
         projectId: String,
@@ -68,16 +133,7 @@ class VaultTaskDocuments(
     private fun replace(target: Path, expectedHash: String, bytes: ByteArray, newHash: String): String? {
         val temp = target.resolveSibling(".${target.fileName}$TEMP_SUFFIX")
         try {
-            FileChannel.open(
-                temp,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE,
-            ).use { channel ->
-                val buffer = ByteBuffer.wrap(bytes)
-                while (buffer.hasRemaining()) channel.write(buffer)
-                channel.force(true)
-            }
+            writeDurably(temp, bytes)
             Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target))
 
             val hashBeforeMove = ContentHash.of(Files.readAllBytes(target))

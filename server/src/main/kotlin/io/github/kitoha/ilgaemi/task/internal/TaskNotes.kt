@@ -12,6 +12,9 @@ object TaskNotes {
     const val ANSWER_HEADING = "## 답변"
     const val REJECT_HEADING = "## 반려"
 
+    private const val PROBLEM_HEADING = "## 문제"
+    private const val CRITERIA_HEADING = "## 완료 기준"
+    private val FENCE_LINE = Regex("^\\s*(```|~~~)")
     private val NUMBERED_ITEM = Regex("^\\s*\\d+[.)]\\s+(.*)$")
     private val HEADING_LIKE = Regex("^(\\s*)(\\\\*)(#)")
     private val ESCAPED_HEADING = Regex("^(\\s*)\\\\(\\\\*#)")
@@ -26,6 +29,29 @@ object TaskNotes {
         is TaskEvent.Answer -> document.withSection(ANSWER_HEADING, paragraph(event.text))
         is TaskEvent.Reject -> document.withSection(REJECT_HEADING, rejectLines(event))
         else -> document
+    }
+
+    fun newBody(title: String, description: String?): String {
+        val problem = description?.trim()?.takeIf { it.isNotEmpty() }?.let(::contained).orEmpty()
+        return (listOf("", "# $title", "", PROBLEM_HEADING) + problem + listOf("", CRITERIA_HEADING))
+            .joinToString("\n", postfix = "\n")
+    }
+
+    private fun contained(text: String): List<String> {
+        var openFence: String? = null
+        val lines = text.lines().map { raw ->
+            val line = raw.trimEnd()
+            val fence = FENCE_LINE.find(line)?.groupValues?.get(1)
+            when {
+                fence != null -> {
+                    openFence = if (openFence == null) fence else null
+                    line
+                }
+                openFence != null -> line
+                else -> line.replace(HEADING_LIKE, "$1\\\\$2$3")
+            }
+        }
+        return lines + listOfNotNull(openFence)
     }
 
     fun question(body: String): Question? {
