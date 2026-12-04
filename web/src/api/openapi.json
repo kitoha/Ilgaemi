@@ -187,6 +187,35 @@
         "required" : [ "decisions" ],
         "type" : "object"
       },
+      "DirectionAnswersRequest" : {
+        "properties" : {
+          "building" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustKeep" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustNotDo" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "DirectionTask" : {
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "answered", "state", "taskId" ],
+        "type" : "object"
+      },
       "FileDiff" : {
         "properties" : {
           "path" : {
@@ -1454,6 +1483,66 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RegisteredProject"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-task" : {
+      "get" : {
+        "operationId" : "directionTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      },
+      "put" : {
+        "operationId" : "answerDirection",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DirectionAnswersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
                 }
               }
             },

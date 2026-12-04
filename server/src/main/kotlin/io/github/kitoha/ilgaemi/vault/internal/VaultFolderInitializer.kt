@@ -15,13 +15,18 @@ class VaultFolderInitializer : VaultFolders {
         val isEmpty = Files.list(vault).use { entries -> entries.allMatch { it.name.startsWith(".") } }
         if (!isEmpty) return false
         FOLDERS.forEach { Files.createDirectories(vault.resolve(it)) }
-        ClassPathResource(OVERVIEW_TEMPLATE).inputStream.use { Files.copy(it, vault.resolve(OVERVIEW_FILE)) }
+        listOf(OVERVIEW_FILE, DIRECTION_TASK_FILE).forEach { copyTemplate(it, vault.resolve(it)) }
         return true
+    }
+
+    private fun copyTemplate(name: String, target: Path) {
+        ClassPathResource("$TEMPLATES/$name").inputStream.use { Files.copy(it, target) }
     }
 
     private companion object {
         const val OVERVIEW_FILE = "00_개요.md"
-        const val OVERVIEW_TEMPLATE = "vault-template/$OVERVIEW_FILE"
+        const val TEMPLATES = "vault-template"
+        const val DIRECTION_TASK_FILE = "${VaultScanner.TASKS_DIR}/T01-방향-문서-초안.md"
         val FOLDERS = listOf("설계", VaultScanner.TASKS_DIR, "일지", "회의")
     }
 }
