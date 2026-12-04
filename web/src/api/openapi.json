@@ -61,6 +61,30 @@
         "required" : [ "commit" ],
         "type" : "object"
       },
+      "Bundle" : {
+        "properties" : {
+          "chosen" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "installed" : {
+            "type" : "boolean"
+          },
+          "missingEvents" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "chosen", "id", "installed", "missingEvents", "required" ],
+        "type" : "object"
+      },
       "ChangedFile" : {
         "properties" : {
           "added" : {
@@ -198,6 +222,12 @@
       },
       "Hooks" : {
         "properties" : {
+          "bundles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Bundle"
+            },
+            "type" : "array"
+          },
           "error" : {
             "type" : [ "string", "null" ]
           },
@@ -214,7 +244,43 @@
             "type" : "string"
           }
         },
-        "required" : [ "installed", "missingEvents", "settingsPath" ],
+        "required" : [ "bundles", "installed", "missingEvents", "settingsPath" ],
+        "type" : "object"
+      },
+      "HooksPreviewResponse" : {
+        "properties" : {
+          "added" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "addition" : {
+            "type" : "string"
+          },
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          },
+          "updated" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "added", "addition", "bundles", "removed", "settingsPath", "updated" ],
         "type" : "object"
       },
       "InboxResponse" : {
@@ -248,6 +314,17 @@
         "required" : [ "attention", "counts", "items", "projectErrors" ],
         "type" : "object"
       },
+      "InstallHooksRequest" : {
+        "properties" : {
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "InstallHooksResponse" : {
         "properties" : {
           "added" : {
@@ -259,6 +336,18 @@
           "backupPath" : {
             "type" : [ "string", "null" ]
           },
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "settingsPath" : {
             "type" : "string"
           },
@@ -269,7 +358,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "added", "settingsPath", "updated" ],
+        "required" : [ "added", "bundles", "removed", "settingsPath", "updated" ],
         "type" : "object"
       },
       "OpenUrlResponse" : {
@@ -921,12 +1010,48 @@
     "/api/admin/install-hooks" : {
       "post" : {
         "operationId" : "installHooks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstallHooksRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/InstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/admin/install-hooks/preview" : {
+      "post" : {
+        "operationId" : "previewHooks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstallHooksRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HooksPreviewResponse"
                 }
               }
             },

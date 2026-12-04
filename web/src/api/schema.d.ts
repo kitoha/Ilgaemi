@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/install-hooks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewHooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rebuild": {
         parameters: {
             query?: never;
@@ -462,6 +478,13 @@ export interface components {
             commit: string;
             ref?: string | null;
         };
+        Bundle: {
+            chosen: boolean;
+            id: string;
+            installed: boolean;
+            missingEvents: string[];
+            required: boolean;
+        };
         ChangedFile: {
             /** Format: int32 */
             added?: number | null;
@@ -506,10 +529,19 @@ export interface components {
             type: string;
         };
         Hooks: {
+            bundles: components["schemas"]["Bundle"][];
             error?: string | null;
             installed: boolean;
             missingEvents: string[];
             settingsPath: string;
+        };
+        HooksPreviewResponse: {
+            added: string[];
+            addition: string;
+            bundles: string[];
+            removed: string[];
+            settingsPath: string;
+            updated: string[];
         };
         InboxResponse: {
             attention: components["schemas"]["AttentionItem"][];
@@ -519,9 +551,14 @@ export interface components {
             items: components["schemas"]["TaskSummary"][];
             projectErrors: components["schemas"]["ProjectError"][];
         };
+        InstallHooksRequest: {
+            bundles?: string[] | null;
+        };
         InstallHooksResponse: {
             added: string[];
             backupPath?: string | null;
+            bundles: string[];
+            removed: string[];
             settingsPath: string;
             updated: string[];
         };
@@ -743,7 +780,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -752,6 +793,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InstallHooksResponse"];
+                };
+            };
+        };
+    };
+    previewHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HooksPreviewResponse"];
                 };
             };
         };

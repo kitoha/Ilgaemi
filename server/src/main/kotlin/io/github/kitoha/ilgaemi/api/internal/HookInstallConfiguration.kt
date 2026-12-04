@@ -19,5 +19,12 @@ class HookInstallConfiguration {
         clock: Clock,
         objectMapper: ObjectMapper,
         @Value("\${ilgaemi.claude-settings:\${user.home}/.claude/settings.json}") settingsPath: Path,
-    ): HookSettingsInstaller = HookSettingsInstaller(settingsPath, properties.port, hookToken.value(), clock, objectMapper)
+    ): HookSettingsInstaller = HookSettingsInstaller(
+        settingsPath = settingsPath,
+        port = properties.port,
+        token = hookToken.value(),
+        clock = clock,
+        mapper = objectMapper,
+        choice = HookBundleChoice(properties.home.resolve("hook-bundles")),
+    )
 }

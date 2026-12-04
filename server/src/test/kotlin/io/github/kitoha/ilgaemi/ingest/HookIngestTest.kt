@@ -192,10 +192,22 @@ class HookIngestTest {
         val missing = scratch.resolve("does-not-exist")
         val lookalike = Files.createDirectories(scratch.resolve("project-lookalike"))
 
+        val events = mapOf(
+            "SessionStart" to "session-start",
+            "UserPromptSubmit" to "user-prompt-submit",
+            "PreToolUse" to "pre-tool-use-bash",
+            "PostToolUse" to "post-tool-use-bash",
+            "Stop" to "stop",
+            "SubagentStop" to "subagent-stop",
+            "SessionEnd" to "session-end",
+        )
+
         listOf(outside, missing, lookalike).forEach { cwd ->
-            val response = postHook("SessionStart", fixtureBody("session-start", cwd = cwd))
-            assertThat(response.statusCode()).isEqualTo(200)
-            assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+            events.forEach { (event, fixture) ->
+                val response = postHook(event, fixtureBody(fixture, cwd = cwd))
+                assertThat(response.statusCode()).isEqualTo(200)
+                assertThat(objectMapper.readTree(response.body())).isEqualTo(objectMapper.readTree("{}"))
+            }
         }
         assertThat(storedPayloads()).isEmpty()
     }
