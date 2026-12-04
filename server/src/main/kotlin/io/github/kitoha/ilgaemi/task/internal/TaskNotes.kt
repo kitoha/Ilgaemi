@@ -4,13 +4,15 @@ import io.github.kitoha.ilgaemi.task.Question
 import io.github.kitoha.ilgaemi.task.RejectCategory
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.vault.TaskDocument
+import io.github.kitoha.ilgaemi.vault.TaskSections
+import java.time.LocalDate
 
 object TaskNotes {
 
     const val QUESTION_HEADING = "## 의견 · 질문 있음"
     const val WAITING_HEADING = "## 의견 · 선행 대기"
     const val ANSWER_HEADING = "## 답변"
-    const val REJECT_HEADING = "## 반려"
+    const val VERDICT_HEADING = TaskSections.VERDICT
 
     private const val PROBLEM_HEADING = "## 문제"
     private const val CRITERIA_HEADING = "## 완료 기준"
@@ -21,13 +23,13 @@ object TaskNotes {
     private val NUMBER_LIKE = Regex("^(\\s*\\d+)(\\\\*)([.)])")
     private val ESCAPED_NUMBER = Regex("^(\\s*\\d+)\\\\(\\\\*[.)])")
 
-    fun annotate(document: TaskDocument, event: TaskEvent): TaskDocument = when (event) {
+    fun annotate(document: TaskDocument, event: TaskEvent, today: LocalDate): TaskDocument = when (event) {
         is TaskEvent.Ask -> document.withSection(QUESTION_HEADING, questionLines(event))
         is TaskEvent.Wait -> document
             .copy(deps = if (event.on in document.deps) document.deps else document.deps + event.on)
             .withSection(WAITING_HEADING, listOf("${event.on} 완료를 기다려요"))
         is TaskEvent.Answer -> document.withSection(ANSWER_HEADING, paragraph(event.text))
-        is TaskEvent.Reject -> document.withSection(REJECT_HEADING, rejectLines(event))
+        is TaskEvent.Reject -> document.withEntry(VERDICT_HEADING, verdictEntry(event, today))
         else -> document
     }
 
@@ -72,12 +74,18 @@ object TaskNotes {
         return if (numbered.isEmpty()) paragraph(event.reason) else paragraph(event.reason) + "" + numbered
     }
 
-    private fun rejectLines(event: TaskEvent.Reject): List<String> {
+    private fun verdictEntry(event: TaskEvent.Reject, today: LocalDate): List<String> {
         val category = event.category?.let { "분류: ${categoryLabel(it)}" }
-        return paragraph(event.reason) + listOfNotNull(category?.let { "" }, category)
+        return listEntry("$today ${event.verdict.label}: ", event.reason, listOfNotNull(category))
     }
 
-    private fun categoryLabel(category: RejectCategory): String = when (category) {
+    fun listEntry(prefix: String, text: String, extraLines: List<String> = emptyList()): List<String> {
+        val lines = text.trim().lines().map { it.trimEnd() }
+        val continuation = lines.drop(1).map(::escape) + extraLines
+        return listOf("- $prefix${lines.first()}") + continuation.map { if (it.isEmpty()) it else "  $it" }
+    }
+
+    fun categoryLabel(category: RejectCategory): String = when (category) {
         RejectCategory.TEST_MISSING -> "테스트 부족"
         RejectCategory.CRITERIA_UNMET -> "완료 기준 미충족"
         RejectCategory.DESIGN_MISMATCH -> "설계와 다름"
@@ -99,6 +107,20 @@ object TaskNotes {
         val separator = if (trimmed.isEmpty()) "" else "$newline$newline"
         val section = (listOf(heading) + lines).joinToString(newline)
         return copy(body = trimmed + separator + section + newline)
+    }
+
+    private fun TaskDocument.withEntry(heading: String, entry: List<String>): TaskDocument {
+        val newline = if ("\r\n" in body) "\r\n" else "\n"
+        val lines = body.lines().map { it.trimEnd('\r') }
+        val start = lines.indexOfLast { it.trim() == heading }
+        if (start < 0) return withSection(heading, entry)
+        val end = (start + 1 until lines.size).firstOrNull { lines[it].startsWith("## ") || lines[it].startsWith("# ") } ?: lines.size
+        val lastFilled = (end - 1 downTo start).first { lines[it].isNotBlank() }
+        val after = lines.drop(lastFilled + 1)
+        val spacing = if (after.firstOrNull()?.isNotBlank() == true) listOf("") else emptyList()
+        val merged = lines.take(lastFilled + 1) + entry + spacing + after
+        val text = merged.joinToString(newline).trimEnd('\r', '\n') + newline
+        return copy(body = text)
     }
 
     private fun lastSection(body: String, heading: String): List<String>? {

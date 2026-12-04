@@ -6,6 +6,7 @@ import io.github.kitoha.ilgaemi.task.InvalidTransitionException
 import io.github.kitoha.ilgaemi.task.TaskDocumentConflictException
 import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
+import io.github.kitoha.ilgaemi.vault.DirectionDocumentConflictException
 import io.github.kitoha.ilgaemi.vault.TaskDocumentNotFoundException
 import io.github.kitoha.ilgaemi.vault.UnknownProjectException
 import io.github.kitoha.ilgaemi.vault.VaultUnavailableException
@@ -34,6 +35,9 @@ class TaskProblems {
 
     @ExceptionHandler
     fun conflict(exception: TaskDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
+
+    @ExceptionHandler
+    fun directionConflict(exception: DirectionDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
 
     @ExceptionHandler
     fun notFound(exception: TaskNotFoundException) = problem(HttpStatus.NOT_FOUND, "task-not-found", exception)

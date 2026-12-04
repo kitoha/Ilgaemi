@@ -340,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/redirect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["redirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/reject": {
         parameters: {
             query?: never;
@@ -350,6 +366,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/verdict-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["verdictCard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -414,6 +446,17 @@ export interface components {
             commit: string;
             ref?: string | null;
         };
+        ChangedArea: {
+            /** Format: int32 */
+            files: number;
+            path: string;
+        };
+        ChangedAreas: {
+            areas: components["schemas"]["ChangedArea"][];
+            problem?: string | null;
+            /** Format: int32 */
+            total: number;
+        };
         ChangedFile: {
             /** Format: int32 */
             added?: number | null;
@@ -471,6 +514,11 @@ export interface components {
             description?: string | null;
             role?: string | null;
             title?: string | null;
+        };
+        NextTaskDraft: {
+            description: string;
+            text: string;
+            title: string;
         };
         OpenUrlResponse: {
             /** Format: int64 */
@@ -553,6 +601,10 @@ export interface components {
             hooks: components["schemas"]["Hooks"];
             projects: components["schemas"]["Project"][];
         };
+        SolutionItem: {
+            commit?: string | null;
+            text: string;
+        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -618,6 +670,27 @@ export interface components {
             folderProblem?: string | null;
             same: boolean;
             verified?: string | null;
+        };
+        VerdictCard: {
+            approvable: boolean;
+            blockedReason?: string | null;
+            changes: components["schemas"]["ChangedAreas"];
+            confirmations: string[];
+            evidence: components["schemas"]["VerdictEvidence"];
+            next: components["schemas"]["NextTaskDraft"][];
+            review?: string[] | null;
+            solutions: components["schemas"]["SolutionItem"][];
+            task: components["schemas"]["TaskSummary"];
+        };
+        VerdictEvidence: {
+            currentTree?: string | null;
+            folderProblem?: string | null;
+            grade?: string | null;
+            gradeReason?: string | null;
+            /** Format: int32 */
+            testCount?: number | null;
+            treeSame: boolean;
+            verifiedTree?: string | null;
         };
         VerificationView: {
             /** Format: int32 */
@@ -1176,6 +1249,34 @@ export interface operations {
             };
         };
     };
+    redirect: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
+                };
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: {
@@ -1200,6 +1301,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaskDetail"];
+                };
+            };
+        };
+    };
+    verdictCard: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerdictCard"];
                 };
             };
         };
