@@ -56,7 +56,11 @@ sealed interface TaskEvent {
         override val label = "승인"
     }
 
-    data class Reject(val reason: String, val category: RejectCategory? = null) : TaskEvent {
+    data class Reject(
+        val reason: String,
+        val category: RejectCategory? = null,
+        val verdict: RejectVerdict = RejectVerdict.REVISE,
+    ) : TaskEvent {
         override val actor = Actor.DIRECTOR
         override val label = "반려"
     }
@@ -67,6 +71,11 @@ enum class Actor(val code: String) {
     DIRECTOR("director"),
     SYSTEM("system"),
     MANUAL("manual"),
+}
+
+enum class RejectVerdict(val label: String) {
+    REVISE("고쳐 오기"),
+    REDIRECT("방향 고치기"),
 }
 
 enum class RejectCategory(val code: String) {
