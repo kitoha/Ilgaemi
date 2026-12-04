@@ -1,7 +1,7 @@
 import { describeError } from '../../api/errors'
 import { isApiError, problemTypes } from '../../api/client'
 import type { SetupReport } from '../../api/queries'
-import { formatCommand } from './commands'
+import { startCommand as startCommandInProject } from '../start/startCommand'
 
 export type StepId = 'project' | 'vault' | 'checks' | 'hooks' | 'direction'
 export type StepStatus = 'done' | 'current' | 'waiting'
@@ -40,8 +40,7 @@ export function isSetupComplete(report: SetupReport): boolean {
 }
 
 export function startCommand(taskId: string, projectName: string, projectCount: number): string {
-  const command = `ilgaemi start ${taskId}`
-  return projectCount > 1 ? `${command} --project ${formatCommand([projectName])}` : command
+  return projectCount > 1 ? startCommandInProject(taskId, projectName) : `ilgaemi start ${taskId}`
 }
 
 export function setupErrorMessage(error: unknown): string {
