@@ -323,26 +323,38 @@ ask_daemon_for_target() {
   esac
   [ -r "$home_dir/hook-token" ] && token="$(tr -d '[:space:]' < "$home_dir/hook-token")"
 
-  local response status
+  local response status code body detail
   response="$(
     printf 'Authorization: Bearer %s\n' "$token" |
-      curl --disable --noproxy '*' --silent --show-error --fail-with-body --max-time 30 \
+      curl --disable --noproxy '*' --silent --max-time 30 --write-out '\n%{http_code}' \
         --header @- --request POST \
         --data-urlencode "cwd=$1" --data-urlencode "repository=$2" \
         --data-urlencode "task=$3" --data-urlencode "project=$4" \
-        "http://$host:$port/api/ant/start" 2>&1
+        "http://$host:$port/api/ant/start"
   )"
   status=$?
   case "$status" in
-    0) printf '%s\n' "$response" ;;
     7 | 28 | 52 | 56) return 2 ;;
-    *)
-      local detail
-      detail="$(printf '%s' "$response" | sed -n 's/.*"detail":"\([^"]*\)".*/\1/p')"
-      printf '%s\n' "${detail:-$response}" >&2
-      return 1
-      ;;
   esac
+  code="${response##*$'\n'}"
+  body="${response%$'\n'*}"
+  if [ "$status" -eq 0 ] && [ "$code" = 200 ]; then
+    case "$body" in
+      T[0-9][0-9]*)
+        printf '%s\n' "$body"
+        return 0
+        ;;
+    esac
+  fi
+  if [ "$code" = 400 ]; then
+    detail="$(printf '%s' "$body" | sed -n 's/.*"detail":"\([^"]*\)".*/\1/p')"
+    if [ -n "$detail" ]; then
+      printf '%s\n' "$detail" >&2
+      return 1
+    fi
+  fi
+  echo "경고: 일개미 서버가 제대로 답하지 않아요 (HTTP $code). 설정 파일로 프로젝트를 찾아요. 서버를 다시 켜기 전에는 기록이 남지 않을 수 있어요." >&2
+  return 3
 }
 
 config_projects() {
@@ -420,11 +432,11 @@ vault_has_task() {
 }
 
 resolve_target_from_config() {
-  local cwd="$1" repository="$2" task="$3" project="$4"
+  local cwd="$1" repository="$2" task="$3" project="$4" trouble="$5"
   local entries
   entries="$(config_projects)"
   if [ -z "$entries" ]; then
-    [ -n "$task" ] && [ -z "$project" ] || server_down
+    [ -n "$task" ] && [ -z "$project" ] || fail "일개미 서버가 ${trouble}요. 서버를 다시 켠 뒤 시도해 주세요."
     printf '%s\n\n\n' "$task"
     return 0
   fi
@@ -448,7 +460,7 @@ resolve_target_from_config() {
   done <<< "$entries"
   here="${here_cwd:-$here_repository}"
 
-  [ -n "$task" ] || fail "일개미 서버가 꺼져 있어 다음 할 일을 고를 수 없어요. ilgaemi start <업무ID>로 알려 주세요."
+  [ -n "$task" ] || fail "일개미 서버가 ${trouble}서 다음 할 일을 고를 수 없어요. ilgaemi start <업무ID>로 알려 주세요."
   local wanted="${project:-$here}"
   while IFS=$'\t' read -r name root vault; do
     root="$(expand_home "$root")"
@@ -500,13 +512,16 @@ start_task() {
   local target status
   target="$(ask_daemon_for_target "$cwd" "$repository" "$task" "$project")"
   status=$?
-  if [ "$status" -eq 2 ]; then
-    target="$(resolve_target_from_config "$cwd" "$repository" "$task" "$project")" || exit 1
-    [ ! -r "$home_dir/config.yml" ] ||
-      echo "경고: 일개미 서버가 꺼져 있어요. 서버를 켜기 전에는 기록이 남지 않아요." >&2
-  elif [ "$status" -ne 0 ]; then
-    exit 1
-  fi
+  case "$status" in
+    0) ;;
+    2)
+      target="$(resolve_target_from_config "$cwd" "$repository" "$task" "$project" "꺼져 있어")" || exit 1
+      [ ! -r "$home_dir/config.yml" ] ||
+        echo "경고: 일개미 서버가 꺼져 있어요. 서버를 켜기 전에는 기록이 남지 않아요." >&2
+      ;;
+    3) target="$(resolve_target_from_config "$cwd" "$repository" "$task" "$project" "제대로 답하지 않아")" || exit 1 ;;
+    *) exit 1 ;;
+  esac
 
   local chosen_task="" chosen_project="" move_to=""
   { read -r chosen_task; IFS= read -r chosen_project; IFS= read -r move_to; } <<< "$target"
