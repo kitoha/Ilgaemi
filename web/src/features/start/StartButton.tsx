@@ -1,13 +1,12 @@
 import { useState } from 'react'
+import { startCommand } from './startCommand'
 import styles from './StartButton.module.css'
 
 type CopyResult = 'idle' | 'copied' | 'failed'
 
-export const startCommand = (taskId: string) => `ilgaemi start ${taskId}`
-
-export function StartButton({ taskId }: { taskId: string }) {
+export function StartButton({ projectId, taskId }: { projectId: string; taskId: string }) {
   const [result, setResult] = useState<CopyResult>('idle')
-  const command = startCommand(taskId)
+  const command = startCommand(taskId, projectId)
 
   async function copy() {
     try {
