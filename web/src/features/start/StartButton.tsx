@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useProjects, useSessions } from '../../api/queries'
+import { useSessions } from '../../api/queries'
 import { withSubjectParticle } from '../../ui/particle'
-import { readProjects } from '../home/inbox'
 import { formatAgo } from '../sessions/format'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
@@ -18,7 +17,7 @@ type CopyResult = 'idle' | 'copied' | 'failed'
 interface StartButtonProps {
   projectId: string
   taskId: string
-  waitingOn: string[]
+  waitingOn?: string[]
   tone?: 'filled' | 'gray'
 }
 
@@ -62,11 +61,10 @@ function Waiting({ command, result, onCopyFailed }: { command: string; result: C
   )
 }
 
-export function StartButton({ projectId, taskId, waitingOn, tone = 'filled' }: StartButtonProps) {
+export function StartButton({ projectId, taskId, waitingOn = [], tone = 'filled' }: StartButtonProps) {
   const [result, setResult] = useState<CopyResult>('idle')
   const session = newestActiveSession(readSessions(useSessions().data), projectId, taskId)
-  const severalProjects = readProjects(useProjects().data).length > 1
-  const command = startCommand(taskId, severalProjects ? projectId : null)
+  const command = startCommand(taskId, projectId)
   const blocked = waitingOn.length > 0
 
   async function copy() {
