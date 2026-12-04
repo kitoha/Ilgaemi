@@ -89,6 +89,30 @@ class HookSettingsInstallerTest {
     }
 
     @Test
+    fun `uninstalling leaves another tools local hooks alone`() {
+        val before = fixture("settings/other-tool-local-hooks.json")
+        Files.writeString(settingsFile, before)
+
+        val untouched = installer().uninstall()
+
+        assertThat(untouched.removed).isEmpty()
+        assertThat(Files.readString(settingsFile)).isEqualTo(before)
+
+        installer().install()
+        installer().uninstall()
+
+        assertThat(settings()).isEqualTo(mapper.readTree(before))
+    }
+
+    @Test
+    fun `uninstalling removes a hook from the first version without the task header`() {
+        Files.writeString(settingsFile, fixture("settings/first-version-http-hook.json"))
+
+        assertThat(installer().uninstall().removed).containsExactly("Stop")
+        assertThat(settings().has("hooks")).isFalse()
+    }
+
+    @Test
     fun `creates the settings file with every ilgaemi hook when none exists`() {
         val result = installer().install()
 
