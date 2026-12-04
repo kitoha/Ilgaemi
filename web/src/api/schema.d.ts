@@ -189,7 +189,7 @@ export interface paths {
         };
         get: operations["board"];
         put?: never;
-        post?: never;
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -465,6 +465,12 @@ export interface components {
             backupPath?: string | null;
             settingsPath: string;
             updated: string[];
+        };
+        NewTaskRequest: {
+            deps?: string[] | null;
+            description?: string | null;
+            role?: string | null;
+            title?: string | null;
         };
         OpenUrlResponse: {
             /** Format: int64 */
@@ -911,6 +917,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
                 };
             };
         };
