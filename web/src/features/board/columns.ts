@@ -1,4 +1,5 @@
 import type { components } from '../../api/schema'
+import { mostSpecificStatus, statusNames } from '../../ui/taskStatus'
 
 export type BoardTask = components['schemas']['TaskSummary']
 export type TaskDetail = components['schemas']['TaskDetail']
@@ -17,10 +18,10 @@ export interface ColumnDefinition {
 }
 
 export const columnDefinitions: readonly ColumnDefinition[] = [
-  { id: 'todo', title: '할 일', states: ['질문 있음', '선행 대기', '할 일'] },
-  { id: 'progress', title: '진행 중', states: ['막힘', '진행 중'] },
-  { id: 'review', title: '리뷰 대기', states: ['리뷰 대기'] },
-  { id: 'done', title: '완료', states: ['완료'] },
+  { id: 'todo', title: statusNames.todo, states: ['질문 있음', '선행 대기', '할 일'] },
+  { id: 'progress', title: statusNames.progress, states: ['막힘', '진행 중'] },
+  { id: 'review', title: statusNames.review, states: ['리뷰 대기'] },
+  { id: 'done', title: statusNames.done, states: ['완료'] },
 ]
 
 export const visiblePerColumn = 5
@@ -60,11 +61,11 @@ const summaryStates = ['리뷰 대기', '질문 있음', '막힘'] as const
 
 export function progressSummary(tasks: readonly BoardTask[]): string {
   const done = tasks.filter((task) => task.state === '완료').length
-  const parts = [`${tasks.length}개 중 ${done}개 완료`]
+  const parts = [`${tasks.length}개 중 ${done}개 끝`]
   for (const state of summaryStates) {
     const count = tasks.filter((task) => task.state === state).length
     if (count > 0) {
-      parts.push(`${state.replace(' 있음', '')} ${count}`)
+      parts.push(`${mostSpecificStatus(state).label} ${count}`)
     }
   }
   return parts.join(' · ')

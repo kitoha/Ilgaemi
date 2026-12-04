@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { showCaption } from './lib/caption.ts'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
@@ -28,6 +29,12 @@ test.afterAll(async () => {
   }
 })
 
+function documentPath(taskId: string): string {
+  const directory = join(daemon.projectRoot, 'vault', '업무')
+  const name = readdirSync(directory).find((candidate) => candidate.startsWith(`${taskId}-`))
+  return join(directory, String(name))
+}
+
 test.afterEach(async ({ page }, testInfo) => {
   const gifName = testInfo.annotations.find((annotation) => annotation.type === 'gif')?.description
   if (recordsVideo && gifName !== undefined) {
@@ -52,47 +59,60 @@ async function send(stepIndex: number): Promise<void> {
   expect(result.status).toBe(200)
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`홈 화면 스크린샷 (${colorScheme})`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme })
-    await page.goto(await daemon.openUrl('/'))
-    await expect(page.getByText('디렉터가 확인할 업무 3건')).toBeVisible()
-    await page.screenshot({ path: join(import.meta.dirname, '..', 'e2e-results', 'screenshots', `home-${colorScheme}.png`) })
-  })
-}
+const screenshotsDirectory = join(import.meta.dirname, '..', 'e2e-results', 'screenshots')
 
-test('질문·막힘·리뷰 업무가 보이고 개미가 출근하면 새로고침 없이 일하는 개미에 나타난다', async ({ page }) => {
+test('나에게 온 일이 보이고 개미의 활동이 새로고침 없이 쌓이며 질문에 바로 답한다', async ({ page }) => {
   test.info().annotations.push({ type: 'gif', description: scenario.name })
   await page.goto(await daemon.openUrl('/'))
   await page.evaluate(() => {
     ;(window as unknown as { __notReloaded: boolean }).__notReloaded = true
   })
 
-  const inbox = page.getByRole('region', { name: '오늘 볼 것' })
+  const inbox = page.getByRole('region', { name: '나에게 온 일' })
   await expect(inbox.getByRole('listitem')).toHaveCount(3)
-  await expect(inbox).toContainText('Modulith verify')
   await expect(inbox).toContainText('TreeHasher')
-  await expect(inbox).toContainText('hooks 수신')
-  await expect(inbox.getByRole('link', { name: /T12.*답변/ })).toBeVisible()
-  await expect(page.getByRole('region', { name: '프로젝트' })).toContainText('6개 중 0개 완료')
+  await expect(inbox.getByRole('link', { name: /T09.*판정하기/ })).toBeVisible()
+  await expect(inbox).toContainText('경계 검사를 어떻게 할지 정해 주세요.')
+  await expect(page.getByRole('region', { name: '프로젝트' })).toContainText('6개 중 0개 끝')
   await expect(page.getByRole('region', { name: '프로젝트' })).toContainText('다음 할 일 · T05 GitHub Actions CI')
-  await expect(page.getByText('지금 일하는 개미가 없어요.')).toBeVisible()
-  await caption(page, '오늘 볼 업무와 프로젝트 현황이 한눈에 보여요', 2500)
+  const activity = page.getByRole('region', { name: '활동' })
+  await expect(activity).toContainText('아직 활동이 없어요. 개미가 출근하면 한 줄씩 쌓여요.')
+  await expect(page.getByRole('region', { name: '라이브 오피스' }).getByRole('link', { name: '크게 보기' })).toBeVisible()
+  await caption(page, '나에게 온 일과 활동, 오피스가 한 화면에 보여요', 2500)
 
   await send(0)
-  const working = page.getByRole('region', { name: '지금 일하는 개미' })
-  await expect(working).toContainText('백엔드 개미')
-  await expect(working).toContainText('T31')
-  await caption(page, '백엔드 개미가 출근하면 바로 나타나요', 2000)
+  await expect(page.getByText('개미 1마리가 일하는 중이에요.')).toBeVisible()
+  await page.getByRole('dialog', { name: /새 역할/ }).getByRole('button', { name: '나중에' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await send(1)
-  await expect(working).toContainText('Bash · pnpm build')
-  await expect(page.getByText('개미 2마리가 일하는 중이에요.')).toBeVisible()
-  await caption(page, '마지막 도구 활동도 새로고침 없이 바뀌어요', 2000)
-
-  await page.getByRole('dialog', { name: '새 역할 2개가 왔어요' }).getByRole('button', { name: '나중에' }).click()
+  await expect(activity.getByRole('listitem').first()).toContainText('명령 실행: pnpm build')
+  const laterRoles = page.getByRole('dialog', { name: /새 역할/ })
+  await laterRoles.getByRole('button', { name: '나중에' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await working.getByRole('link', { name: '세션 모두 보기' }).click()
-  await expect(page).toHaveURL(/\/sessions$/)
+  await caption(page, '개미가 명령을 돌리면 활동에 한 줄이 쌓여요', 2000)
+
+  await send(2)
+  await expect(activity.getByRole('listitem').first()).toContainText('src/notes.txt 고침')
+  await expect(activity.getByRole('listitem').first()).toContainText('백엔드 개미 · T31')
+  await send(3)
+  await expect(activity.getByRole('listitem').first()).toContainText('커밋 0bef0a7')
+  await expect(activity.getByRole('listitem')).toHaveCount(3)
+  await caption(page, '파일 수정과 커밋도 새로고침 없이 쌓여요', 2000)
+
+  await page.setViewportSize({ width: 1280, height: 1300 })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.screenshot({ path: join(screenshotsDirectory, `home-${colorScheme}.png`), animations: 'disabled' })
+  }
+  await page.setViewportSize({ width: 1000, height: 1700 })
+  await page.screenshot({ path: join(screenshotsDirectory, 'home-narrow.png'), animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.emulateMedia({ colorScheme: 'light' })
+
+  await inbox.getByRole('button', { name: '2. ArchUnit으로 직접 만들기' }).click()
+  await expect(page.getByText('답했어요. T12는 할 일로 돌아갔어요.')).toBeVisible()
+  await expect(inbox.getByRole('listitem')).toHaveCount(2)
+  expect(readFileSync(documentPath('T12'), 'utf8')).toContain('ArchUnit으로 직접 만들기')
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
 })

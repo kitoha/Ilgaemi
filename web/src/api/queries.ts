@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import type { ActivityList } from '../features/activity/activity'
 import type { TaskDetail } from '../features/board/columns'
+import type { VerdictCard } from '../features/verdict/verdict'
 import type { FileDiff, TaskFileList } from '../features/task/evidence/types'
 import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
@@ -11,7 +13,10 @@ export const queryKeys = {
   board: (projectId: string) => ['board', projectId] as const,
   historyOf: (projectId: string) => ['history', projectId] as const,
   history: (projectId: string, filter: string) => ['history', projectId, filter] as const,
-  task: (taskId: string) => ['task', taskId] as const,
+  task: (taskId: string, projectId?: string) =>
+    projectId === undefined ? (['task', taskId] as const) : (['task', taskId, projectId] as const),
+  activities: (projectId: string) => ['activities', projectId] as const,
+  verdictCard: (taskId: string, projectId: string) => ['task', taskId, projectId, 'verdict-card'] as const,
   taskFiles: (taskId: string) => ['task-files', taskId] as const,
   taskDiff: (taskId: string, path: string) => ['task-diff', taskId, path] as const,
   sessions: () => ['sessions'] as const,
@@ -41,7 +46,7 @@ export const queryOptions = {
       apiGet<unknown>(`/api/projects/${encodeURIComponent(projectId)}/history`, { filter, days }, signal),
   }),
   task: (taskId: string, projectId?: string) => ({
-    queryKey: queryKeys.task(taskId),
+    queryKey: queryKeys.task(taskId, projectId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<TaskDetail>(`/api/tasks/${encodeURIComponent(taskId)}`, projectId === undefined ? undefined : { project: projectId }, signal),
   }),
@@ -54,6 +59,16 @@ export const queryOptions = {
     queryKey: queryKeys.taskDiff(taskId, path),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<FileDiff>(`/api/tasks/${encodeURIComponent(taskId)}/files/diff`, projectId === undefined ? { path } : { path, project: projectId }, signal),
+  }),
+  activities: (projectId: string, limit: number) => ({
+    queryKey: queryKeys.activities(projectId),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      apiGet<ActivityList>(`/api/projects/${encodeURIComponent(projectId)}/activities`, { limit }, signal),
+  }),
+  verdictCard: (taskId: string, projectId: string) => ({
+    queryKey: queryKeys.verdictCard(taskId, projectId),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      apiGet<VerdictCard>(`/api/tasks/${encodeURIComponent(taskId)}/verdict-card`, { project: projectId }, signal),
   }),
   sessions: () => ({
     queryKey: queryKeys.sessions(),

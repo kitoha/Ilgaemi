@@ -1,9 +1,11 @@
 package io.github.kitoha.ilgaemi.ingest.internal
 
+import io.github.kitoha.ilgaemi.ingest.HookEventStored
 import io.github.kitoha.ilgaemi.session.SessionActivity
 import io.github.kitoha.ilgaemi.session.SessionLink
 import io.github.kitoha.ilgaemi.session.SessionRecorder
 import io.github.kitoha.ilgaemi.vault.Briefing
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -15,6 +17,7 @@ class HookEventWriter(
     private val jdbcClient: JdbcClient,
     private val sessionRecorder: SessionRecorder,
     private val objectMapper: ObjectMapper,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     @Transactional
@@ -34,6 +37,7 @@ class HookEventWriter(
             .param("payload", raw)
             .update()
         if (inserted == 0) return
+        eventPublisher.publishEvent(HookEventStored(projectId, event, raw))
         sessionRecorder.record(
             SessionActivity(
                 sessionId = payload.sessionId,

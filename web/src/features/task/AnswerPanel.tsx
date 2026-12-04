@@ -1,4 +1,5 @@
 import { describeError } from '../../api/errors'
+import { taskStatus } from '../../ui/taskStatus'
 import type { useAnswer } from '../board/actions'
 import { CopyButton } from '../setup/CopyButton'
 import type { TaskDetail } from '../board/columns'
@@ -44,7 +45,7 @@ export function AnswerPanel({ detail, question, draft, onDraftChange, onSubmit, 
       )}
       {answerable ? null : (
         <p className={styles.conflict} role="status">
-          이 업무는 이제 질문 상태가 아니에요 ({detail.task.state}). 입력하던 답변은 그대로 남겨 뒀어요.
+          이 업무는 이제 질문 상태가 아니에요 ({taskStatus(detail.task.state).name}). 입력하던 답변은 그대로 남겨 뒀어요.
         </p>
       )}
       <h3 className={styles.fieldLabel} id="answer-title">

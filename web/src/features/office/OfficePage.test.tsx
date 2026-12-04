@@ -47,7 +47,7 @@ describe('라이브 오피스 화면', () => {
 
     const cards = within(await screen.findByRole('list', { name: '프로젝트' }))
     expect(await cards.findByText('ilgaemi')).toBeInTheDocument()
-    expect(cards.getByText('진행률 40% · 10개 중 4개 완료')).toBeInTheDocument()
+    expect(cards.getByText('진행률 40% · 10개 중 4개 끝')).toBeInTheDocument()
   })
 
   it('프로젝트가 없으면 다음에 할 일을 알려 준다', async () => {

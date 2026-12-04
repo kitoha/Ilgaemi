@@ -2,7 +2,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
 import { useHistory } from '../../api/queries'
-import { stateTone, taskPath } from '../home/inbox'
+import { mostSpecificStatus } from '../../ui/taskStatus'
+import { taskPath } from '../home/inbox'
 import { useNow } from '../sessions/useNow'
 import { originState } from '../shell/origin'
 import { ChevronRightIcon } from '../shell/icons'
@@ -38,12 +39,13 @@ function Badge({ tone, children }: { tone: HistoryTone; children: string }) {
 }
 
 function StateChange({ entry }: { entry: HistoryItem }) {
-  const tone = stateTone(entry.to)
+  const from = mostSpecificStatus(entry.from).label
+  const to = mostSpecificStatus(entry.to)
   return (
     <p className={styles.change}>
-      <span>{entry.from}</span>
+      <span>{from}</span>
       <span aria-label="에서">→</span>
-      {tone === 'neutral' ? <span className={styles.changeTo}>{entry.to}</span> : <Badge tone={tone}>{entry.to}</Badge>}
+      {to.tone === 'neutral' ? <span className={styles.changeTo}>{to.label}</span> : <Badge tone={to.tone}>{to.label}</Badge>}
     </p>
   )
 }
