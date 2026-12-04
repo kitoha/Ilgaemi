@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useBoard } from '../../api/queries'
 import { withObjectParticle } from '../../ui/particle'
-import { readBoard } from '../board/columns'
+import { pendingDeps, readBoard } from '../board/columns'
 import { StartButton } from '../start/StartButton'
 import { creationFailure, useCreateTask } from './createTask'
 import styles from './NewTask.module.css'
@@ -98,7 +98,7 @@ export function NewTaskDialog({ projectIds, initialProjectId, onClose, initialTa
         {created !== undefined ? (
           <div className={styles.result}>
             <p className={styles.resultText}>{withObjectParticle(created.id)} 만들었어요.</p>
-            <StartButton taskId={created.id} />
+            <StartButton projectId={created.projectId} taskId={created.id} waitingOn={pendingDeps(created).map((dep) => dep.id)} />
             <div className={styles.actions}>
               <button type="button" className={styles.secondary} onClick={onClose} autoFocus>
                 닫기

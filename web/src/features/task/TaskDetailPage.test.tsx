@@ -175,6 +175,21 @@ describe('업무 상세', () => {
     expect(screen.queryByText('자세한 근거')).not.toBeInTheDocument()
   })
 
+  it('개미가 맡을 수 있는 업무의 머리에는 출근 버튼이 있다', async () => {
+    serve(detail({ state: '막힘', grade: null }))
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '출근시키기' })).toBeEnabled()
+  })
+
+  it('리뷰 대기 업무에는 출근 버튼이 없다', async () => {
+    serve(detail())
+    renderDetail()
+
+    await screen.findByRole('button', { name: '승인' })
+    expect(screen.queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['고쳐 오기', '/reject', '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', '고쳐 오라고 돌려보냈어요'],
     ['방향 고치기', '/redirect', '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', '방향을 고치고 돌려보냈어요'],
