@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/daily-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dailySummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/history": {
         parameters: {
             query?: never;
@@ -432,6 +448,13 @@ export interface components {
             /** Format: int32 */
             port: number;
             url: string;
+        };
+        DailySummary: {
+            content: string;
+            date: string;
+            path: string;
+            projectId: string;
+            result: string;
         };
         Decision: {
             character?: string | null;
@@ -864,6 +887,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectSummary"][];
+                };
+            };
+        };
+    };
+    dailySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DailySummary"];
                 };
             };
         };

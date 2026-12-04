@@ -115,6 +115,27 @@
         "required" : [ "port", "url" ],
         "type" : "object"
       },
+      "DailySummary" : {
+        "properties" : {
+          "content" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "content", "date", "path", "projectId", "result" ],
+        "type" : "object"
+      },
       "Decision" : {
         "properties" : {
           "character" : {
@@ -1046,6 +1067,32 @@
           }
         },
         "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/projects/{id}/daily-summary" : {
+      "post" : {
+        "operationId" : "dailySummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DailySummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "daily-summary-controller" ]
       }
     },
     "/api/projects/{id}/history" : {
