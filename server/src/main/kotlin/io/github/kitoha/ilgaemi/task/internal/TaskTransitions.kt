@@ -20,6 +20,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
 import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Service
 class TaskTransitions(
@@ -66,7 +68,7 @@ class TaskTransitions(
             }
             if (next == current) return TaskChange.Kept(id, current)
 
-            when (val written = documents.update(projectId, id, stored.hash) { TaskNotes.annotate(it.copy(state = next.label), event) }) {
+            when (val written = documents.update(projectId, id, stored.hash) { TaskNotes.annotate(it.copy(state = next.label), event, today()) }) {
                 is CasResult.Conflict -> return@repeat
                 is CasResult.Written -> {
                     record(TaskStateChanged(projectId, id, current, next, event.actor, reason, clock.instant()))
@@ -78,6 +80,8 @@ class TaskTransitions(
         }
         throw TaskDocumentConflictException(id)
     }
+
+    private fun today(): LocalDate = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault())
 
     private fun acceptTestCountBaseline(projectId: String, id: TaskId) {
         try {
