@@ -23,10 +23,10 @@ interface DialogWording {
 export function RejectDialog({ projectId, taskId, title, onClose, wording, action = 'reject', onDone }: RejectDialogProps) {
   const reject = useSendBack(action)
   const words = wording ?? {
-    heading: '반려',
-    field: '반려 사유',
-    hint: '반려하면 할 일로 돌아가고, 사유는 업무 문서의 판정 항목에 날짜와 함께 남아요.',
-    submit: '반려',
+    heading: '고쳐 오기',
+    field: '메모',
+    hint: '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.',
+    submit: '고쳐 오기',
   }
   const [category, setCategory] = useState<string | null>(null)
   const [reason, setReason] = useState('')

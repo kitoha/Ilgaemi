@@ -29,10 +29,7 @@ interface VerdictSectionProps {
 
 type Dialog = SendBack | 'next' | null
 
-const sendBackWording = {
-  reject: { heading: '고쳐 오기', field: '메모', hint: '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', submit: '고쳐 오기' },
-  redirect: { heading: '방향 고치기', field: '메모', hint: '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', submit: '방향 고치기' },
-}
+const redirectWording = { heading: '방향 고치기', field: '메모', hint: '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', submit: '방향 고치기' }
 
 const sentBackMessages: Record<SendBack, string> = {
   reject: '고쳐 오라고 돌려보냈어요',
@@ -150,7 +147,7 @@ export function VerdictSection({ projectId, taskId, reviewing, verifying, skip, 
           taskId={taskId}
           title={data?.task.title ?? ''}
           action={dialog}
-          wording={sendBackWording[dialog]}
+          wording={dialog === 'redirect' ? redirectWording : undefined}
           onDone={() => setResult({ message: sentBackMessages[dialog], note: null })}
           onClose={() => setDialog(null)}
         />

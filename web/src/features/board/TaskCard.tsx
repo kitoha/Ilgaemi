@@ -28,7 +28,7 @@ function DecisionActions({ task }: { task: BoardTask }) {
     <>
       <div className={styles.decision}>
         <button type="button" className={styles.reject} disabled={approve.isPending} onClick={() => setRejecting(true)}>
-          반려
+          고쳐 오기
         </button>
         <button
           type="button"
