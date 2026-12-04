@@ -128,6 +128,39 @@ class BriefingComposerTest {
     }
 
     @Test
+    fun `the verdict memo of the task comes before its body so the next ant reads it first`() {
+        val body = "## 문제\n- 문제\n\n## 판정\n- 2026-12-04 고쳐 오기: 재시도 테스트가 없어요\n\n## 해결\n- 다시 고침"
+
+        val text = composer.compose(task("T23", body), "startup")!!.text
+
+        assertThat(text.indexOf("## 판정")).isLessThan(text.indexOf("## 문제"))
+        assertThat(text.indexOf("## 문제")).isLessThan(text.indexOf("## 해결"))
+        assertThat(Regex("## 판정").findAll(text).count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a long task body is cut but its verdict memos are kept, newest last`() {
+        val verdicts = (1..40).joinToString("\n") { "- 2026-11-${"%02d".format(it % 28 + 1)} 고쳐 오기: 판정 메모 $it ${"가".repeat(30)}" }
+        val body = "## 문제\n" + "본".repeat(6_000) + "\n\n## 판정\n" + verdicts
+
+        val text = composer.compose(task("T23", body), "startup")!!.text
+
+        assertThat(text).contains("판정 메모 40").contains("길어서 여기까지만 담았어요")
+        assertThat(text.length).isLessThanOrEqualTo(9_000)
+        assertThat(text.indexOf("판정 메모 40")).isLessThan(text.indexOf("## 문제"))
+    }
+
+    @Test
+    fun `a long overview is cut but its director memos are kept`() {
+        write("00_개요.md", "# 개요\n\n## 목표\n" + "목".repeat(5_000) + "\n\n## 디렉터 메모\n\n- 2026-12-04 · T20 훅 수신: 훅은 막지 않는다\n\n## 자율 범위\n- 구현")
+
+        val text = composer.compose(null, "startup")!!.text
+
+        assertThat(text).contains("- 2026-12-04 · T20 훅 수신: 훅은 막지 않는다").contains("길어서 여기까지만 담았어요")
+        assertThat(text.length).isLessThan(5_000)
+    }
+
+    @Test
     fun `files outside the vault are not read through links`() {
         val outside = Files.createTempFile("secret", ".md")
         Files.writeString(outside, "비밀")
