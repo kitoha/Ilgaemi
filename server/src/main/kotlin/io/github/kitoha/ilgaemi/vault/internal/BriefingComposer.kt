@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.vault.internal
 
 import io.github.kitoha.ilgaemi.vault.Briefing
 import io.github.kitoha.ilgaemi.vault.StoredTaskDocument
+import io.github.kitoha.ilgaemi.vault.TaskSections
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -16,7 +17,7 @@ class BriefingComposer(vault: Path) {
 
     fun compose(task: StoredTaskDocument?, source: String?): Briefing? {
         val root = vaultRoot ?: return null
-        val overview = readLimited(root, root.resolve(OVERVIEW_FILE), OVERVIEW_LIMIT)
+        val overview = readOverview(root)
         val taskText = task?.let(::taskSection)
         val linked = task?.let { linkedDecisions(root, it) }.orEmpty()
         val meetings = recentMeetings(root)
@@ -74,8 +75,19 @@ class BriefingComposer(vault: Path) {
             document.role?.let { "역할: $it" },
             document.deps.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "선행: ") { it.value },
         ).joinToString(" · ")
-        val body = truncated(document.body.trim(), TASK_LIMIT, task.docPath)
-        return "### ${document.id.value} ${document.title}\n$facts\n\n$body"
+        val split = MarkdownSections.split(document.body.trim(), TaskSections.VERDICT)
+        val verdicts = split.section?.let { MarkdownSections.keepNewest(it, MEMO_LIMIT, task.docPath) }
+        val body = truncated(split.rest, TASK_LIMIT - (verdicts?.length ?: 0), task.docPath)
+        return (listOf("### ${document.id.value} ${document.title}\n$facts") + listOfNotNull(verdicts, body.ifBlank { null })).joinToString("\n\n")
+    }
+
+    private fun readOverview(root: Path): String? {
+        val text = readText(root, root.resolve(OVERVIEW_FILE)) ?: return null
+        if (text.length <= OVERVIEW_LIMIT) return text
+        val split = MarkdownSections.split(text, TaskSections.DIRECTOR_MEMO)
+        val memos = split.section?.let { MarkdownSections.keepNewest(it, MEMO_LIMIT, OVERVIEW_FILE) }
+        val rest = truncated(split.rest, OVERVIEW_LIMIT - (memos?.length ?: 0), OVERVIEW_FILE)
+        return listOfNotNull(rest.ifBlank { null }, memos).joinToString("\n\n")
     }
 
     private fun linkedDecisions(root: Path, task: StoredTaskDocument): List<Entry> {
@@ -116,7 +128,10 @@ class BriefingComposer(vault: Path) {
             emptyList()
         }
 
-    private fun readLimited(root: Path, file: Path, limit: Int): String? {
+    private fun readLimited(root: Path, file: Path, limit: Int): String? =
+        readText(root, file)?.let { truncated(it, limit, root.relativize(file).toString()) }
+
+    private fun readText(root: Path, file: Path): String? {
         val real = try {
             file.toRealPath()
         } catch (missing: IOException) {
@@ -128,8 +143,7 @@ class BriefingComposer(vault: Path) {
         } catch (unreadable: IOException) {
             return null
         }
-        if (text.isEmpty()) return null
-        return truncated(text, limit, root.relativize(real).toString())
+        return text.takeIf { it.isNotEmpty() }
     }
 
     private fun truncated(text: String, limit: Int, location: String): String =
@@ -141,6 +155,7 @@ class BriefingComposer(vault: Path) {
         const val MEETING_DIR = "회의"
         const val TOTAL_LIMIT = 9_000
         const val OVERVIEW_LIMIT = 3_000
+        const val MEMO_LIMIT = 1_500
         const val TASK_LIMIT = 4_000
         const val DECISION_LIMIT = 1_500
         const val DECISION_COUNT = 3

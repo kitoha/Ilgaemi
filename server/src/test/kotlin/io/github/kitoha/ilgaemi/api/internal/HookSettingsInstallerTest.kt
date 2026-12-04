@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api.internal
 
+import io.github.kitoha.ilgaemi.shared.agents.AgentChange
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -24,7 +25,9 @@ class HookSettingsInstallerTest {
     private val settingsFile: Path get() = claudeHome.resolve("settings.json")
 
     private fun installer(port: Int = 7420, token: String = "secret-token") =
-        HookSettingsInstaller(settingsFile, port, token, clock, mapper)
+        HookSettingsInstaller(settingsFile, port, token, clock, mapper, choice())
+
+    private fun choice() = HookBundleChoice(claudeHome.resolve("ilgaemi/hook-bundles"))
 
     private fun fixture(name: String): String =
         ClassPathResource("hooks/$name").inputStream.use { it.readAllBytes().toString(Charsets.UTF_8) }
@@ -401,7 +404,7 @@ class HookSettingsInstallerTest {
     fun `creates the claude directory when it does not exist`() {
         val nested = claudeHome.resolve("nested/.claude/settings.json")
 
-        HookSettingsInstaller(nested, 7420, "t", clock, mapper).install()
+        HookSettingsInstaller(nested, 7420, "t", clock, mapper, choice()).install()
 
         assertThat(Files.exists(nested)).isTrue()
     }
@@ -488,5 +491,145 @@ class HookSettingsInstallerTest {
         assertThat(Files.readString(checkNotNull(result.backupPath))).isEqualTo(original)
         assertThat(Files.isSymbolicLink(checkNotNull(result.backupPath))).isFalse()
         assertThat(Files.list(dotfiles).use { it.count() }).isEqualTo(1)
+    }
+
+    @Test
+    fun `every hook event belongs to exactly one bundle`() {
+        assertThat(HookBundle.entries.flatMap { it.events }).containsExactlyInAnyOrderElementsOf(HookSettingsInstaller.EVENTS)
+    }
+
+    @Test
+    fun `only the chosen bundles are installed and the others are not reported as missing`() {
+        val result = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(result.added).containsExactlyInAnyOrderElementsOf(HookBundle.RECORD.events)
+        assertThat(settings()["hooks"].has("PreToolUse")).isFalse()
+        assertThat(settings()["hooks"].has("Stop")).isFalse()
+        val status = installer().inspect()
+        assertThat(status.installed).isTrue()
+        assertThat(status.bundles.map { Triple(it.bundle, it.chosen, it.installed) }).containsExactly(
+            Triple(HookBundle.RECORD, true, true),
+            Triple(HookBundle.SAFETY, false, false),
+            Triple(HookBundle.GATE, false, false),
+        )
+    }
+
+    @Test
+    fun `turning a bundle off removes only our hooks and reinstalling keeps the choice`() {
+        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        installer().install()
+
+        val result = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+        installer().install()
+
+        assertThat(result.removed).containsExactly("PreToolUse")
+        assertThat(narrowed.removed).containsExactly("Stop")
+        assertThat(narrowed.backupPath).isNotNull()
+        assertThat(settings()["hooks"].has("PreToolUse")).isFalse()
+        assertThat(settings()["hooks"]["Stop"]).hasSize(1)
+        assertThat(settings()["hooks"]["Stop"][0]["hooks"][0]["command"].asString()).isEqualTo("keep.sh")
+    }
+
+    @Test
+    fun `hooks installed before bundles existed are read as all three bundles`() {
+        installer().install()
+        Files.delete(claudeHome.resolve("ilgaemi/hook-bundles"))
+
+        val status = installer().inspect()
+
+        assertThat(status.installed).isTrue()
+        assertThat(status.bundles).allSatisfy {
+            assertThat(it.chosen).isTrue()
+            assertThat(it.installed).isTrue()
+        }
+    }
+
+    @Test
+    fun `a preview shows what would be added without writing anything or revealing the token`() {
+        val original = """{"model":"opus"}"""
+        Files.writeString(settingsFile, original)
+
+        val preview = installer(token = "very-secret").preview(setOf(HookBundle.RECORD, HookBundle.SAFETY))
+
+        assertThat(preview.added).containsExactlyInAnyOrderElementsOf(HookBundle.RECORD.events + HookBundle.SAFETY.events)
+        assertThat(preview.addition).contains("/hooks/PreToolUse").doesNotContain("/hooks/Stop", "very-secret")
+        assertThat(Files.readString(settingsFile)).isEqualTo(original)
+        assertThat(claudeHome.resolve("ilgaemi")).doesNotExist()
+        Files.list(claudeHome).use { files -> assertThat(files.map { it.fileName.toString() }).containsExactly("settings.json") }
+    }
+
+    @Test
+    fun `the gate bundle installs the reviewer agent beside the settings and turning the gate off removes it`() {
+        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+
+        val installed = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(installed.reviewerAgent).isEqualTo(AgentChange.ADDED)
+        assertThat(installed.reviewerAgentPath).isEqualTo(agent)
+        assertThat(Files.readString(agent)).startsWith("---\nname: ilgaemi-reviewer\n").contains("model: sonnet").contains("## 검토")
+        assertThat(installer().install(setOf(HookBundle.RECORD, HookBundle.GATE)).reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
+
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(narrowed.reviewerAgent).isEqualTo(AgentChange.REMOVED)
+        assertThat(agent).doesNotExist()
+    }
+
+    @Test
+    fun `an edited reviewer agent makes the gate bundle missing until it is reinstalled`() {
+        installer().install()
+        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+        Files.writeString(agent, Files.readString(agent).replace("model: sonnet", "model: haiku"))
+
+        val status = installer().inspect()
+
+        assertThat(status.installed).isFalse()
+        assertThat(status.missingEvents).isEmpty()
+        assertThat(status.missingAgents).containsExactly("ilgaemi-reviewer")
+        assertThat(status.bundles.single { it.bundle == HookBundle.GATE }.installed).isFalse()
+        val edited = Files.readString(agent)
+        val reinstalled = installer().install()
+        assertThat(reinstalled.reviewerAgent).isEqualTo(AgentChange.UPDATED)
+        assertThat(reinstalled.reviewerAgentBackupPath).isEqualTo(claudeHome.resolve("agents/ilgaemi-reviewer.md.ilgaemi-backup-20261130T010203Z"))
+        assertThat(Files.readString(reinstalled.reviewerAgentBackupPath!!)).isEqualTo(edited)
+        assertThat(installer().inspect().installed).isTrue()
+    }
+
+    @Test
+    fun `a file with the reviewer name that is not ours is never overwritten and the gate bundle says why`() {
+        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
+        val mine = "---\nname: my-reviewer\n---\n내가 만든 에이전트\n"
+        Files.writeString(agent, mine)
+
+        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
+        val result = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
+        assertThat(result.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
+        assertThat(result.reviewerAgentProblem).contains(agent.toString()).contains("덮지 않았어요")
+        assertThat(Files.readString(agent)).isEqualTo(mine)
+        val gate = installer().inspect().bundles.single { it.bundle == HookBundle.GATE }
+        assertThat(gate.installed).isFalse()
+        assertThat(gate.agentProblems).containsExactly(result.reviewerAgentProblem)
+    }
+
+    @Test
+    fun `a file with the reviewer name that is not ours stays when the gate is off`() {
+        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
+        Files.writeString(agent, "---\nname: my-reviewer\n---\n내가 만든 에이전트\n")
+
+        val result = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(result.reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
+        assertThat(Files.readString(agent)).contains("내가 만든 에이전트")
+    }
+
+    @Test
+    fun `a preview tells that the reviewer agent would be added without writing it`() {
+        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.ADDED)
+        assertThat(claudeHome.resolve("agents")).doesNotExist()
     }
 }

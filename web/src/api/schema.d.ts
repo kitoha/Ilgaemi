@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/install-hooks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewHooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rebuild": {
         parameters: {
             query?: never;
@@ -148,6 +164,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["folder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -157,6 +205,22 @@ export interface paths {
         };
         get: operations["projects"];
         put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -189,7 +253,7 @@ export interface paths {
         };
         get: operations["board"];
         put?: never;
-        post?: never;
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -340,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{id}/redirect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["redirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/reject": {
         parameters: {
             query?: never;
@@ -350,6 +430,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/verdict-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["verdictCard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -414,6 +510,26 @@ export interface components {
             commit: string;
             ref?: string | null;
         };
+        Bundle: {
+            agentProblems: string[];
+            chosen: boolean;
+            id: string;
+            installed: boolean;
+            missingAgents: string[];
+            missingEvents: string[];
+            required: boolean;
+        };
+        ChangedArea: {
+            /** Format: int32 */
+            files: number;
+            path: string;
+        };
+        ChangedAreas: {
+            areas: components["schemas"]["ChangedArea"][];
+            problem?: string | null;
+            /** Format: int32 */
+            total: number;
+        };
         ChangedFile: {
             /** Format: int32 */
             added?: number | null;
@@ -422,6 +538,11 @@ export interface components {
             /** Format: int32 */
             deleted?: number | null;
             path: string;
+        };
+        CheckCandidate: {
+            fast: string[];
+            full: string[];
+            tool: string;
         };
         Config: {
             error?: string | null;
@@ -446,11 +567,29 @@ export interface components {
             text: string;
             truncated: boolean;
         };
+        GitProblem: {
+            command?: string | null;
+            message: string;
+            repository?: string | null;
+            type: string;
+        };
         Hooks: {
+            bundles: components["schemas"]["Bundle"][];
             error?: string | null;
             installed: boolean;
             missingEvents: string[];
             settingsPath: string;
+        };
+        HooksPreviewResponse: {
+            added: string[];
+            addition: string;
+            bundles: string[];
+            removed: string[];
+            reviewerAgent: string;
+            reviewerAgentPath: string;
+            reviewerAgentProblem?: string | null;
+            settingsPath: string;
+            updated: string[];
         };
         InboxResponse: {
             attention: components["schemas"]["AttentionItem"][];
@@ -460,11 +599,31 @@ export interface components {
             items: components["schemas"]["TaskSummary"][];
             projectErrors: components["schemas"]["ProjectError"][];
         };
+        InstallHooksRequest: {
+            bundles?: string[] | null;
+        };
         InstallHooksResponse: {
             added: string[];
             backupPath?: string | null;
+            bundles: string[];
+            removed: string[];
+            reviewerAgent: string;
+            reviewerAgentBackupPath?: string | null;
+            reviewerAgentPath: string;
+            reviewerAgentProblem?: string | null;
             settingsPath: string;
             updated: string[];
+        };
+        NewTaskRequest: {
+            deps?: string[] | null;
+            description?: string | null;
+            role?: string | null;
+            title?: string | null;
+        };
+        NextTaskDraft: {
+            description: string;
+            text: string;
+            title: string;
         };
         OpenUrlResponse: {
             /** Format: int64 */
@@ -476,10 +635,33 @@ export interface components {
             problems: string[];
             root: string;
             vault: string;
+            verify: components["schemas"]["Verify"];
+        };
+        ProjectCandidate: {
+            gitProblem?: components["schemas"]["GitProblem"] | null;
+            /** Format: int64 */
+            lastOpenedAt: number;
+            path: string;
+            registeredAs?: string | null;
+            suggestedName: string;
         };
         ProjectError: {
             projectId: string;
             reason: string;
+        };
+        ProjectFolder: {
+            checks: components["schemas"]["CheckCandidate"][];
+            gitProblem?: components["schemas"]["GitProblem"] | null;
+            path: string;
+            registeredAs?: string | null;
+            suggestedName: string;
+        };
+        ProjectRequest: {
+            excludeFromGit: boolean;
+            name?: string | null;
+            root?: string | null;
+            vault?: string | null;
+            verify?: components["schemas"]["VerifyCommands"] | null;
         };
         ProjectSummary: {
             counts: {
@@ -502,6 +684,14 @@ export interface components {
             projects: number;
             /** Format: int32 */
             tasks: number;
+        };
+        RegisteredProject: {
+            excludedFromGit: boolean;
+            name: string;
+            root: string;
+            vault: string;
+            vaultCreated: boolean;
+            verify: components["schemas"]["VerifyCommands"];
         };
         RejectRequest: {
             category?: string | null;
@@ -547,6 +737,10 @@ export interface components {
             hooks: components["schemas"]["Hooks"];
             projects: components["schemas"]["Project"][];
         };
+        SolutionItem: {
+            commit?: string | null;
+            text: string;
+        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -555,6 +749,7 @@ export interface components {
             body: string;
             gradeVerificationId?: string | null;
             question?: components["schemas"]["Question"] | null;
+            reviewHold?: string | null;
             /** Format: int32 */
             stopBlocks: number;
             task: components["schemas"]["TaskSummary"];
@@ -613,6 +808,27 @@ export interface components {
             same: boolean;
             verified?: string | null;
         };
+        VerdictCard: {
+            approvable: boolean;
+            blockedReason?: string | null;
+            changes: components["schemas"]["ChangedAreas"];
+            confirmations: string[];
+            evidence: components["schemas"]["VerdictEvidence"];
+            next: components["schemas"]["NextTaskDraft"][];
+            review?: string[] | null;
+            solutions: components["schemas"]["SolutionItem"][];
+            task: components["schemas"]["TaskSummary"];
+        };
+        VerdictEvidence: {
+            currentTree?: string | null;
+            folderProblem?: string | null;
+            grade?: string | null;
+            gradeReason?: string | null;
+            /** Format: int32 */
+            testCount?: number | null;
+            treeSame: boolean;
+            verifiedTree?: string | null;
+        };
         VerificationView: {
             /** Format: int32 */
             exitCode?: number | null;
@@ -628,6 +844,14 @@ export interface components {
             /** Format: int32 */
             testCount?: number | null;
             treeHash: string;
+        };
+        Verify: {
+            fast: string[];
+            full: string[];
+        };
+        VerifyCommands: {
+            fast: string[];
+            full: string[];
         };
     };
     responses: never;
@@ -645,7 +869,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -654,6 +882,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InstallHooksResponse"];
+                };
+            };
+        };
+    };
+    previewHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstallHooksRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HooksPreviewResponse"];
                 };
             };
         };
@@ -848,6 +1100,48 @@ export interface operations {
             };
         };
     };
+    candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectCandidate"][];
+                };
+            };
+        };
+    };
+    folder: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectFolder"];
+                };
+            };
+        };
+    };
     projects: {
         parameters: {
             query?: never;
@@ -864,6 +1158,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProjectSummary"][];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegisteredProject"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegisteredProject"];
                 };
             };
         };
@@ -911,6 +1255,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
                 };
             };
         };
@@ -1144,6 +1514,34 @@ export interface operations {
             };
         };
     };
+    redirect: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
+                };
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: {
@@ -1168,6 +1566,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaskDetail"];
+                };
+            };
+        };
+    };
+    verdictCard: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerdictCard"];
                 };
             };
         };

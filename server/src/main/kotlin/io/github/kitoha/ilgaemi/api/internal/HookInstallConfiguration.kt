@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.api.internal
 
+import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
 import io.github.kitoha.ilgaemi.shared.auth.HookToken
 import io.github.kitoha.ilgaemi.shared.config.IlgaemiProperties
 import org.springframework.beans.factory.annotation.Value
@@ -18,6 +19,15 @@ class HookInstallConfiguration {
         hookToken: HookToken,
         clock: Clock,
         objectMapper: ObjectMapper,
+        reviewerAgent: ReviewerAgent,
         @Value("\${ilgaemi.claude-settings:\${user.home}/.claude/settings.json}") settingsPath: Path,
-    ): HookSettingsInstaller = HookSettingsInstaller(settingsPath, properties.port, hookToken.value(), clock, objectMapper)
+    ): HookSettingsInstaller = HookSettingsInstaller(
+        settingsPath = settingsPath,
+        port = properties.port,
+        token = hookToken.value(),
+        clock = clock,
+        mapper = objectMapper,
+        choice = HookBundleChoice(properties.home.resolve("hook-bundles")),
+        reviewerAgent = reviewerAgent,
+    )
 }

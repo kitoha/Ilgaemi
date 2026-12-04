@@ -115,6 +115,7 @@ data class TaskDetail(
     val tree: TreeComparison,
     val stopBlocks: Int,
     val gradeVerificationId: String? = null,
+    val reviewHold: String? = null,
 )
 
 data class Question(val text: String, val options: List<String>)

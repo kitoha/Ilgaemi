@@ -73,7 +73,7 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
             setReason(event.target.value)
           }}
         />
-        <p className={styles.dialogHint}>반려하면 할 일로 돌아가고, 사유는 업무 문서의 반려 항목에 남아요.</p>
+        <p className={styles.dialogHint}>반려하면 할 일로 돌아가고, 사유는 업무 문서의 판정 항목에 날짜와 함께 남아요.</p>
         {reject.isError ? (
           <p className={styles.cardError} role="alert">
             {describeError(reject.error)}
