@@ -1,0 +1,14 @@
+{
+  "task": { "id": "T12", "projectId": "ilgaemi", "title": "알림 개선", "state": "리뷰 대기", "grade": "verified", "docPath": "vault/업무/T12.md", "deps": [], "approval": { "blockedReason": null } },
+  "solutions": [{ "text": "훅을 한 트랜잭션으로 저장", "commit": "a1b2c3d4" }],
+  "confirmations": ["응답 2.1초 → 0.3초, 테스트 추가"],
+  "review": ["재시도가 없음. 다음에 남김"],
+  "next": [
+    { "text": "실패한 알림 재발송", "title": "실패한 알림 재발송", "description": "T12 알림 개선에서 남긴 일이에요." },
+    { "text": "알림 속도 재기", "title": "알림 속도 재기", "description": "T12 알림 개선에서 남긴 일이에요." }
+  ],
+  "changes": { "areas": [{ "path": "server/ingest", "files": 4 }, { "path": ".", "files": 1 }], "total": 5 },
+  "evidence": { "grade": "verified", "testCount": 214, "verifiedTree": "3f9a1c2d", "currentTree": "3f9a1c2d", "treeSame": true },
+  "approvable": true,
+  "blockedReason": null
+}

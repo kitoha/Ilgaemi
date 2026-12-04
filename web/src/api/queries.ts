@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ActivityList } from '../features/activity/activity'
 import type { TaskDetail } from '../features/board/columns'
+import type { VerdictCard } from '../features/verdict/verdict'
 import type { FileDiff, TaskFileList } from '../features/task/evidence/types'
 import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
@@ -15,6 +16,7 @@ export const queryKeys = {
   task: (taskId: string, projectId?: string) =>
     projectId === undefined ? (['task', taskId] as const) : (['task', taskId, projectId] as const),
   activities: (projectId: string) => ['activities', projectId] as const,
+  verdictCard: (taskId: string, projectId: string) => ['task', taskId, projectId, 'verdict-card'] as const,
   taskFiles: (taskId: string) => ['task-files', taskId] as const,
   taskDiff: (taskId: string, path: string) => ['task-diff', taskId, path] as const,
   sessions: () => ['sessions'] as const,
@@ -62,6 +64,11 @@ export const queryOptions = {
     queryKey: queryKeys.activities(projectId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       apiGet<ActivityList>(`/api/projects/${encodeURIComponent(projectId)}/activities`, { limit }, signal),
+  }),
+  verdictCard: (taskId: string, projectId: string) => ({
+    queryKey: queryKeys.verdictCard(taskId, projectId),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      apiGet<VerdictCard>(`/api/tasks/${encodeURIComponent(taskId)}/verdict-card`, { project: projectId }, signal),
   }),
   sessions: () => ({
     queryKey: queryKeys.sessions(),

@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { documentsDir, filesDir, loadScenario } from './lib/scenario.ts'
-import { insertEndedSession, openDatabase } from './lib/seed.ts'
+import { currentTree, insertEndedSession, openDatabase } from './lib/seed.ts'
 
 const scenario = loadScenario('task-detail')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
@@ -14,13 +13,6 @@ const screenshotsDirectory = join(import.meta.dirname, '..', 'e2e-results', 'scr
 const reviewTaskIds = ['T09', 'T10']
 
 let daemon: RunningDaemon
-
-function currentTree(directory: string): string {
-  const index = join(mkdtempSync(join(tmpdir(), 'ilgaemi-e2e-index-')), 'index')
-  const environment = { ...process.env, GIT_INDEX_FILE: index }
-  execFileSync('git', ['add', '-A'], { cwd: directory, env: environment, stdio: 'ignore' })
-  return execFileSync('git', ['write-tree'], { cwd: directory, env: environment }).toString().trim()
-}
 
 function repositoryOf(taskId: string): string {
   return join(daemon.projectRoot, `review-repo-${taskId}`)
@@ -86,7 +78,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
 
     await page.goto(await daemon.openUrl('/projects/demo/tasks/T09'))
-    await expect(page.getByText(/검증한 트리와 지금 트리가 같아요/)).toBeVisible()
+    await expect(page.getByText(/검사한 코드와 지금 코드가 같아요/)).toBeVisible()
+    await page.getByText('자세한 근거').click()
     await expect(page.getByRole('region', { name: '변경 파일' }).getByText(/파일 2개/)).toBeVisible()
     await page.getByRole('button', { name: /SseStreamTest\.kt/ }).click()
     await expect(page.getByRole('group', { name: /SseStreamTest\.kt 변경 내용/ })).toBeVisible()
@@ -126,11 +119,14 @@ test('상태가 그대로인 문서 본문 편집도 새로고침 없이 화면�
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
 })
 
-test('검증됨이고 트리가 같은 업무를 상세에서 승인하면 끝이 된다', async ({ page }) => {
+test('검사를 통과한 업무를 판정 카드에서 승인하면 끝이 된다', async ({ page }) => {
   await page.goto(await daemon.openUrl('/projects/demo/tasks/T09'))
 
   await page.getByRole('button', { name: '승인' }).click()
 
+  await expect(page.getByText('승인했어요')).toBeVisible()
+  await expect(page.getByText(/코드는 아직 병합되지 않았으니/)).toBeVisible()
+  await expect(page.getByRole('link', { name: '다음 판정 T10' })).toBeVisible()
   await expect(page.getByRole('button', { name: '승인' })).toHaveCount(0)
   await expect(page.getByText('끝', { exact: true }).first()).toBeVisible()
   expect(readFileSync(documentPath('T09'), 'utf8')).toContain('state: 완료')
@@ -146,11 +142,11 @@ test('변경 파일을 펼칠 때만 diff를 읽고 건너뛰기 표식이 추�
   await page.goto(await daemon.openUrl('/projects/demo/tasks/T10'))
 
   const files = page.getByRole('region', { name: '변경 파일' })
-  await expect(files.getByText(/파일 2개/)).toBeVisible()
   await expect(page.getByText(/건너뛰기 표식이 추가됐어요/)).toBeVisible()
   expect(diffRequests.some((url) => url.includes('work.txt'))).toBe(false)
 
   await page.getByRole('button', { name: '그 줄 보기' }).click()
+  await expect(files.getByText(/파일 2개/)).toBeVisible()
   await expect(files.getByText('건너뛰기 추가됨')).toBeVisible()
   await expect(files.getByRole('group', { name: /SseStreamTest\.kt 변경 내용/ })).toContainText('@Disabled("나중에")')
   expect(diffRequests.some((url) => url.includes('work.txt'))).toBe(false)
@@ -162,12 +158,13 @@ test('검증한 뒤 파일이 바뀌면 승인을 끄고 검증 뒤 바뀜을 �
   await page.goto(await daemon.openUrl('/projects/demo/tasks/T10'))
 
   await expect(page.getByRole('button', { name: '승인' })).toBeDisabled()
-  await expect(page.getByText(/검증한 뒤 파일 1개가 바뀌었어요/)).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '다시 검사' })).toBeVisible()
+  await page.getByText('자세한 근거').click()
   await expect(page.getByRole('region', { name: '변경 파일' }).getByText('검증 뒤 바뀜')).toBeVisible()
   await page.screenshot({ path: join(screenshotsDirectory, 'task-detail-cannot-approve.png'), fullPage: true })
 
-  await page.getByRole('button', { name: '다시 검증' }).click()
+  await page.getByRole('button', { name: '다시 검사' }).click()
 
-  await expect(page.getByRole('button', { name: '검증 시작함' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /검사 (시작함|중)/ })).toBeDisabled()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

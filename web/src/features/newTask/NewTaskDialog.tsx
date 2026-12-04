@@ -10,6 +10,8 @@ interface NewTaskDialogProps {
   projectIds: string[]
   initialProjectId: string
   onClose: () => void
+  initialTask?: { title: string; description: string }
+  onCreated?: (taskId: string) => void
 }
 
 function useCloseOnEscape(onClose: () => void) {
@@ -26,12 +28,12 @@ function useCloseOnEscape(onClose: () => void) {
   }, [onClose])
 }
 
-export function NewTaskDialog({ projectIds, initialProjectId, onClose }: NewTaskDialogProps) {
+export function NewTaskDialog({ projectIds, initialProjectId, onClose, initialTask, onCreated }: NewTaskDialogProps) {
   const id = useId()
   const create = useCreateTask()
   const [projectId, setProjectId] = useState(initialProjectId)
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [title, setTitle] = useState(initialTask?.title ?? '')
+  const [description, setDescription] = useState(initialTask?.description ?? '')
   const [role, setRole] = useState('')
   const [deps, setDeps] = useState<string[]>([])
   const titleRef = useRef<HTMLInputElement>(null)
@@ -52,15 +54,18 @@ export function NewTaskDialog({ projectIds, initialProjectId, onClose }: NewTask
     if (!canSubmit) {
       return
     }
-    create.mutate({
-      projectId,
-      task: {
-        title: title.trim(),
-        ...(description.trim() === '' ? {} : { description: description.trim() }),
-        ...(role.trim() === '' ? {} : { role: role.trim() }),
-        deps,
+    create.mutate(
+      {
+        projectId,
+        task: {
+          title: title.trim(),
+          ...(description.trim() === '' ? {} : { description: description.trim() }),
+          ...(role.trim() === '' ? {} : { role: role.trim() }),
+          deps,
+        },
       },
-    })
+      { onSuccess: (detail) => onCreated?.(detail.task.id) },
+    )
   }
 
   function changeProject(next: string) {
@@ -114,7 +119,7 @@ export function NewTaskDialog({ projectIds, initialProjectId, onClose }: NewTask
               autoComplete="off"
               onChange={(event) => setTitle(event.target.value)}
             />
-            <details className={styles.more}>
+            <details className={styles.more} open={initialTask !== undefined}>
               <summary className={styles.moreSummary}>더 적기 (선택)</summary>
               <label className={styles.label} htmlFor={`${id}-description`}>
                 설명

@@ -1,24 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { loadScenario } from './lib/scenario.ts'
-import { insertEndedSession, openDatabase } from './lib/seed.ts'
+import { currentTree, insertEndedSession, openDatabase } from './lib/seed.ts'
 
 const scenario = loadScenario('board-reject')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
 
 let daemon: RunningDaemon
 let repository: string
-
-function currentTree(directory: string): string {
-  const index = join(mkdtempSync(join(tmpdir(), 'ilgaemi-e2e-index-')), 'index')
-  const environment = { ...process.env, GIT_INDEX_FILE: index }
-  execFileSync('git', ['add', '-A'], { cwd: directory, env: environment, stdio: 'ignore' })
-  return execFileSync('git', ['write-tree'], { cwd: directory, env: environment }).toString().trim()
-}
 
 function seedVerifiedRun(): void {
   const database = openDatabase(daemon)

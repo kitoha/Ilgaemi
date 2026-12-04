@@ -6,6 +6,7 @@ import { queryOptions } from '../../api/queries'
 import { mostSpecificStatus, type Tone } from '../../ui/taskStatus'
 import { useAnswer } from '../board/actions'
 import type { TaskDetail } from '../board/columns'
+import { originState } from '../shell/origin'
 import { gradeBadge, reasonLine, taskPath, waitingLabel, type InboxTask } from './inbox'
 import styles from './HomePage.module.css'
 
@@ -106,7 +107,7 @@ function LinkRow({ task, now, label }: { task: InboxTask; now: Date; label: stri
       task={task}
       now={now}
       action={
-        <Link to={taskPath(task)} className={styles.action} aria-label={`${task.id} ${task.title} ${label}`}>
+        <Link to={taskPath(task)} state={originState('홈', '/')} className={styles.action} aria-label={`${task.id} ${task.title} ${label}`}>
           {label}
         </Link>
       }
