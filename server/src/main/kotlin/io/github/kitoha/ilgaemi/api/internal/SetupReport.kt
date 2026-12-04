@@ -16,7 +16,15 @@ data class SetupReport(
 
     data class Config(val path: String, val error: String?, val restartRequired: List<String>)
 
-    data class Project(val name: String, val root: String, val vault: String, val problems: List<String>)
+    data class Project(
+        val name: String,
+        val root: String,
+        val vault: String,
+        val problems: List<String>,
+        val verify: Verify,
+    )
+
+    data class Verify(val fast: List<String>, val full: List<String>)
 
     data class Hooks(
         val settingsPath: String,
@@ -51,6 +59,7 @@ class SetupReporter(
                         if (!Files.isDirectory(project.root)) add(ROOT_MISSING)
                         if (!Files.isDirectory(project.vault)) add(VAULT_MISSING)
                     },
+                    verify = SetupReport.Verify(project.verify.fast, project.verify.full),
                 )
             },
             hooks = SetupReport.Hooks(hooks.settingsPath.toString(), hooks.installed, hooks.missingEvents, hooks.error),
