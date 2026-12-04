@@ -1,0 +1,10 @@
+{
+  "task": { "id": "T12", "projectId": "ilgaemi", "title": "알림 개선", "state": "질문 있음", "docPath": "vault/업무/T12.md", "deps": [] },
+  "body": "",
+  "question": { "text": "속도와 재발송 중 무엇을 먼저 할까요?", "options": ["재발송 먼저", "속도 먼저"] },
+  "stopBlocks": 0,
+  "transitions": [],
+  "tree": {},
+  "verifications": [],
+  "waitingTasks": []
+}

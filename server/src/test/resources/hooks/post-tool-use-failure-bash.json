@@ -1,0 +1,20 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
+  "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "./gradlew test",
+    "description": "Run tests"
+  },
+  "error": "Exit code 1\n> Task :server:test FAILED",
+  "is_interrupt": false,
+  "tool_use_id": "toolu_01GradleTest",
+  "duration_ms": 12
+}

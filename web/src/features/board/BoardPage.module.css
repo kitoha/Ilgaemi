@@ -24,6 +24,12 @@
   color: var(--status-blocked-fg);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 .toggle {
   display: inline-flex;
   padding: 3px;

@@ -1,22 +1,36 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { homeActivities, homeProjects, inboxItems, inboxOf, questionDetail } from '../../test/home'
 import { session } from '../../test/sessions'
 import { HomePage } from './HomePage'
 import { oldestFirst, type InboxTask } from './inbox'
 
-const hour = 3_600_000
+vi.mock('./OfficePanel', () => ({ default: () => <div>오피스 그림</div> }))
 
-function task(overrides: Partial<InboxTask>): InboxTask {
-  return { id: 'T12', projectId: 'ilgaemi', title: '제목', state: '질문 있음', docPath: 'x.md', deps: [], ...overrides }
-}
+type Route = unknown | ((init?: RequestInit) => Response)
 
-function respond(routes: Record<string, unknown>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(routes[url] ?? {}), { status: 200 }))),
-  )
+const detailUrl = '/api/tasks/T12?project=ilgaemi'
+const answerUrl = '/api/tasks/T12/answer?project=ilgaemi'
+const activityUrl = '/api/projects/ilgaemi/activities?limit=30'
+
+function respond(overrides: Record<string, Route> = {}) {
+  const routes: Record<string, Route> = {
+    '/api/inbox': inboxOf(inboxItems()),
+    '/api/projects': homeProjects(),
+    '/api/sessions': { sessions: [] },
+    [detailUrl]: questionDetail(),
+    [activityUrl]: homeActivities(),
+    ...overrides,
+  }
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const route = routes[url] ?? {}
+    return Promise.resolve(typeof route === 'function' ? (route as (init?: RequestInit) => Response)(init) : new Response(JSON.stringify(route), { status: 200 }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 function renderHome() {
@@ -29,81 +43,142 @@ function renderHome() {
   )
 }
 
-const project = { id: 'ilgaemi', total: 47, counts: { 완료: 3, '질문 있음': 1, 막힘: 1, '리뷰 대기': 2, '진행 중': 2 }, nextTodo: { id: 'T05', title: 'GitHub Actions CI' } }
+async function inboxRows(): Promise<HTMLElement[]> {
+  const region = screen.getByRole('region', { name: '나에게 온 일' })
+  const list = await within(region).findByRole('list')
+  return Array.from(list.children) as HTMLElement[]
+}
+
+function answered(overrides: Partial<InboxTask>) {
+  const detail = questionDetail()
+  return () => new Response(JSON.stringify({ ...detail, question: null, task: { ...detail.task, ...overrides } }), { status: 200 })
+}
 
 describe('홈 화면', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('질문·막힘·리뷰를 오래 기다린 순으로 이유와 기다린 시간, 행동과 함께 보여 준다', async () => {
-    const now = Date.now()
-    respond({
-      '/api/inbox': {
-        counts: {},
-        projectErrors: [],
-        items: [
-          task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', summary: '검증한 그대로예요.', waitingSince: now - 2 * hour }),
-          task({ id: 'T12', title: 'Modulith', state: '질문 있음', summary: '버전을 정해 주세요.', waitingSince: now - 23 * hour }),
-          task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', summary: '테스트가 1개 늘었어요.', waitingSince: now - 5 * hour }),
-        ],
-      },
-      '/api/projects': [project],
-      '/api/sessions': { sessions: [] },
-    })
+  it('나에게 온 일을 오래 기다린 순으로 상태 배지, 기다린 시간, 행동과 함께 보여 준다', async () => {
+    respond({ '/api/sessions': { sessions: [session()] } })
     renderHome()
 
-    const list = await within(screen.getByRole('region', { name: '오늘 볼 것' })).findByRole('list')
-    const rows = within(list).getAllByRole('listitem')
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('T12'),
-      expect.stringContaining('T11'),
-      expect.stringContaining('T09'),
-    ])
-    expect(rows[0]).toHaveTextContent('질문 있음')
-    expect(rows[0]).toHaveTextContent('버전을 정해 주세요.')
+    const rows = await inboxRows()
+    expect(rows.map((row) => within(row).getByText(/^T\d+$/).textContent)).toEqual(['T12', 'T30', 'T09'])
+    expect(rows[0]).toHaveTextContent('질문')
     expect(rows[0]).toHaveTextContent('23시간 기다림')
-    expect(within(rows[0]!).getByRole('link', { name: /답변/ })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T12')
-    expect(rows[1]).toHaveTextContent('근거 부족')
-    expect(within(rows[1]!).getByRole('link', { name: /보기/ })).toBeInTheDocument()
-    expect(rows[2]).toHaveTextContent('검증됨')
-    expect(screen.getByText('디렉터가 확인할 업무 3건. 지금 일하는 개미는 없어요.')).toBeInTheDocument()
+    expect(rows[1]).toHaveTextContent('막힘')
+    expect(rows[1]).toHaveTextContent('git 임시 인덱스를 만들지 못했어요.')
+    expect(within(rows[1]!).getByRole('link', { name: 'T30 지문 계산 보기' })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T30')
+    expect(rows[2]).toHaveTextContent('판정 대기')
+    expect(rows[2]).toHaveTextContent('검사 통과')
+    expect(within(rows[2]!).getByRole('link', { name: 'T09 훅 수신 판정하기' })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T09')
+    expect(await screen.findByText('확인할 일 3건 · 개미 1마리가 일하는 중이에요.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '홈' })).toBeInTheDocument()
   })
 
-  it('일하는 개미의 업무와 마지막 도구 활동을 보이고 세션 모두 보기로 이어진다', async () => {
-    respond({
-      '/api/inbox': { counts: {}, projectErrors: [], items: [] },
-      '/api/projects': [],
-      '/api/sessions': {
-        sessions: [session({ id: 's1', lastTool: { tool: 'Edit', target: 'ProcessRunner.kt', at: new Date().toISOString() } })],
-      },
-    })
+  it('질문 행에서 선택지 버튼을 누르면 그 글이 바로 답으로 가고 결과를 알린다', async () => {
+    const fetchMock = respond({ [answerUrl]: answered({ state: '할 일' }) })
+    renderHome()
+    const rows = await inboxRows()
+    expect(await within(rows[0]!).findByText('속도와 재발송 중 무엇을 먼저 할까요?')).toBeInTheDocument()
+
+    await userEvent.click(within(rows[0]!).getByRole('button', { name: '2. 속도 먼저' }))
+
+    expect(await screen.findByText('답했어요. T12는 할 일로 돌아갔어요.')).toBeInTheDocument()
+    const sent = fetchMock.mock.calls.find(([url]) => url === answerUrl)
+    expect(sent?.[1]?.body).toBe(JSON.stringify({ text: '속도 먼저' }))
+  })
+
+  it('직접 답하기를 누르면 입력창이 펴지고 적은 글을 보낸다', async () => {
+    const fetchMock = respond({ [answerUrl]: answered({ state: '할 일' }) })
+    renderHome()
+    const rows = await inboxRows()
+
+    await userEvent.click(await within(rows[0]!).findByRole('button', { name: '직접 답하기' }))
+    const send = within(rows[0]!).getByRole('button', { name: '답변 보내기' })
+    expect(send).toBeDisabled()
+    await userEvent.type(within(rows[0]!).getByRole('textbox', { name: 'T12 답변' }), ' 둘 다 해 주세요 ')
+    await userEvent.click(send)
+
+    expect(await screen.findByText('답했어요. T12는 할 일로 돌아갔어요.')).toBeInTheDocument()
+    const sent = fetchMock.mock.calls.find(([url]) => url === answerUrl)
+    expect(sent?.[1]?.body).toBe(JSON.stringify({ text: '둘 다 해 주세요' }))
+  })
+
+  it('선택지가 없는 질문은 답하기 버튼만 보인다', async () => {
+    const detail = questionDetail()
+    respond({ [detailUrl]: { ...detail, question: { text: '어떻게 할까요?', options: [] } } })
+    renderHome()
+    const rows = await inboxRows()
+
+    expect(await within(rows[0]!).findByText('어떻게 할까요?')).toBeInTheDocument()
+    expect(within(rows[0]!).getAllByRole('button').map((button) => button.textContent)).toEqual(['답하기'])
+  })
+
+  it('답을 보내지 못하면 그 행에 이유를 보이고 입력을 남긴다', async () => {
+    respond({ [answerUrl]: () => new Response(JSON.stringify({ detail: '답변을 저장하지 못했어요.' }), { status: 500 }) })
+    renderHome()
+    const rows = await inboxRows()
+
+    await userEvent.click(await within(rows[0]!).findByRole('button', { name: '직접 답하기' }))
+    await userEvent.type(within(rows[0]!).getByRole('textbox'), '속도부터')
+    await userEvent.click(within(rows[0]!).getByRole('button', { name: '답변 보내기' }))
+
+    expect(await within(rows[0]!).findByRole('alert')).toHaveTextContent('답변을 저장하지 못했어요.')
+    expect(within(rows[0]!).getByRole('textbox')).toHaveValue('속도부터')
+  })
+
+  it('활동을 최근 것부터 시각, 개미, 업무와 함께 보여 준다', async () => {
+    respond()
     renderHome()
 
-    const working = await screen.findByRole('region', { name: '지금 일하는 개미' })
-    expect(await within(working).findByText('백엔드 개미')).toBeInTheDocument()
-    expect(working).toHaveTextContent('T31')
-    expect(working).toHaveTextContent('Edit · ProcessRunner.kt · 방금')
-    expect(within(working).getByRole('link', { name: '세션 모두 보기' })).toHaveAttribute('href', '/sessions')
+    const region = await screen.findByRole('region', { name: '활동' })
+    const items = await within(region).findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('백엔드 개미 · T09')
+    expect(items[0]).toHaveTextContent('HookController.kt 고침 ×3')
+    expect(items[1]).toHaveTextContent('명령 실패: ./gradlew test · 종료 코드 1')
+    expect(items[1]).toHaveAttribute('data-failed', 'true')
   })
 
-  it('프로젝트 카드에 완료 수, 상태별 개수, 다음 할 일을 보인다', async () => {
-    respond({ '/api/inbox': { counts: {}, projectErrors: [], items: [] }, '/api/projects': [project], '/api/sessions': { sessions: [] } })
+  it('활동을 불러오지 못해도 활동 칸에만 오류를 보인다', async () => {
+    respond({ [activityUrl]: () => new Response('{}', { status: 400 }) })
+    renderHome()
+
+    const region = await screen.findByRole('region', { name: '활동' })
+    expect(await within(region).findByRole('alert')).toHaveTextContent('활동을 불러오지 못했어요')
+    expect(await inboxRows()).toHaveLength(3)
+  })
+
+  it('라이브 오피스를 크게 보기 링크와 함께 보여 주고 지금 일하는 개미 구역은 없다', async () => {
+    respond()
+    renderHome()
+
+    const office = await screen.findByRole('region', { name: '라이브 오피스' })
+    expect(await within(office).findByText('오피스 그림')).toBeInTheDocument()
+    expect(within(office).getByRole('link', { name: '크게 보기' })).toHaveAttribute('href', '/office')
+    expect(screen.queryByRole('region', { name: '지금 일하는 개미' })).not.toBeInTheDocument()
+  })
+
+  it('프로젝트 카드에 끝난 수, 상태별 개수, 다음 할 일을 보인다', async () => {
+    respond({ '/api/inbox': inboxOf([]) })
     renderHome()
 
     const card = await screen.findByRole('region', { name: '프로젝트' })
-    expect(await within(card).findByText('47개 중 3개 완료')).toBeInTheDocument()
-    expect(card).toHaveTextContent('질문 1 · 막힘 1 · 리뷰 대기 2 · 진행 중 2')
+    expect(await within(card).findByText('47개 중 3개 끝')).toBeInTheDocument()
+    expect(card).toHaveTextContent('하는 중 3 · 판정 대기 2 · 질문 1 · 막힘 1')
     expect(card).toHaveTextContent('다음 할 일 · T05 GitHub Actions CI')
     expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '6')
   })
 
-  it('볼 것이 없으면 빈 화면 문구를 보여 준다', async () => {
-    respond({ '/api/inbox': { counts: {}, projectErrors: [], items: [] }, '/api/projects': [], '/api/sessions': { sessions: [] } })
+  it('할 것과 활동이 없으면 빈 화면 문구를 보여 준다', async () => {
+    respond({ '/api/inbox': inboxOf([]), [activityUrl]: { activities: [] } })
     renderHome()
 
-    expect(await screen.findByText('오늘 볼 것이 없어요')).toBeInTheDocument()
-    expect(screen.getByText('질문이나 리뷰 요청이 오면 여기 보여요.')).toBeInTheDocument()
+    expect(await screen.findByText('지금은 할 게 없어요')).toBeInTheDocument()
+    expect(screen.getByText('질문이나 판정할 일이 생기면 여기에 와요.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 활동이 없어요. 개미가 출근하면 한 줄씩 쌓여요.')).toBeInTheDocument()
   })
 
   it('데몬에 연결하지 못하면 안내를 보여 준다', async () => {
@@ -116,7 +191,12 @@ describe('홈 화면', () => {
 
 describe('기다린 순 정렬', () => {
   it('기다린 시간이 모르는 업무를 맨 앞에 둔다', () => {
-    const sorted = oldestFirst([task({ id: 'B', waitingSince: 200 }), task({ id: 'C', waitingSince: 100 }), task({ id: 'A', waitingSince: null })])
+    const base = inboxItems()[0]!
+    const sorted = oldestFirst([
+      { ...base, id: 'B', waitingSince: 200 },
+      { ...base, id: 'C', waitingSince: 100 },
+      { ...base, id: 'A', waitingSince: null },
+    ])
     expect(sorted.map((item) => item.id)).toEqual(['A', 'C', 'B'])
   })
 })

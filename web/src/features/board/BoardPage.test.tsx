@@ -3,12 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { boardTask as task } from '../../test/board'
 import { BoardPage } from './BoardPage'
 import type { BoardTask } from './columns'
-
-function task(overrides: Partial<BoardTask>): BoardTask {
-  return { id: 'T01', projectId: 'ilgaemi', title: '제목', state: '할 일', role: '백엔드', docPath: 'd.md', deps: [], ...overrides }
-}
 
 const verifiedReview = task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', treeSame: true, summary: '검증한 트리와 지금 트리가 같아요', approval: { blockedReason: null } })
 const insufficientReview = task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', treeSame: true, summary: '건너뛴 테스트가 1개 늘었어요' })
@@ -65,11 +62,11 @@ describe('업무 보드', () => {
     serve([task({ id: 'T05', state: '할 일' }), task({ id: 'T31', state: '진행 중' }), verifiedReview, task({ id: 'T03', state: '완료' })])
     renderBoard()
 
-    expect(await screen.findByText('4개 중 1개 완료 · 리뷰 대기 1')).toBeInTheDocument()
+    expect(await screen.findByText('4개 중 1개 끝 · 판정 대기 1')).toBeInTheDocument()
     expect(within(await column('할 일')).getByText('T05')).toBeInTheDocument()
-    expect(within(await column('진행 중')).getByText('T31')).toBeInTheDocument()
-    expect(within(await column('리뷰 대기')).getByText('T09')).toBeInTheDocument()
-    expect(within(await column('완료')).getByText('T03')).toBeInTheDocument()
+    expect(within(await column('하는 중')).getByText('T31')).toBeInTheDocument()
+    expect(within(await column('판정 대기')).getByText('T09')).toBeInTheDocument()
+    expect(within(await column('끝')).getByText('T03')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '기록' })).toHaveAttribute('href', '/projects/ilgaemi/history')
   })
 
@@ -82,18 +79,18 @@ describe('업무 보드', () => {
     renderBoard()
 
     const todo = await column('할 일')
-    expect(todo).toHaveTextContent('완료를 기다려요')
+    expect(todo).toHaveTextContent('끝나면 시작해요')
     expect(within(todo).getByRole('link', { name: 'T09' })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T09')
     expect(todo).toHaveTextContent('버전을 정해 주세요.')
-    expect(todo).toHaveTextContent('질문 있음')
-    expect(await column('진행 중')).toHaveTextContent('서브모듈 경로에서 실패해요.')
+    expect(todo).toHaveTextContent('질문')
+    expect(await column('하는 중')).toHaveTextContent('서브모듈 경로에서 실패해요.')
   })
 
   it('검증됨이고 트리가 같은 카드에만 승인·반려가 있고 나머지는 자세히 보기다', async () => {
     serve([verifiedReview, insufficientReview])
     renderBoard()
 
-    const review = await column('리뷰 대기')
+    const review = await column('판정 대기')
     await waitFor(() => expect(within(review).getByRole('button', { name: '승인' })).toBeInTheDocument())
     expect(within(review).getAllByRole('button', { name: '승인' })).toHaveLength(1)
     expect(within(review).getAllByRole('link', { name: '자세히 보기' })).toHaveLength(1)
@@ -103,7 +100,7 @@ describe('업무 보드', () => {
     serve([{ ...verifiedReview, treeSame: false, approval: { blockedReason: '검증한 뒤 파일이 바뀌었어요.' } }])
     renderBoard()
 
-    const review = await column('리뷰 대기')
+    const review = await column('판정 대기')
     expect(await within(review).findByRole('link', { name: '자세히 보기' })).toBeInTheDocument()
     expect(within(review).queryByRole('button', { name: '승인' })).not.toBeInTheDocument()
   })
@@ -188,7 +185,7 @@ describe('업무 보드', () => {
     expect(screen.queryByRole('region', { name: /^문서 오류/ })).not.toBeInTheDocument()
   })
 
-  it('프로젝트가 없으면 오늘 볼 것으로 돌아가는 링크를 준다', async () => {
+  it('프로젝트가 없으면 홈으로 돌아가는 링크를 준다', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 404, detail: '등록되지 않은 프로젝트예요' }), { status: 404 }))),
@@ -196,7 +193,7 @@ describe('업무 보드', () => {
     renderBoard()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('이 프로젝트를 찾을 수 없어요')
-    expect(screen.getByRole('link', { name: '오늘 볼 것으로 돌아가기' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: '홈으로 돌아가기' })).toHaveAttribute('href', '/')
   })
 
   it('데몬에 닿지 않으면 다시 불러오기 버튼으로 다시 읽는다', async () => {

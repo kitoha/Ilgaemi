@@ -1,0 +1,51 @@
+.note,
+.list {
+  height: 100%;
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.note {
+  padding: var(--space-lg);
+  color: var(--color-ink-3);
+  font-size: var(--text-body-md-size);
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.list:focus-visible {
+  outline: 3px solid var(--color-focus);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.item + .item {
+  border-top: 0.5px solid var(--color-line);
+}
+
+.meta {
+  color: var(--color-ink-3);
+  font-size: var(--text-label-md-size);
+  line-height: var(--text-label-md-line);
+}
+
+.text {
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.item[data-failed='true'] .text {
+  color: var(--status-blocked-fg);
+}

@@ -1,0 +1,6 @@
+{
+  "activities": [
+    { "id": "2", "at": 1765000920000, "kind": "file", "text": "HookController.kt 고침", "failed": false, "count": 3, "projectId": "ilgaemi", "taskId": "T09", "taskTitle": "훅 수신", "sessionId": "s1", "role": "백엔드" },
+    { "id": "1", "at": 1765000860000, "kind": "command", "text": "명령 실패: ./gradlew test · 종료 코드 1", "failed": true, "count": 1, "projectId": "ilgaemi", "taskId": "T09", "taskTitle": "훅 수신", "sessionId": "s1", "role": "백엔드" }
+  ]
+}

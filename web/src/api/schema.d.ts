@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ant/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ant/tasks/{id}/ask": {
         parameters: {
             query?: never;
@@ -164,6 +180,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ofProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/daily-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dailySummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/direction-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["directionCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/history": {
         parameters: {
             query?: never;
@@ -189,7 +253,7 @@ export interface paths {
         };
         get: operations["board"];
         put?: never;
-        post?: never;
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -268,6 +332,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ofTask"];
         put?: never;
         post?: never;
         delete?: never;
@@ -392,6 +472,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Activity: {
+            /** Format: int64 */
+            at: number;
+            /** Format: int32 */
+            count: number;
+            failed: boolean;
+            id: string;
+            kind: string;
+            projectId: string;
+            role?: string | null;
+            sessionId?: string | null;
+            taskId?: string | null;
+            taskTitle?: string | null;
+            text: string;
+        };
+        ActivityList: {
+            activities: components["schemas"]["Activity"][];
+        };
         AnswerRequest: {
             text?: string | null;
         };
@@ -433,6 +531,13 @@ export interface components {
             port: number;
             url: string;
         };
+        DailySummary: {
+            content: string;
+            date: string;
+            path: string;
+            projectId: string;
+            result: string;
+        };
         Decision: {
             character?: string | null;
             projectId: string;
@@ -440,6 +545,14 @@ export interface components {
         };
         DecisionRequest: {
             decisions: components["schemas"]["Decision"][];
+        };
+        DirectionCheck: {
+            created: boolean;
+            date: string;
+            projectId: string;
+            reportPath: string;
+            taskId: string;
+            title: string;
         };
         FileDiff: {
             path: string;
@@ -465,6 +578,12 @@ export interface components {
             backupPath?: string | null;
             settingsPath: string;
             updated: string[];
+        };
+        NewTaskRequest: {
+            deps?: string[] | null;
+            description?: string | null;
+            role?: string | null;
+            title?: string | null;
         };
         OpenUrlResponse: {
             /** Format: int64 */
@@ -678,6 +797,33 @@ export interface operations {
             };
         };
     };
+    start: {
+        parameters: {
+            query: {
+                cwd: string;
+                repository?: string;
+                task?: string;
+                project?: string;
+            };
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain;charset=UTF-8": string;
+                };
+            };
+        };
+    };
     ask: {
         parameters: {
             query?: {
@@ -868,6 +1014,74 @@ export interface operations {
             };
         };
     };
+    ofProject: {
+        parameters: {
+            query?: {
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityList"];
+                };
+            };
+        };
+    };
+    dailySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DailySummary"];
+                };
+            };
+        };
+    };
+    directionCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectionCheck"];
+                };
+            };
+        };
+    };
     history: {
         parameters: {
             query?: {
@@ -911,6 +1125,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
                 };
             };
         };
@@ -1039,6 +1279,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TaskDetail"];
+                };
+            };
+        };
+    };
+    ofTask: {
+        parameters: {
+            query?: {
+                project?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityList"];
                 };
             };
         };

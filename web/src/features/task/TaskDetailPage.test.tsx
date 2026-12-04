@@ -86,8 +86,8 @@ describe('업무 상세', () => {
 
     const title = await screen.findByRole('heading', { level: 1, name: /T09\s+훅 수신/ })
     expect(title).toHaveFocus()
-    expect(screen.getByText('리뷰 대기')).toBeInTheDocument()
-    expect(screen.getByText('검증됨')).toBeInTheDocument()
+    expect(screen.getByText('판정 대기')).toBeInTheDocument()
+    expect(screen.getByText('검사 통과')).toBeInTheDocument()
     expect(screen.getByText('M1 관찰 · 크기 M')).toBeInTheDocument()
     expect(screen.getByText('vault/업무/T09-훅-수신.md')).toBeInTheDocument()
   })
@@ -100,7 +100,7 @@ describe('업무 상세', () => {
     expect(screen.getByText('Claude Code 세션이 무엇을 하는지 기록할 입구가 없다.')).toBeInTheDocument()
     expect(screen.getByLabelText('커밋 a1b2c3d')).toBeInTheDocument()
     expect(screen.getByText('개미가 적음').nextElementSibling).toHaveTextContent('확인 고정 파일 6개 재생 계약 테스트 통과')
-    expect(screen.getByText('기계가 확인').nextElementSibling).toHaveTextContent('검증됨 · 테스트 18개')
+    expect(screen.getByText('기계가 확인').nextElementSibling).toHaveTextContent('검사 통과 · 테스트 18개')
     expect(screen.getByRole('heading', { name: '다음' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '완료 기준' }).parentElement).toHaveTextContent('2 / 3')
   })
@@ -111,7 +111,7 @@ describe('업무 상세', () => {
 
     const info = await screen.findByRole('region', { name: '업무 정보' })
     expect(within(info).getByText('백엔드 개미')).toBeInTheDocument()
-    expect(within(info).getByRole('link', { name: /T07 완료/ })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T07')
+    expect(within(info).getByRole('link', { name: /T07 끝/ })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T07')
     expect(await within(info).findByText('ilgaemi/T09')).toBeInTheDocument()
     expect(within(info).getByText('7f3a2c')).toBeInTheDocument()
     expect(within(info).getByRole('link', { name: 'T10' })).toBeInTheDocument()
@@ -347,7 +347,7 @@ describe('검증 기록과 변경 파일', () => {
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeEnabled()
-    expect(screen.getByText('검증됨 · 테스트 18개')).toBeInTheDocument()
+    expect(screen.getByText('검사 통과 · 테스트 18개')).toBeInTheDocument()
   })
 
   it('검증한 기록이 없으면 빈 화면 문장을 보인다', async () => {
@@ -477,7 +477,7 @@ describe('검증 기록과 변경 파일', () => {
     expect(screen.getByRole('status')).toHaveTextContent('검증 중이에요')
     expect(screen.getByRole('button', { name: '검증 중' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '승인' })).toBeDisabled()
-    expect(screen.queryByText('검증 없음')).not.toBeInTheDocument()
+    expect(screen.queryByText('검사 전')).not.toBeInTheDocument()
   })
 
   it('승인할 수 있을 때는 다시 검증 버튼을 보이지 않는다', async () => {

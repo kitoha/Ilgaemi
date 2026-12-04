@@ -1,0 +1,17 @@
+ilgaemi:
+  schema: 1
+  port: 7420
+  env:
+    PATH: /usr/bin:/bin
+  projects:
+    - name: alpha
+      root: "{{alpha}}"
+      vault: "{{alpha}}/vault"
+      verify:
+        fast: ["./gradlew", "test"]
+        full:
+          - ./gradlew
+          - build
+    - vault: '{{beta}}/vault'
+      name: beta
+      root: {{beta}}  # 두 번째 프로젝트

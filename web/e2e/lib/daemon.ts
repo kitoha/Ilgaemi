@@ -125,7 +125,7 @@ export function projectEntry(scenario: Scenario, projectRoot: string): string[] 
 }
 
 export function configText(port: number, projectLines: string[]): string {
-  return ['ilgaemi:', '  schema: 1', `  port: ${port}`, ...projectLines, ''].join('\n')
+  return ['ilgaemi:', '  schema: 1', `  port: ${port}`, '  notifications:', '    enabled: false', ...projectLines, ''].join('\n')
 }
 
 const WARM_UP_TIMEOUT_MS = 60_000

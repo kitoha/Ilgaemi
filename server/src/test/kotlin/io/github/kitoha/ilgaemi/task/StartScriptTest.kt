@@ -495,6 +495,7 @@ class StartScriptTest {
         val environment = builder.environment()
         GitEnvironment.repositoryLocalVariables.forEach(environment::remove)
         environment.remove("ILGAEMI_TASK")
+        environment["ILGAEMI_HOME"] = scratch.resolve("ilgaemi-home").toString()
         environment["PATH"] = "$bin:${System.getenv("PATH")}"
         environment["FAKE_CLAUDE_RECORD"] = record.toString()
         environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
