@@ -12,12 +12,21 @@ const questions = [
   { key: 'mustNotDo', label: '하지 않을 것은?' },
 ] as const
 
-export function DirectionStep({ projectId }: { projectId: string }) {
+interface DirectionStepProps {
+  projectId: string
+  submitLabel?: string
+  onAnswered?: () => void
+}
+
+export function DirectionStep({ projectId, submitLabel = '첫 업무 만들기', onAnswered }: DirectionStepProps) {
   const queryClient = useQueryClient()
   const [answers, setAnswers] = useState({ building: '', mustKeep: '', mustNotDo: '' })
   const send = useMutation({
     mutationFn: () => answerDirectionTask(projectId, answers),
-    onSuccess: (task) => queryClient.setQueryData(queryKeys.directionTask(projectId), task),
+    onSuccess: (task) => {
+      queryClient.setQueryData(queryKeys.directionTask(projectId), task)
+      onAnswered?.()
+    },
   })
   const missing = answers.building.trim() === ''
 
@@ -48,7 +57,7 @@ export function DirectionStep({ projectId }: { projectId: string }) {
       <StepError error={send.error} />
       <div className={styles.actions}>
         <button type="submit" className={styles.primary} disabled={missing || send.isPending}>
-          첫 업무 만들기
+          {submitLabel}
         </button>
       </div>
     </form>

@@ -84,6 +84,10 @@
   padding: var(--space-md) var(--space-lg) var(--space-md) var(--space-md);
 }
 
+.row[data-expanded='true'] {
+  align-items: flex-start;
+}
+
 .row + .row {
   border-top: 0.5px solid var(--color-line);
 }

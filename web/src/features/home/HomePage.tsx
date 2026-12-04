@@ -10,8 +10,10 @@ import { useNow } from '../sessions/useNow'
 import { isSetupComplete, readSetup } from '../setup/steps'
 import { WrapUpButtons } from '../wrapUp/WrapUpButtons'
 import { answeredMessage } from './answered'
+import { DirectionRow } from './DirectionRow'
 import { InboxRow } from './InboxRow'
 import { doneCount, oldestFirst, projectCountLine, readInbox, readProjects, type ProjectSummary } from './inbox'
+import { useDirectionQuestions } from './useDirectionQuestions'
 import styles from './HomePage.module.css'
 
 const CLOCK_TICK_MS = 15_000
@@ -72,6 +74,9 @@ export function HomePage() {
   const tasks = oldestFirst(readInbox(inbox.data))
   const working = readSessions(sessions.data).filter((session) => session.state === 'active' && session.filesEditedWithoutTask === 0)
   const projectList = readProjects(projects.data)
+  const projectIds = projectList.map((project) => project.id)
+  const directions = useDirectionQuestions(projectIds)
+  const waitingCount = tasks.length + directions.length
 
   if (setup !== null && !isSetupComplete(setup)) {
     return <Navigate to="/setup" replace />
@@ -87,7 +92,6 @@ export function HomePage() {
   }
 
   const loading = inbox.isPending
-  const projectIds = projectList.map((project) => project.id)
   return (
     <section aria-busy={loading}>
       <header className={styles.header}>
@@ -96,7 +100,7 @@ export function HomePage() {
           <p className={styles.summary}>
             {loading
               ? '불러오는 중이에요.'
-              : `확인할 일 ${tasks.length}건 · ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
+              : `확인할 일 ${waitingCount}건 · ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -115,13 +119,21 @@ export function HomePage() {
         <p className={styles.announcement} aria-live="polite">
           {announcement}
         </p>
-        {loading ? null : tasks.length === 0 ? (
+        {loading ? null : waitingCount === 0 ? (
           <div className={styles.empty}>
             <p className={styles.emptyTitle}>지금은 할 게 없어요</p>
             <p className={styles.emptyText}>질문이나 판정할 일이 생기면 여기에 와요.</p>
           </div>
         ) : (
           <ul className={styles.list}>
+            {directions.map((question) => (
+              <DirectionRow
+                key={`direction/${question.projectId}`}
+                question={question}
+                showProject={projectIds.length > 1}
+                onAnswered={() => setAnnouncement(`답을 ${question.taskId} 업무에 적었어요.`)}
+              />
+            ))}
             {tasks.map((task) => (
               <InboxRow
                 key={`${task.projectId}/${task.id}`}
