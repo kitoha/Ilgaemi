@@ -17,6 +17,14 @@
 
 <sub>One pass through every screen on live data: the inbox with a question and a verified task waiting for review, the session list, the task board, a task detail ready to approve, an ant's question with its options, the history of state changes, and the live office.</sub>
 
+## Phase 2: pick, answer, judge
+
+![First run, home, a new task, an answered question, verdict cards and the daily summary](docs/demo/phase2.gif)
+
+<sub>The second phase in about a minute and a half: set up a project on the first-run screen, watch activity arrive on the home screen, create a task from one line and copy its start command, answer a question, send one task back and approve another from its verdict card, then write the daily summary and open a direction check. Recorded on a throwaway daemon with seeded tasks and replayed hooks, not on real Claude sessions. The screen is in Korean.</sub>
+
+What you do by hand is meant to be only picking, answering and judging. Ilgaemi still never merges or commits your code, and never runs Claude itself.
+
 ## Why
 
 Running several Claude sessions at once is fast until you lose the thread.

@@ -1,35 +1,15 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startDaemon, type RunningDaemon } from './lib/daemon.ts'
 import { loadScenario } from './lib/scenario.ts'
-import { currentTree, insertEndedSession, openDatabase } from './lib/seed.ts'
+import { createVerifiedRepository } from './lib/seed.ts'
 
 const scenario = loadScenario('verdict')
 const resultsDirectory = join(import.meta.dirname, '..', 'e2e-results', scenario.name)
 const screenshotsDirectory = join(import.meta.dirname, '..', 'e2e-results', 'screenshots')
 
 let daemon: RunningDaemon
-
-function createVerifiedRepository(taskId: string): void {
-  const repository = join(daemon.projectRoot, `verdict-repo-${taskId}`)
-  mkdirSync(join(repository, 'server', 'ingest'), { recursive: true })
-  mkdirSync(join(repository, 'web', 'src'), { recursive: true })
-  execFileSync('git', ['init', '--quiet', '--initial-branch', `ilgaemi/${taskId}`], { cwd: repository })
-  for (const path of ['server/ingest/Hook.kt', 'server/ingest/Writer.kt', 'web/src/App.tsx']) {
-    writeFileSync(join(repository, path), 'done')
-  }
-  const database = openDatabase(daemon)
-  database
-    .prepare(
-      `insert into verifications (id, project_id, task_id, repo_path, tree_hash, kind, command_hash, exit_code, test_count, grade, started_at, finished_at)
-       values (?, 'demo', ?, ?, ?, 'full', 'e2e', 0, 214, 'verified', 1000, 2000)`,
-    )
-    .run(`e2e-${taskId}`, taskId, repository, currentTree(repository))
-  insertEndedSession(database, taskId, repository)
-  database.close()
-}
 
 function documentText(taskId: string): string {
   const vault = join(daemon.projectRoot, 'vault', '업무')
@@ -44,7 +24,7 @@ test.beforeAll(async () => {
     headers: { Authorization: `Bearer ${daemon.directorToken}` },
   })
   expect(installed.status).toBe(200)
-  createVerifiedRepository('T09')
+  createVerifiedRepository(daemon, 'T09', join(daemon.projectRoot, 'verdict-repo-T09'))
 })
 
 test.afterAll(async () => {
