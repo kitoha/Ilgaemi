@@ -39,10 +39,12 @@ object TaskNotes {
             .joinToString("\n", postfix = "\n")
     }
 
-    private fun contained(text: String): List<String> {
+    private fun contained(text: String): List<String> =
+        closingFences(text.lines().map { it.trimEnd() }) { it.replace(HEADING_LIKE, "$1\\\\$2$3") }
+
+    private fun closingFences(lines: List<String>, escapeOutside: (String) -> String): List<String> {
         var openFence: String? = null
-        val lines = text.lines().map { raw ->
-            val line = raw.trimEnd()
+        val safe = lines.map { line ->
             val fence = FENCE_LINE.find(line)?.groupValues?.get(1)
             when {
                 fence != null -> {
@@ -50,10 +52,10 @@ object TaskNotes {
                     line
                 }
                 openFence != null -> line
-                else -> line.replace(HEADING_LIKE, "$1\\\\$2$3")
+                else -> escapeOutside(line)
             }
         }
-        return lines + listOfNotNull(openFence)
+        return safe + listOfNotNull(openFence)
     }
 
     fun question(body: String): Question? {
@@ -81,8 +83,11 @@ object TaskNotes {
 
     fun listEntry(prefix: String, text: String, extraLines: List<String> = emptyList()): List<String> {
         val lines = text.trim().lines().map { it.trimEnd() }
-        val continuation = lines.drop(1).map(::escape) + extraLines
-        return listOf("- $prefix${lines.first()}") + continuation.map { if (it.isEmpty()) it else "  $it" }
+        val startsWithFence = FENCE_LINE.containsMatchIn(lines.first())
+        val first = if (startsWithFence) "" else lines.first()
+        val rest = if (startsWithFence) lines else lines.drop(1)
+        val continuation = closingFences(rest, ::escape) + extraLines
+        return listOf("- $prefix$first".trimEnd()) + continuation.map { if (it.isEmpty()) it else "  $it" }
     }
 
     fun categoryLabel(category: RejectCategory): String = when (category) {

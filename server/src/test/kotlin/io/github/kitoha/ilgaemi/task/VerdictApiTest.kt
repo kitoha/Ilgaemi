@@ -175,6 +175,40 @@ class VerdictApiTest {
     }
 
     @Test
+    fun `a memo with an unclosed code block is closed so later sections stay out of the verdict`() {
+        writeTask("review-task")
+
+        postJson("/api/tasks/T20/reject", """{"reason":"로그를 보면\n```\nretry 0\n## 재시도 없음"}""")
+        Files.writeString(taskDocument(), Files.readString(taskDocument()) + "\n## 해결\n- 재시도를 넣었어요\n")
+
+        val document = Files.readString(taskDocument())
+        assertThat(document).contains("- $today 고쳐 오기: 로그를 보면\n  ```\n  retry 0\n  ## 재시도 없음\n  ```\n")
+        val briefing = briefings.compose("alpha", TaskId.of("T20"), "startup")!!.text
+        assertThat(briefing.indexOf("retry 0")).isLessThan(briefing.indexOf("## 문제"))
+        assertThat(briefing.indexOf("재시도를 넣었어요")).isGreaterThan(briefing.indexOf("## 문제"))
+    }
+
+    @Test
+    fun `a memo that starts with a code block keeps the whole block on its own lines`() {
+        writeTask("review-task")
+
+        postJson("/api/tasks/T20/reject", """{"reason":"```\n## 로그\n```"}""")
+
+        assertThat(Files.readString(taskDocument())).endsWith("## 판정\n- $today 고쳐 오기:\n  ```\n  ## 로그\n  ```\n")
+    }
+
+    @Test
+    fun `a director memo with an unclosed code block is closed before the next section of the overview`() {
+        writeTask("review-task")
+        Files.writeString(vault.resolve(OVERVIEW), TaskFixtures.document("verdict/overview"))
+
+        postJson("/api/tasks/T20/redirect", """{"reason":"이 설정은 빼요\n~~~\nretry: 0"}""")
+
+        assertThat(Files.readString(vault.resolve(OVERVIEW)))
+            .contains("- $today · T20 훅 수신: 이 설정은 빼요\n  ~~~\n  retry: 0\n  ~~~\n")
+    }
+
+    @Test
     fun `redirecting sends the task back and adds the memo to the director memos of the overview`() {
         writeTask("review-task")
         Files.writeString(vault.resolve(OVERVIEW), TaskFixtures.document("verdict/overview"))
