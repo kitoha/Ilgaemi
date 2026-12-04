@@ -678,4 +678,42 @@ class HookSettingsInstallerTest {
         assertThat(preview.reviewerAgent).isEqualTo(AgentChange.ADDED)
         assertThat(claudeHome.resolve("agents")).doesNotExist()
     }
+
+    @Test
+    fun `hooks installed before failed tool calls were recorded report that one hook as missing`() {
+        installer().install()
+        val edited = settings()
+        (edited["hooks"] as tools.jackson.databind.node.ObjectNode).remove("PostToolUseFailure")
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        assertThat(installer().inspect().missingEvents).containsExactly("PostToolUseFailure")
+        assertThat(installer().install().added).containsExactly("PostToolUseFailure")
+    }
+
+    @Test
+    fun `another tools local hooks are neither rewritten nor removed`() {
+        Files.writeString(settingsFile, fixture("settings/other-tool-local-hooks.json"))
+        val foreign = mapper.readTree(fixture("settings/other-tool-local-hooks.json"))["hooks"]
+        val foreignEvents = listOf("Stop", "PreToolUse", "SessionStart")
+
+        val installed = installer().install()
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(installed.updated).isEmpty()
+        assertThat(installed.added).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
+        assertThat(narrowed.removed).containsExactly("PreToolUse", "Stop")
+        foreignEvents.forEach { event ->
+            assertThat(settings()["hooks"][event][0]).describedAs(event).isEqualTo(foreign[event][0])
+        }
+    }
+
+    @Test
+    fun `a hook from the first version without the task header is still ours`() {
+        Files.writeString(settingsFile, fixture("settings/first-version-http-hook.json"))
+
+        val result = installer().install()
+
+        assertThat(result.updated).containsExactly("Stop")
+        assertThat(ilgaemiEntries("Stop").single()["url"].asString()).isEqualTo("http://127.0.0.1:7420/hooks/Stop")
+    }
 }

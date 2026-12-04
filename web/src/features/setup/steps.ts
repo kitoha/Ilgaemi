@@ -1,13 +1,25 @@
+import { describeError } from '../../api/errors'
+import { isApiError, problemTypes } from '../../api/client'
 import type { SetupReport } from '../../api/queries'
+import { formatCommand } from './commands'
 
-export type StepId = 'daemon' | 'project' | 'hooks'
+export type StepId = 'project' | 'vault' | 'checks' | 'hooks' | 'direction'
 export type StepStatus = 'done' | 'current' | 'waiting'
 
-export interface SetupStep {
-  id: StepId
-  number: number
-  title: string
-  status: StepStatus
+export const stepTitles: Record<StepId, string> = {
+  project: '프로젝트 고르기',
+  vault: '문서 위치',
+  checks: '검사 명령',
+  hooks: '훅 고르기',
+  direction: '방향 문서 초안',
+}
+
+export const stepNumbers: Record<StepId, number> = { project: 1, vault: 2, checks: 3, hooks: 4, direction: 5 }
+
+export const bundleTexts: Record<string, { label: string; effect: string }> = {
+  record: { label: '기록', effect: '세션이 보이고 한 일이 남아요' },
+  safety: { label: '안전장치', effect: '끄면: 막지 못하고 기록만 남아요' },
+  gate: { label: '퇴근 관문', effect: '끄면: 근거 없는 완료가 판정 대기로 올 수 있어요' },
 }
 
 export function readSetup(value: unknown): SetupReport | null {
@@ -27,22 +39,17 @@ export function isSetupComplete(report: SetupReport): boolean {
   return report.projects.length > 0 && report.hooks.installed
 }
 
-export function buildSteps(report: SetupReport): SetupStep[] {
-  const projectDone = report.projects.length > 0
-  const hooksDone = report.hooks.installed
-  const currentId: StepId | null = !projectDone ? 'project' : !hooksDone ? 'hooks' : null
-  const statusOf = (id: StepId, done: boolean): StepStatus => (done ? 'done' : id === currentId ? 'current' : 'waiting')
-  return [
-    { id: 'daemon', number: 1, title: '데몬 실행', status: 'done' },
-    { id: 'project', number: 2, title: '프로젝트 등록', status: statusOf('project', projectDone) },
-    { id: 'hooks', number: 3, title: '훅 설치', status: statusOf('hooks', hooksDone) },
-  ]
+export function startCommand(taskId: string, projectName: string, projectCount: number): string {
+  const command = `ilgaemi start ${taskId}`
+  return projectCount > 1 ? `${command} --project ${formatCommand([projectName])}` : command
 }
 
-export const installHooksCommand = 'ilgaemi install-hooks'
-
-export const configExample = ['ilgaemi:', '  projects:', '    - name: ilgaemi', '      root: ~/Desktop/Projects/ilgaemi', '      vault: ~/Desktop/Projects/ilgaemi/vault'].join('\n')
-
-export function daemonAddress(report: SetupReport): string {
-  return report.daemon.url.replace(/^https?:\/\//, '')
+export function setupErrorMessage(error: unknown): string {
+  if (isApiError(error) && error.status !== 401 && error.type !== problemTypes.unreachable && error.detail !== '') {
+    return error.detail
+  }
+  if (error instanceof Error && !isApiError(error)) {
+    return error.message
+  }
+  return describeError(error)
 }

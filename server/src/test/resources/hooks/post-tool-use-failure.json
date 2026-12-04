@@ -1,0 +1,15 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
+  "permission_mode": "bypassPermissions",
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "./gradlew test",
+    "description": "Run the tests"
+  },
+  "tool_use_id": "toolu_01FailedCommandExample",
+  "error": "Command exited with non-zero status code 1",
+  "is_interrupt": false
+}
