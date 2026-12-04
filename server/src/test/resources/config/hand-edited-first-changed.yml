@@ -1,0 +1,23 @@
+# 내 설정
+ilgaemi:
+  schema: 1
+  port: 7420   # 바꾸지 말 것
+  projects:
+    # 첫 프로젝트
+    - name: first
+      root: ~/code/first   # 집 아래
+      vault: "/srv/first-notes"
+      nickname: 첫째
+      verify:
+        fast: ["make", "check"]
+        full: ["./gradlew", "build"]
+    - name: second
+      root: /srv/second
+      vault: /srv/second-notes
+      verify:
+        full: ["go", "test", "./..."]
+  env:
+    JAVA_HOME: /opt/jdk
+logging:
+  level:
+    root: warn
