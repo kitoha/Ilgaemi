@@ -67,7 +67,7 @@ test('분류 칩을 고른 고쳐 오기가 서버에서 받아들여져 업무�
 
   await page.goto(`${daemon.baseUrl}/projects/demo/history`)
   const rejected = page.getByRole('listitem').filter({ hasText: 'T14' })
-  await expect(rejected).toContainText('리뷰 대기')
+  await expect(rejected).toContainText('판정 대기')
   await expect(rejected).toContainText('할 일')
   await expect(rejected).toContainText('반려')
   await expect(rejected).toContainText('실패 경로 테스트가 없어요')
