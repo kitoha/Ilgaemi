@@ -161,6 +161,30 @@ class BriefingComposerTest {
     }
 
     @Test
+    fun `the newest verdict memo is delivered even when it alone is longer than the memo limit`() {
+        val body = "## 판정\n- 2026-12-01 고쳐 오기: 옛 메모\n- 2026-12-04 고쳐 오기: 가장 새 메모 " + "가".repeat(3_000) + "\n  분류: 테스트 부족"
+
+        val text = composer.compose(task("T23", body), "startup")!!.text
+
+        assertThat(text).contains("- 2026-12-04 고쳐 오기: 가장 새 메모").contains("길어서 여기까지만 담았어요").doesNotContain("옛 메모")
+        assertThat(text.length).isLessThan(2_500)
+    }
+
+    @Test
+    fun `a memo of several lines is delivered whole or not at all`() {
+        val memos = (1..12).joinToString("\n") { "- 2026-12-04 · T$it 업무: 첫 줄 $it\n  ${"나".repeat(120)}\n\n  끝 줄 $it" }
+        write("00_개요.md", "# 개요\n\n" + "목".repeat(4_000) + "\n\n## 디렉터 메모\n\n" + memos)
+
+        val text = composer.compose(null, "startup")!!.text
+
+        val delivered = (1..12).filter { "끝 줄 $it\n" in "$text\n" }
+        assertThat(delivered).isNotEmpty().doesNotContain(1).endsWith(12)
+        assertThat((1..12).filter { "첫 줄 $it\n" in text }).isEqualTo(delivered)
+        assertThat(Regex("나{120}").findAll(text).count()).isEqualTo(delivered.size)
+        assertThat(text).contains("앞의 메모는 길어서 뺐어요")
+    }
+
+    @Test
     fun `files outside the vault are not read through links`() {
         val outside = Files.createTempFile("secret", ".md")
         Files.writeString(outside, "비밀")
