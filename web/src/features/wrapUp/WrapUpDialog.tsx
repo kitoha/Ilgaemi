@@ -95,7 +95,7 @@ export function DirectionCheckResult({ check }: { check: DirectionCheck }) {
       <Link to={taskPath({ projectId: check.projectId, id: check.taskId })} className={styles.taskLink}>
         <span className={styles.taskId}>{check.taskId}</span> {check.title}
       </Link>
-      <StartButton projectId={check.projectId} taskId={check.taskId} waitingOn={[]} />
+      <StartButton projectId={check.projectId} taskId={check.taskId} />
     </div>
   )
 }
