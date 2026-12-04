@@ -11,6 +11,7 @@ import io.github.kitoha.ilgaemi.task.HistoryFilter
 import io.github.kitoha.ilgaemi.task.Inbox
 import io.github.kitoha.ilgaemi.task.ProjectError
 import io.github.kitoha.ilgaemi.task.ProjectSummary
+import io.github.kitoha.ilgaemi.task.ReviewRequirement
 import io.github.kitoha.ilgaemi.task.TaskDetail
 import io.github.kitoha.ilgaemi.task.TaskFolder
 import io.github.kitoha.ilgaemi.task.TaskFolders
@@ -43,6 +44,7 @@ class TaskReader(
     private val historyReader: HistoryReader,
     private val folders: TaskFolders,
     @Qualifier("readerJdbcClient") private val reader: JdbcClient,
+    private val reviewRequirement: ReviewRequirement,
 ) : TaskQuery {
 
     override fun projects(): List<ProjectSummary> = projectIds().map { projectId ->
@@ -139,7 +141,16 @@ class TaskReader(
             tree = treeComparison(evidence),
             stopBlocks = stopBlocks(projectId, id.value),
             gradeVerificationId = evidence.gradeRecord?.id,
+            reviewHold = reviewHold(projectId, id, stored.document.state, records),
         )
+    }
+
+    private fun reviewHold(projectId: String, id: TaskId, state: String, records: List<VerificationRecord>): String? {
+        if (state != TaskState.IN_PROGRESS.label) return null
+        val lastFull = records.filter { it.kind == VerificationKind.FULL.code && it.finishedAt != null }.maxByOrNull { it.startedAt }
+        if (lastFull == null || (lastFull.grade != Grade.VERIFIED.code && !lastFull.testCountDecreased)) return null
+        reviewRequirement.missing(projectId, id) ?: return null
+        return REVIEW_HOLD
     }
 
     private fun stopBlocks(projectId: String, taskId: String): Int =
@@ -275,6 +286,8 @@ class TaskReader(
     private fun projectIds(): List<String> = activeConfig.projects().map { it.name }
 
     companion object {
+        const val REVIEW_HOLD =
+            "전체 검사는 통과했지만 마지막 코드 변경 뒤 검토가 없어서 리뷰 대기로 옮기지 않았어요. 개미가 검토를 받고 다시 퇴근을 선언하면 옮겨져요."
         private val INBOX_STATES = listOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.REVIEW)
     }
 }

@@ -511,6 +511,7 @@ export interface components {
             ref?: string | null;
         };
         Bundle: {
+            agentProblems: string[];
             chosen: boolean;
             id: string;
             installed: boolean;
@@ -586,6 +587,7 @@ export interface components {
             removed: string[];
             reviewerAgent: string;
             reviewerAgentPath: string;
+            reviewerAgentProblem?: string | null;
             settingsPath: string;
             updated: string[];
         };
@@ -606,7 +608,9 @@ export interface components {
             bundles: string[];
             removed: string[];
             reviewerAgent: string;
+            reviewerAgentBackupPath?: string | null;
             reviewerAgentPath: string;
+            reviewerAgentProblem?: string | null;
             settingsPath: string;
             updated: string[];
         };
@@ -745,6 +749,7 @@ export interface components {
             body: string;
             gradeVerificationId?: string | null;
             question?: components["schemas"]["Question"] | null;
+            reviewHold?: string | null;
             /** Format: int32 */
             stopBlocks: number;
             task: components["schemas"]["TaskSummary"];

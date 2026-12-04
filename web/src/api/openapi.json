@@ -63,6 +63,12 @@
       },
       "Bundle" : {
         "properties" : {
+          "agentProblems" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "chosen" : {
             "type" : "boolean"
           },
@@ -88,7 +94,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "chosen", "id", "installed", "missingAgents", "missingEvents", "required" ],
+        "required" : [ "agentProblems", "chosen", "id", "installed", "missingAgents", "missingEvents", "required" ],
         "type" : "object"
       },
       "ChangedArea" : {
@@ -314,6 +320,9 @@
           "reviewerAgentPath" : {
             "type" : "string"
           },
+          "reviewerAgentProblem" : {
+            "type" : [ "string", "null" ]
+          },
           "settingsPath" : {
             "type" : "string"
           },
@@ -395,8 +404,14 @@
           "reviewerAgent" : {
             "type" : "string"
           },
+          "reviewerAgentBackupPath" : {
+            "type" : [ "string", "null" ]
+          },
           "reviewerAgentPath" : {
             "type" : "string"
+          },
+          "reviewerAgentProblem" : {
+            "type" : [ "string", "null" ]
           },
           "settingsPath" : {
             "type" : "string"
@@ -833,6 +848,9 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "reviewHold" : {
+            "type" : [ "string", "null" ]
           },
           "stopBlocks" : {
             "format" : "int32",

@@ -1,10 +1,13 @@
 package io.github.kitoha.ilgaemi.ingest
 
 import io.github.kitoha.ilgaemi.TaskFixtures
-import io.github.kitoha.ilgaemi.ingest.internal.StopGate
+import io.github.kitoha.ilgaemi.DirectorLogin.asDirector
+import io.github.kitoha.ilgaemi.task.internal.TaskReader
+import io.github.kitoha.ilgaemi.task.internal.TaskReviewRequirement
 import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
 import io.github.kitoha.ilgaemi.vault.TaskId
 import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -21,6 +24,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.UUID
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -50,6 +54,8 @@ class ReviewGateTest {
             jdbcClient.sql("delete from $it").update()
         }
         reviewerAgent.apply(install = true)
+        Files.writeString(fullDelay, "0")
+        Files.deleteIfExists(fullRuns)
     }
 
     @Test
@@ -62,7 +68,7 @@ class ReviewGateTest {
 
         assertThat(decision["decision"].stringValue()).isEqualTo("block")
         assertThat(decision["reason"].stringValue())
-            .isEqualTo(StopGate.reviewRequest(TaskId.of("T40"), document("T40").toString()) + " 퇴근 관문 1/3.")
+            .isEqualTo(TaskReviewRequirement.reason(TaskId.of("T40"), document("T40").toString()) + " 퇴근 관문 1/3.")
     }
 
     @Test
@@ -130,6 +136,94 @@ class ReviewGateTest {
         assertThat(stop(session).isEmpty).isTrue()
     }
 
+    @Test
+    fun `done is refused with the same request while the review is missing and runs nothing`() {
+        writeTask("T40")
+        val session = startSession("T40")
+        editCode(session)
+
+        val response = done("T40")
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        val problem = objectMapper.readTree(response.body())
+        assertThat(problem["type"].stringValue()).isEqualTo("/problems/review-missing")
+        assertThat(problem["detail"].stringValue()).isEqualTo(TaskReviewRequirement.reason(TaskId.of("T40"), document("T40").toString()))
+        assertThat(stateOf("T40")).isEqualTo("진행 중")
+        assertThat(Files.exists(fullRuns)).isFalse()
+    }
+
+    @Test
+    fun `done after the review moves the task to review`() {
+        writeTask("T40")
+        val session = startSession("T40")
+        editCode(session)
+        review(session, "T40")
+
+        assertThat(done("T40").statusCode()).isEqualTo(200)
+
+        await().atMost(Duration.ofSeconds(15)).until { stateOf("T40") == "리뷰 대기" }
+        assertThat(detail("T40")["reviewHold"].isNull).isTrue()
+    }
+
+    @Test
+    fun `a code change during the full check keeps the task in progress and the task says why`() {
+        writeTask("T40")
+        val session = startSession("T40")
+        editCode(session)
+        review(session, "T40")
+        Files.writeString(fullDelay, "2")
+
+        assertThat(done("T40").statusCode()).isEqualTo(200)
+        editCode(session)
+
+        await().atMost(Duration.ofSeconds(15)).until { Files.exists(fullRuns) && detail("T40")["verifications"].size() > 0 && detail("T40")["verifications"][0]["finishedAt"].isNumber }
+        Thread.sleep(500)
+        assertThat(stateOf("T40")).isEqualTo("진행 중")
+        assertThat(detail("T40")["reviewHold"].stringValue()).isEqualTo(TaskReader.REVIEW_HOLD)
+        assertThat(stop(session)["decision"].stringValue()).isEqualTo("block")
+    }
+
+    @Test
+    fun `a review from an earlier session does not cover a change made after it`() {
+        writeTask("T40")
+        val first = startSession("T40")
+        review(first, "T40")
+        editCode(first)
+
+        val second = startSession("T40")
+
+        assertThat(stop(second)["decision"].stringValue()).isEqualTo("block")
+    }
+
+    @Test
+    fun `a review heading inside a code block is not a review`() {
+        writeTask("T40")
+        Files.writeString(document("T40"), Files.readString(document("T40")) + "\n```\n## 검토\n```\n")
+        val session = startSession("T40")
+
+        assertThat(stop(session)["decision"].stringValue()).isEqualTo("block")
+    }
+
+    private fun done(task: String): HttpResponse<String> =
+        httpClient.send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/ant/tasks/$task/done"))
+                .header("Authorization", "Bearer $token")
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+
+    private fun detail(task: String): JsonNode =
+        objectMapper.readTree(
+            httpClient.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/tasks/$task")).asDirector(port, ilgaemiHome).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            ).body(),
+        )
+
+    private fun stateOf(task: String): String =
+        Regex("(?m)^state: (.*)$").find(Files.readString(document(task)))!!.groupValues[1]
+
     private fun review(session: String, task: String) {
         hook("PostToolUse", payload("reviewer-edit", session, file = document(task)))
         Files.writeString(document(task), TaskFixtures.task(task, "진행 중", resolution = "standard", addition = negativeReview()))
@@ -188,6 +282,22 @@ class ReviewGateTest {
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val repository: Path = Files.createDirectories(scratch.resolve("alpha"))
         private val vault: Path = Files.createDirectories(repository.resolve("vault/업무")).parent
+        private val fullDelay: Path = scratch.resolve("full-delay")
+        private val fullRuns: Path = scratch.resolve("full-runs")
+
+        init {
+            Files.writeString(repository.resolve(".gitignore"), "vault/\n")
+            listOf(
+                listOf("init", "-q", "-b", "main"),
+                listOf("add", "-A"),
+                listOf("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"),
+                listOf("switch", "-q", "-c", "ilgaemi/T40"),
+            ).forEach { args ->
+                val process = ProcessBuilder(listOf("git") + args).directory(repository.toFile()).redirectErrorStream(true).start()
+                val output = process.inputStream.readAllBytes().toString(Charsets.UTF_8)
+                check(process.waitFor() == 0) { output }
+            }
+        }
 
         @JvmStatic
         @DynamicPropertySource
@@ -199,6 +309,9 @@ class ReviewGateTest {
             registry.add("ilgaemi.projects[0].name") { "alpha" }
             registry.add("ilgaemi.projects[0].root") { repository.toString() }
             registry.add("ilgaemi.projects[0].vault") { vault.toString() }
+            registry.add("ilgaemi.projects[0].verify.full[0]") { "sh" }
+            registry.add("ilgaemi.projects[0].verify.full[1]") { "-c" }
+            registry.add("ilgaemi.projects[0].verify.full[2]") { "sleep \$(cat '$fullDelay'); echo run >> '$fullRuns'" }
         }
     }
 }

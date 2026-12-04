@@ -26,6 +26,8 @@ class AdminController(private val hookSettingsInstaller: HookSettingsInstaller) 
             removed = result.removed,
             reviewerAgentPath = result.reviewerAgentPath.toString(),
             reviewerAgent = result.reviewerAgent.code,
+            reviewerAgentBackupPath = result.reviewerAgentBackupPath?.toString(),
+            reviewerAgentProblem = result.reviewerAgentProblem,
         )
     }
 
@@ -41,6 +43,7 @@ class AdminController(private val hookSettingsInstaller: HookSettingsInstaller) 
             addition = preview.addition,
             reviewerAgentPath = preview.reviewerAgentPath.toString(),
             reviewerAgent = preview.reviewerAgent.code,
+            reviewerAgentProblem = preview.reviewerAgentProblem,
         )
     }
 
@@ -90,6 +93,8 @@ data class InstallHooksResponse(
     val removed: List<String>,
     val reviewerAgentPath: String,
     val reviewerAgent: String,
+    val reviewerAgentBackupPath: String?,
+    val reviewerAgentProblem: String?,
 )
 
 data class HooksPreviewResponse(
@@ -101,4 +106,5 @@ data class HooksPreviewResponse(
     val addition: String,
     val reviewerAgentPath: String,
     val reviewerAgent: String,
+    val reviewerAgentProblem: String?,
 )

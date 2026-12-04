@@ -3,6 +3,7 @@ package io.github.kitoha.ilgaemi.task.internal
 import io.github.kitoha.ilgaemi.task.AmbiguousTaskException
 import io.github.kitoha.ilgaemi.task.InvalidTaskRequestException
 import io.github.kitoha.ilgaemi.task.InvalidTransitionException
+import io.github.kitoha.ilgaemi.task.ReviewMissingException
 import io.github.kitoha.ilgaemi.task.TaskDocumentConflictException
 import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.UnknownTaskStateException
@@ -36,6 +37,9 @@ class TaskProblems {
 
     @ExceptionHandler
     fun conflict(exception: TaskDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
+
+    @ExceptionHandler
+    fun reviewMissing(exception: ReviewMissingException) = problem(HttpStatus.CONFLICT, "review-missing", exception)
 
     @ExceptionHandler
     fun directionConflict(exception: DirectionDocumentConflictException) = problem(HttpStatus.CONFLICT, "conflict", exception)
