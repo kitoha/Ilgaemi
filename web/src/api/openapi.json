@@ -168,6 +168,27 @@
         "required" : [ "port", "url" ],
         "type" : "object"
       },
+      "DailySummary" : {
+        "properties" : {
+          "content" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "content", "date", "path", "projectId", "result" ],
+        "type" : "object"
+      },
       "Decision" : {
         "properties" : {
           "character" : {
@@ -193,6 +214,30 @@
           }
         },
         "required" : [ "decisions" ],
+        "type" : "object"
+      },
+      "DirectionCheck" : {
+        "properties" : {
+          "created" : {
+            "type" : "boolean"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "reportPath" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "created", "date", "projectId", "reportPath", "taskId", "title" ],
         "type" : "object"
       },
       "FileDiff" : {
@@ -284,6 +329,26 @@
           }
         },
         "required" : [ "added", "settingsPath", "updated" ],
+        "type" : "object"
+      },
+      "NewTaskRequest" : {
+        "properties" : {
+          "deps" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "OpenUrlResponse" : {
@@ -1135,6 +1200,58 @@
         "tags" : [ "activity-controller" ]
       }
     },
+    "/api/projects/{id}/daily-summary" : {
+      "post" : {
+        "operationId" : "dailySummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DailySummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "daily-summary-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-check" : {
+      "post" : {
+        "operationId" : "directionCheck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "direction-check-controller" ]
+      }
+    },
     "/api/projects/{id}/history" : {
       "get" : {
         "operationId" : "history",
@@ -1201,6 +1318,40 @@
           }
         },
         "tags" : [ "project-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "task-creation-controller" ]
       }
     },
     "/api/role-characters" : {

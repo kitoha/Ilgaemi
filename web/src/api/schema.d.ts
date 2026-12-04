@@ -180,6 +180,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/daily-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dailySummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/direction-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["directionCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/history": {
         parameters: {
             query?: never;
@@ -205,7 +237,7 @@ export interface paths {
         };
         get: operations["board"];
         put?: never;
-        post?: never;
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -483,6 +515,13 @@ export interface components {
             port: number;
             url: string;
         };
+        DailySummary: {
+            content: string;
+            date: string;
+            path: string;
+            projectId: string;
+            result: string;
+        };
         Decision: {
             character?: string | null;
             projectId: string;
@@ -490,6 +529,14 @@ export interface components {
         };
         DecisionRequest: {
             decisions: components["schemas"]["Decision"][];
+        };
+        DirectionCheck: {
+            created: boolean;
+            date: string;
+            projectId: string;
+            reportPath: string;
+            taskId: string;
+            title: string;
         };
         FileDiff: {
             path: string;
@@ -515,6 +562,12 @@ export interface components {
             backupPath?: string | null;
             settingsPath: string;
             updated: string[];
+        };
+        NewTaskRequest: {
+            deps?: string[] | null;
+            description?: string | null;
+            role?: string | null;
+            title?: string | null;
         };
         OpenUrlResponse: {
             /** Format: int64 */
@@ -942,6 +995,50 @@ export interface operations {
             };
         };
     };
+    dailySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DailySummary"];
+                };
+            };
+        };
+    };
+    directionCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectionCheck"];
+                };
+            };
+        };
+    };
     history: {
         parameters: {
             query?: {
@@ -985,6 +1082,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaskDetail"];
                 };
             };
         };
