@@ -63,6 +63,19 @@ describe('진행 기록', () => {
 
     expect(timeline.map((entry) => entry.title)).toEqual(['문서에서 직접 바꿈', '답변', '반려'])
   })
+
+  it('할 일로 돌아간 전이 가운데 리뷰 대기에서 온 것만 반려라고 부른다', () => {
+    const timeline = buildTimeline(
+      taskDetail({
+        transitions: [
+          { from: '막힘', to: '할 일', actor: 'director', reason: '범위를 줄여요', at: at(12) },
+          { from: '리뷰 대기', to: '할 일', actor: 'director', reason: '테스트가 없어요', at: at(11) },
+        ],
+      }),
+    )
+
+    expect(timeline.map((entry) => entry.title)).toEqual(['반려', '답변'])
+  })
 })
 
 describe('기계 확인 줄', () => {
