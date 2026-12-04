@@ -305,6 +305,7 @@ class HookSettingsInstaller(
             "UserPromptSubmit",
             "PreToolUse",
             "PostToolUse",
+            "PostToolUseFailure",
             "Stop",
             "SubagentStop",
             "SessionEnd",

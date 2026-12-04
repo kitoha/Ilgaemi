@@ -557,4 +557,15 @@ class HookSettingsInstallerTest {
         assertThat(claudeHome.resolve("ilgaemi")).doesNotExist()
         Files.list(claudeHome).use { files -> assertThat(files.map { it.fileName.toString() }).containsExactly("settings.json") }
     }
+
+    @Test
+    fun `hooks installed before failed tool calls were recorded report that one hook as missing`() {
+        installer().install()
+        val edited = settings()
+        (edited["hooks"] as tools.jackson.databind.node.ObjectNode).remove("PostToolUseFailure")
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        assertThat(installer().inspect().missingEvents).containsExactly("PostToolUseFailure")
+        assertThat(installer().install().added).containsExactly("PostToolUseFailure")
+    }
 }
