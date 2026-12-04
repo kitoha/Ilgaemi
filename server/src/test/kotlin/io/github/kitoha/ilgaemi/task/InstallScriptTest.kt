@@ -59,7 +59,10 @@ class InstallScriptTest {
         launchctl = executable(
             scratch.resolve("launchctl"),
             "#!/bin/sh\necho \"\$1\" >> '$launchctlCalls'\n" +
-                "[ \"\$1\" = bootstrap ] && echo ${daemon.address.port} > '$ilgaemiHome/port'\nexit 0\n",
+                "if [ \"\$1\" = bootstrap ]; then\n" +
+                "  [ -e '$ilgaemiHome/app/lib/unregistrable' ] && exit 1\n" +
+                "  [ -e '$ilgaemiHome/app/lib/unstartable' ] || echo ${daemon.address.port} > '$ilgaemiHome/port'\n" +
+                "fi\nexit 0\n",
         )
         releases = publishBundle()
     }
@@ -152,17 +155,69 @@ class InstallScriptTest {
         assertThat(home.resolve("Library/LaunchAgents/io.github.kitoha.ilgaemi.plist")).exists()
     }
 
+    @Test
+    fun `an upgrade stopped by a busy port leaves the login start registered`() {
+        install()
+        val registered = Files.readString(plist)
+        configurePort(daemon.address.port)
+
+        val result = install()
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains("다른 일개미가 돌고 있어요")
+        assertThat(plist).hasContent(registered)
+        assertThat(Files.readAllLines(launchctlCalls)).endsWith("bootout", "bootstrap")
+    }
+
+    @Test
+    fun `an upgrade whose server never answers brings back the previous version`() {
+        assertUpgradeIsRolledBack(brokenBy = "unstartable", message = "서버가 켜지지 않았어요")
+    }
+
+    @Test
+    fun `an upgrade that cannot be registered brings back the previous version`() {
+        assertUpgradeIsRolledBack(brokenBy = "unregistrable", message = "launchd에 등록하지 못했어요")
+    }
+
+    private fun assertUpgradeIsRolledBack(brokenBy: String, message: String) {
+        install()
+        Files.writeString(ilgaemiHome.resolve("app/previous-version"), "old")
+        Files.writeString(plist, Files.readString(plist) + "<!-- previous registration -->\n")
+        val registered = Files.readString(plist)
+        publishBundle(brokenBy)
+
+        val result = install()
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains(message, "이전 버전으로 되돌렸어요")
+        assertThat(ilgaemiHome.resolve("app/previous-version")).exists()
+        assertThat(ilgaemiHome.resolve("app/lib/$brokenBy")).doesNotExist()
+        assertThat(ilgaemiHome.resolve("app.old")).doesNotExist()
+        assertThat(plist).hasContent(registered)
+        assertThat(Files.readAllLines(launchctlCalls)).endsWith("bootout", "bootstrap")
+        assertThat(uninstall().exitCode).isZero()
+    }
+
+    private val plist: Path
+        get() = home.resolve("Library/LaunchAgents/io.github.kitoha.ilgaemi.plist")
+
     private fun configurePort(port: Int) {
         Files.createDirectories(ilgaemiHome)
         Files.writeString(ilgaemiHome.resolve("config.yml"), "ilgaemi:\n  port: $port\n")
     }
 
-    private fun publishBundle(): Path {
+    private fun publishBundle(marker: String? = null): Path {
         val bundle = Files.createDirectories(scratch.resolve("bundle/ilgaemi"))
         Files.createDirectories(bundle.resolve("bin"))
-        Files.copy(repository.resolve("cli/ilgaemi"), bundle.resolve("bin/ilgaemi"), StandardCopyOption.COPY_ATTRIBUTES)
+        Files.copy(
+            repository.resolve("cli/ilgaemi"),
+            bundle.resolve("bin/ilgaemi"),
+            StandardCopyOption.COPY_ATTRIBUTES,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
         Files.createDirectories(bundle.resolve("lib"))
-        Files.createFile(bundle.resolve("lib/server.jar"))
+        if (!Files.exists(bundle.resolve("lib/server.jar"))) Files.createFile(bundle.resolve("lib/server.jar"))
+        marker?.let { Files.createFile(bundle.resolve("lib/$it")) }
         Files.createDirectories(bundle.resolve("runtime/bin"))
         executable(bundle.resolve("runtime/bin/java"), "#!/bin/sh\nexit 1\n")
         val releases = Files.createDirectories(scratch.resolve("releases"))
