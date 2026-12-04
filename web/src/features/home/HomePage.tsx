@@ -8,6 +8,7 @@ import { NewTaskButton } from '../newTask/NewTaskButton'
 import { readSessions } from '../sessions/grouping'
 import { useNow } from '../sessions/useNow'
 import { isSetupComplete, readSetup } from '../setup/steps'
+import { WrapUpButtons } from '../wrapUp/WrapUpButtons'
 import { answeredMessage } from './answered'
 import { InboxRow } from './InboxRow'
 import { doneCount, oldestFirst, projectCountLine, readInbox, readProjects, type ProjectSummary } from './inbox'
@@ -99,6 +100,7 @@ export function HomePage() {
           </p>
         </div>
         <div className={styles.headerActions}>
+          <WrapUpButtons projectIds={projectIds} />
           <NewTaskButton />
         </div>
       </header>
