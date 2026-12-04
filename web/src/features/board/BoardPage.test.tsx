@@ -3,12 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { boardTask as task } from '../../test/board'
 import { BoardPage } from './BoardPage'
 import type { BoardTask } from './columns'
-
-function task(overrides: Partial<BoardTask>): BoardTask {
-  return { id: 'T01', projectId: 'ilgaemi', title: '제목', state: '할 일', role: '백엔드', docPath: 'd.md', deps: [], ...overrides }
-}
 
 const verifiedReview = task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', treeSame: true, summary: '검증한 트리와 지금 트리가 같아요', approval: { blockedReason: null } })
 const insufficientReview = task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', treeSame: true, summary: '건너뛴 테스트가 1개 늘었어요' })
