@@ -37,7 +37,7 @@ function projectPath(projectId: string | null, section: 'board' | 'history'): st
 export function Sidebar({ projectId, counts, connection, directorName }: SidebarProps) {
   const { pathname } = useLocation()
   const items: MenuItem[] = [
-    { id: 'today', label: '오늘 볼 것', icon: <TodayIcon />, to: '/', active: pathname === '/' },
+    { id: 'today', label: '홈', icon: <TodayIcon />, to: '/', active: pathname === '/' },
     { id: 'sessions', label: '세션', icon: <SessionsIcon />, to: '/sessions', active: pathname.startsWith('/sessions') },
     {
       id: 'tasks',

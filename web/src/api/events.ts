@@ -2,6 +2,7 @@ export const streamEventNames = [
   'hello',
   'ping',
   'task.updated',
+  'activity.updated',
   'session.updated',
   'verification.started',
   'verification.finished',
@@ -15,6 +16,7 @@ export type StreamEvent =
   | { name: 'ping'; data: null }
   | { name: 'task.updated'; data: { taskId: string; projectId: string } }
   | { name: 'session.updated'; data: { sessionId: string } }
+  | { name: 'activity.updated'; data: { projectId: string } }
   | { name: 'verification.started'; data: { taskId: string } }
   | { name: 'verification.finished'; data: { taskId: string } }
   | { name: 'setup.updated'; data: null }
@@ -54,6 +56,8 @@ export function parseStreamEvent(name: string, rawData: string): StreamEvent | n
       return isNonEmptyString(data.taskId) && isNonEmptyString(data.projectId)
         ? { name, data: { taskId: data.taskId, projectId: data.projectId } }
         : null
+    case 'activity.updated':
+      return isNonEmptyString(data.projectId) ? { name, data: { projectId: data.projectId } } : null
     case 'session.updated':
       return isNonEmptyString(data.sessionId) ? { name, data: { sessionId: data.sessionId } } : null
     case 'verification.started':

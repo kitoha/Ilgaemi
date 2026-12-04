@@ -56,7 +56,7 @@ test.afterEach(async ({}, testInfo) => {
 test('분류 칩을 고른 반려가 서버에서 받아들여져 업무가 할 일 칸으로 돌아간다', async ({ page }) => {
   await page.goto(await daemon.openUrl('/projects/demo/board'))
 
-  const review = page.getByRole('region', { name: /^리뷰 대기/ })
+  const review = page.getByRole('region', { name: /^판정 대기/ })
   await review.getByRole('button', { name: '반려' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: '테스트 부족' }).click()

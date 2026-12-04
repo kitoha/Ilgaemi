@@ -11,13 +11,13 @@ describe('보드 열', () => {
 
     expect(columns.map((column) => [column.definition.title, column.tasks.map((item) => item.state)])).toEqual([
       ['할 일', ['질문 있음', '선행 대기', '할 일']],
-      ['진행 중', ['막힘', '진행 중']],
-      ['리뷰 대기', ['리뷰 대기']],
-      ['완료', ['완료']],
+      ['하는 중', ['막힘', '진행 중']],
+      ['판정 대기', ['리뷰 대기']],
+      ['끝', ['완료']],
     ])
   })
 
-  it('완료는 최근 승인이 위로, 리뷰 대기는 오래 기다린 것이 위로 온다', () => {
+  it('끝은 최근 승인이 위로, 판정 대기는 오래 기다린 것이 위로 온다', () => {
     const columns = groupColumns([
       task({ id: 'A', state: '완료', waitingSince: 1 }),
       task({ id: 'B', state: '완료', waitingSince: 9 }),
@@ -29,10 +29,10 @@ describe('보드 열', () => {
     expect(columns[2]?.tasks.map((item) => item.id)).toEqual(['D', 'C'])
   })
 
-  it('머리 요약에 완료 수와 주의가 필요한 개수를 적는다', () => {
+  it('머리 요약에 끝난 수와 주의가 필요한 개수를 적는다', () => {
     const tasks = [task({ state: '완료' }), task({ state: '리뷰 대기' }), task({ state: '리뷰 대기' }), task({ state: '질문 있음' }), task({ state: '막힘' }), task({ state: '할 일' })]
 
-    expect(progressSummary(tasks)).toBe('6개 중 1개 완료 · 리뷰 대기 2 · 질문 1 · 막힘 1')
+    expect(progressSummary(tasks)).toBe('6개 중 1개 끝 · 판정 대기 2 · 질문 1 · 막힘 1')
   })
 
   it('끝나지 않은 선행 업무만 기다리는 업무로 센다', () => {

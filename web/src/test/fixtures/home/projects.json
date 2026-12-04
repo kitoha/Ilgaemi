@@ -1,0 +1,3 @@
+[
+  { "id": "ilgaemi", "total": 47, "counts": { "완료": 3, "질문 있음": 1, "막힘": 1, "리뷰 대기": 2, "진행 중": 2 }, "nextTodo": { "id": "T05", "title": "GitHub Actions CI" } }
+]
