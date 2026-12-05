@@ -58,6 +58,21 @@ class SessionBriefingTest {
     }
 
     @Test
+    fun `the director memo of the overview reaches every ant`() {
+        val context = post("SessionStart")["hookSpecificOutput"]["additionalContext"].stringValue()
+
+        assertThat(context).contains("## 디렉터 메모", "훅은 개미를 막지 않는다")
+    }
+
+    @Test
+    fun `the verdict memo of the task reaches the ant that takes it again, before the task body`() {
+        val context = post("SessionStart", task = "T11")["hookSpecificOutput"]["additionalContext"].stringValue()
+
+        assertThat(context).contains("## 판정", "재시도 테스트가 없어요", "분류: 테스트 부족")
+        assertThat(context.indexOf("재시도 테스트가 없어요")).isLessThan(context.indexOf("## 문제"))
+    }
+
+    @Test
     fun `a session without a task gets only the overview and the meetings`() {
         val context = post("SessionStart")["hookSpecificOutput"]["additionalContext"].stringValue()
 
@@ -122,11 +137,12 @@ class SessionBriefingTest {
                 Files.createDirectories(vault.resolve(relative).parent)
                 Files.writeString(vault.resolve(relative), text)
             }
-            write("00_개요.md", "# 개요\n프로젝트 개요 본문")
+            write("00_개요.md", TaskFixtures.document("briefing/overview-with-memo"))
             write(
                 "업무/T10-first.md",
                 TaskFixtures.document("briefing-task"),
             )
+            write("업무/T11-reworked.md", TaskFixtures.document("briefing/task-with-verdict"))
             write("설계/결정/002-sqlite.md", "SQLite를 쓰기로 했어요")
             write("회의/2026-11-30-weekly.md", "어제 회의 내용")
         }

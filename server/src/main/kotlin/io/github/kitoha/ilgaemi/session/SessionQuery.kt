@@ -13,6 +13,8 @@ interface SessionQuery {
     fun linkOf(sessionId: String): SessionTaskLink?
 
     fun roles(): List<SessionRole>
+
+    fun editsAfterLastReview(projectId: String, taskId: String, reviewer: String): List<String?>
 }
 
 data class SessionRole(val projectId: String, val role: String, val firstSeenAt: Instant)

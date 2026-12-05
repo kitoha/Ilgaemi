@@ -11,7 +11,7 @@ export function useHooksOffBanner(enabled: boolean): Banner | null {
   const queryClient = useQueryClient()
   const setup = readSetup(useQuery(queryOptions.setup()).data)
   const install = useMutation({
-    mutationFn: installHooks,
+    mutationFn: () => installHooks(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.setup() }),
   })
   const hooksOff = enabled && setup !== null && setup.projects.length > 0 && !setup.hooks.installed && setup.hooks.error === null

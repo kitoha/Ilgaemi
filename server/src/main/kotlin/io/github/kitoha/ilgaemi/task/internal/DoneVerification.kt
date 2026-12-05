@@ -1,5 +1,6 @@
 package io.github.kitoha.ilgaemi.task.internal
 
+import io.github.kitoha.ilgaemi.task.ReviewRequirement
 import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.vault.TaskId
@@ -23,6 +24,7 @@ class DoneVerification(
     private val workingDirectories: TaskWorkingDirectories,
     private val commands: TaskCommands,
     private val clock: Clock,
+    private val reviewRequirement: ReviewRequirement,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -71,6 +73,10 @@ class DoneVerification(
         )
         val passed = passedEvent(verification) ?: run {
             log.info("업무 {}/{} 전체 검증 결과가 {}라 진행 중으로 둬요: {}", projectId, id, verification.grade.label, verification.reason)
+            return
+        }
+        reviewRequirement.missing(projectId, id)?.let { reason ->
+            log.info("업무 {}/{} 전체 검증은 통과했지만 검토가 없어 진행 중으로 둬요: {}", projectId, id, reason)
             return
         }
         commands.apply(projectId, id, passed)

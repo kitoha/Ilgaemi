@@ -11,6 +11,7 @@ import io.github.kitoha.ilgaemi.task.HistoryFilter
 import io.github.kitoha.ilgaemi.task.Inbox
 import io.github.kitoha.ilgaemi.task.ProjectError
 import io.github.kitoha.ilgaemi.task.ProjectSummary
+import io.github.kitoha.ilgaemi.task.ReviewRequirement
 import io.github.kitoha.ilgaemi.task.TaskDetail
 import io.github.kitoha.ilgaemi.task.TaskFolder
 import io.github.kitoha.ilgaemi.task.TaskFolders
@@ -19,6 +20,7 @@ import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import io.github.kitoha.ilgaemi.task.TaskState
 import io.github.kitoha.ilgaemi.task.TaskSummary
+import io.github.kitoha.ilgaemi.task.TaskTransition
 import io.github.kitoha.ilgaemi.task.TransitionView
 import io.github.kitoha.ilgaemi.task.TreeComparison
 import io.github.kitoha.ilgaemi.task.VerificationView
@@ -34,6 +36,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import java.nio.file.Path
+import java.time.Instant
 
 @Component
 class TaskReader(
@@ -43,6 +46,7 @@ class TaskReader(
     private val historyReader: HistoryReader,
     private val folders: TaskFolders,
     @Qualifier("readerJdbcClient") private val reader: JdbcClient,
+    private val reviewRequirement: ReviewRequirement,
 ) : TaskQuery {
 
     override fun projects(): List<ProjectSummary> = projectIds().map { projectId ->
@@ -139,7 +143,16 @@ class TaskReader(
             tree = treeComparison(evidence),
             stopBlocks = stopBlocks(projectId, id.value),
             gradeVerificationId = evidence.gradeRecord?.id,
+            reviewHold = reviewHold(projectId, id, stored.document.state, records),
         )
+    }
+
+    private fun reviewHold(projectId: String, id: TaskId, state: String, records: List<VerificationRecord>): String? {
+        if (state != TaskState.IN_PROGRESS.label) return null
+        val lastFull = records.filter { it.kind == VerificationKind.FULL.code && it.finishedAt != null }.maxByOrNull { it.startedAt }
+        if (lastFull == null || (lastFull.grade != Grade.VERIFIED.code && !lastFull.testCountDecreased)) return null
+        reviewRequirement.missing(projectId, id) ?: return null
+        return REVIEW_HOLD
     }
 
     private fun stopBlocks(projectId: String, taskId: String): Int =
@@ -188,6 +201,28 @@ class TaskReader(
         if (projectId !in projectIds()) return null
         return historyReader.read(projectId, filter, days)
     }
+
+    override fun transitionsSince(projectId: String, since: Instant): List<TaskTransition> =
+        reader.sql(
+            """
+            select task_id, from_state, to_state, actor, reason, at from task_transitions
+            where project_id = :projectId and at >= :since
+            order by at, id
+            """.trimIndent(),
+        )
+            .param("projectId", projectId)
+            .param("since", since.toEpochMilli())
+            .query { rs, _ ->
+                TaskTransition(
+                    rs.getString("task_id"),
+                    rs.getString("from_state"),
+                    rs.getString("to_state"),
+                    rs.getString("actor"),
+                    rs.getString("reason"),
+                    rs.getLong("at"),
+                )
+            }
+            .list()
 
     private inner class Snapshot(val projectId: String, val tasks: List<StoredTaskDocument>) {
 
@@ -275,6 +310,8 @@ class TaskReader(
     private fun projectIds(): List<String> = activeConfig.projects().map { it.name }
 
     companion object {
+        const val REVIEW_HOLD =
+            "전체 검사는 통과했지만 마지막 코드 변경 뒤 검토가 없어서 리뷰 대기로 옮기지 않았어요. 개미가 검토를 받고 다시 퇴근을 선언하면 옮겨져요."
         private val INBOX_STATES = listOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.REVIEW)
     }
 }

@@ -1,5 +1,11 @@
 # 시연
 
+## 2판 둘러보기
+
+![2판 둘러보기](phase2.gif)
+
+첫 실행부터 오늘 정리까지를 임시 홈의 데몬에서 한 번에 녹화했다. 실제 Claude 세션이 아니라 심어 둔 업무와 검사 기록, 다시 보낸 훅으로 만든 화면이고, `cd web && GIF_WIDTH=900 GIF_FPS=10 pnpm e2e:gif phase2-tour`로 다시 만든다.
+
 ## M1: 실제 Claude 세션이 화면에 보이는가
 
 ![M1 실제 세션](m1-real-sessions.gif)

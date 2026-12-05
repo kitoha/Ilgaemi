@@ -76,7 +76,7 @@ class HistoryReader(
         row.to == TaskState.DONE.label -> if (row.from == TaskState.REVIEW.label) KIND_APPROVED else "completed"
         row.to == TaskState.QUESTION.label -> "question"
         row.to == TaskState.BLOCKED.label -> "blocked"
-        row.from == TaskState.REVIEW.label && row.to == TaskState.IN_PROGRESS.label -> "rejected"
+        row.from == TaskState.REVIEW.label && row.to == TaskState.TODO.label -> "rejected"
         row.from == TaskState.QUESTION.label -> "answered"
         row.to == TaskState.WAITING.label -> "waiting"
         row.from == TaskState.WAITING.label -> "released"

@@ -8,6 +8,7 @@ import reviewBody from '../../../e2e/scenarios/documents/hook-receipt-review.md?
 import diffText from '../../test/fixtures/skipped-test.diff?raw'
 import { TaskDetailPage } from './TaskDetailPage'
 import { taskDetail, type TaskDetailOverrides } from '../../test/taskDetail'
+import { verdictCardOf } from '../../test/verdictCard'
 
 const defaultVerifications = [{ id: 'v1', kind: 'full', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 18, startedAt: 2_000, finishedAt: 3_000 }] as TaskDetail['verifications']
 
@@ -45,6 +46,9 @@ function serve(initial: TaskDetail, handlers: Record<string, () => Response> = {
           return Promise.resolve(handler())
         }
         return Promise.resolve(new Response(JSON.stringify(server.current)))
+      }
+      if (url.startsWith('/api/tasks/T09/verdict-card')) {
+        return Promise.resolve(new Response(JSON.stringify(verdictCardOf(server.current))))
       }
       if (url.startsWith('/api/sessions')) {
         return Promise.resolve(
@@ -86,8 +90,8 @@ describe('업무 상세', () => {
 
     const title = await screen.findByRole('heading', { level: 1, name: /T09\s+훅 수신/ })
     expect(title).toHaveFocus()
-    expect(screen.getByText('리뷰 대기')).toBeInTheDocument()
-    expect(screen.getByText('검증됨')).toBeInTheDocument()
+    expect(screen.getByText('판정 대기')).toBeInTheDocument()
+    expect(screen.getByText('검사 통과')).toBeInTheDocument()
     expect(screen.getByText('M1 관찰 · 크기 M')).toBeInTheDocument()
     expect(screen.getByText('vault/업무/T09-훅-수신.md')).toBeInTheDocument()
   })
@@ -98,9 +102,9 @@ describe('업무 상세', () => {
 
     await screen.findByRole('heading', { name: '문제' })
     expect(screen.getByText('Claude Code 세션이 무엇을 하는지 기록할 입구가 없다.')).toBeInTheDocument()
-    expect(screen.getByLabelText('커밋 a1b2c3d')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: '업무 문서' })).getByLabelText('커밋 a1b2c3d')).toBeInTheDocument()
     expect(screen.getByText('개미가 적음').nextElementSibling).toHaveTextContent('확인 고정 파일 6개 재생 계약 테스트 통과')
-    expect(screen.getByText('기계가 확인').nextElementSibling).toHaveTextContent('검증됨 · 테스트 18개')
+    expect(screen.getByText('기계가 확인').nextElementSibling).toHaveTextContent('검사 통과 · 테스트 18개')
     expect(screen.getByRole('heading', { name: '다음' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '완료 기준' }).parentElement).toHaveTextContent('2 / 3')
   })
@@ -111,7 +115,7 @@ describe('업무 상세', () => {
 
     const info = await screen.findByRole('region', { name: '업무 정보' })
     expect(within(info).getByText('백엔드 개미')).toBeInTheDocument()
-    expect(within(info).getByRole('link', { name: /T07 완료/ })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T07')
+    expect(within(info).getByRole('link', { name: /T07 끝/ })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T07')
     expect(await within(info).findByText('ilgaemi/T09')).toBeInTheDocument()
     expect(within(info).getByText('7f3a2c')).toBeInTheDocument()
     expect(within(info).getByRole('link', { name: 'T10' })).toBeInTheDocument()
@@ -126,10 +130,13 @@ describe('업무 상세', () => {
     const server = serve(detail())
     renderDetail()
 
-    expect(await screen.findByText(/검증한 트리와 지금 트리가 같아요 · 3f9a1c2/)).toBeInTheDocument()
+    expect(await screen.findByText('검사한 코드와 지금 코드가 같아요 · 3f9a1c2')).toBeInTheDocument()
+    expect(screen.getByText('승인은 판정만 기록해요. 코드 병합은 직접 하세요.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '승인' }))
 
-    await waitFor(() => expect(server.calls.some((call) => call.url.includes('/approve'))).toBe(true))
+    expect(await screen.findByText('승인했어요')).toBeInTheDocument()
+    expect(screen.getByText('판정만 기록했어요. 코드는 아직 병합되지 않았으니 직접 병합해 주세요.')).toBeInTheDocument()
+    expect(server.calls.some((call) => call.url.includes('/approve'))).toBe(true)
   })
 
   it('검증 뒤 파일이 바뀌었으면 승인 버튼을 끄고 이유를 보인다', async () => {
@@ -138,16 +145,16 @@ describe('업무 상세', () => {
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent('검증한 뒤 파일이 바뀌었어요')
-    expect(screen.getByRole('button', { name: '반려' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '고쳐 오기' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '방향 고치기' })).toBeEnabled()
   })
 
   it('테스트 수가 줄어든 업무는 새 기준을 알리고 승인할 수 있다', async () => {
     serve(detail({ grade: 'insufficient', approval: { blockedReason: null, newTestBaseline: 3 } }))
     renderDetail()
 
-    expect(await screen.findByText('승인하면 테스트 3개가 새 기준이 돼요')).toBeInTheDocument()
+    expect(await screen.findByText('승인하면 테스트 3개가 새 기준이 돼요.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '승인' })).toBeEnabled()
-    expect(screen.queryByText(/검증한 트리와 지금 트리가 같아요/)).not.toBeInTheDocument()
   })
 
   it('근거 부족 등급이면 승인 버튼을 끈다', async () => {
@@ -158,29 +165,53 @@ describe('업무 상세', () => {
     expect(screen.getByText('근거 부족')).toBeInTheDocument()
   })
 
-  it('리뷰 대기가 아니면 반려·승인 버튼이 없다', async () => {
+  it('판정 대기가 아니면 판정 카드와 버튼이 없다', async () => {
     serve(detail({ state: '진행 중', grade: null }))
     renderDetail()
 
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '반려' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '고쳐 오기' })).not.toBeInTheDocument()
+    expect(screen.queryByText('자세한 근거')).not.toBeInTheDocument()
   })
 
-  it('반려 대화상자는 사유가 있어야 보낼 수 있고 분류 칩과 사유를 함께 보낸다', async () => {
+  it('개미가 맡을 수 있는 업무의 머리에는 출근 버튼이 있다', async () => {
+    serve(detail({ state: '막힘', grade: null }))
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '출근시키기' })).toBeEnabled()
+  })
+
+  it('리뷰 대기 업무에는 출근 버튼이 없다', async () => {
+    serve(detail())
+    renderDetail()
+
+    await screen.findByRole('button', { name: '승인' })
+    expect(screen.queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['고쳐 오기', '/reject', '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', '고쳐 오라고 돌려보냈어요'],
+    ['방향 고치기', '/redirect', '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', '방향을 고치고 돌려보냈어요'],
+  ])('%s는 메모가 있어야 보낼 수 있고 분류 칩과 메모를 함께 보낸다', async (verdict, path, hint, done) => {
     const user = userEvent.setup()
     const server = serve(detail())
     renderDetail()
 
-    await user.click(await screen.findByRole('button', { name: '반려' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('button', { name: '반려' })).toBeDisabled()
+    await user.click(await screen.findByRole('button', { name: verdict }))
+    const dialog = screen.getByRole('dialog', { name: `T09 ${verdict}` })
+    expect(dialog).toHaveTextContent(hint)
+    expect(within(dialog).getByRole('button', { name: verdict })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: '설계와 다름' }))
-    await user.type(within(dialog).getByRole('textbox', { name: '반려 사유' }), '설계 3절과 달라요')
-    await user.click(within(dialog).getByRole('button', { name: '반려' }))
+    await user.type(within(dialog).getByRole('textbox', { name: '메모' }), '설계 3절과 달라요')
+    server.current = detail({ state: '할 일', grade: null })
+    await user.click(within(dialog).getByRole('button', { name: verdict }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const call = server.calls.find((candidate) => candidate.url.includes('/reject'))
+    expect(await screen.findByText(done)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument()
+    const call = server.calls.find((candidate) => candidate.url.includes(path))
     expect(call?.body).toEqual({ category: 'design-mismatch', reason: '설계 3절과 달라요' })
   })
 
@@ -322,6 +353,15 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).getByLabelText('검증 출력 끝부분')).toHaveTextContent('FAILED 17 tests')
   })
 
+  it('전체 검사는 통과했지만 검토가 없어 판정 대기로 못 간 이유를 검증 기록에 보여 준다', async () => {
+    const hold = '전체 검사는 통과했지만 마지막 코드 변경 뒤 검토가 없어서 리뷰 대기로 옮기지 않았어요. 개미가 검토를 받고 다시 퇴근을 선언하면 옮겨져요.'
+    serveWithFiles({ ...detail(), reviewHold: hold }, [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText(hold)).toBeInTheDocument()
+  })
+
   it('빠른 검증은 기록에 남기되 등급에 안 들어간다고 말하고, 등급을 정한 전체 검증을 짚어 준다', async () => {
     const records = [
       { id: 'v2', kind: 'fast', grade: 'verified', treeHash: '3f9a1c2d', exitCode: 0, testCount: 3, startedAt: 9_000, finishedAt: 10_000 },
@@ -335,7 +375,7 @@ describe('검증 기록과 변경 파일', () => {
     expect(fast).toHaveTextContent('퇴근 확인용 · 등급에 안 들어가요')
     expect(fast).not.toHaveTextContent('등급 기준')
     expect(full).toHaveTextContent('등급 기준')
-    expect(screen.getByText('근거 부족 · 테스트 5개')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: '업무 문서' })).getByText('근거 부족 · 테스트 5개')).toBeInTheDocument()
   })
 
   it('빠른 검증이 도는 중에는 승인을 막지 않는다', async () => {
@@ -347,7 +387,7 @@ describe('검증 기록과 변경 파일', () => {
     renderDetail()
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeEnabled()
-    expect(screen.getByText('검증됨 · 테스트 18개')).toBeInTheDocument()
+    expect(screen.getByText('검사 통과 · 테스트 18개')).toBeInTheDocument()
   })
 
   it('검증한 기록이 없으면 빈 화면 문장을 보인다', async () => {
@@ -369,7 +409,7 @@ describe('검증 기록과 변경 파일', () => {
     expect(await within(card).findByText('+60')).toBeInTheDocument()
     expect(within(card).getByText(/파일 3개/)).toBeInTheDocument()
     expect(within(card).getByText('검증 뒤 바뀜')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('검증한 뒤 파일 1개가 바뀌었어요')
+    expect(await screen.findByText('검증한 뒤 파일이 바뀌었어요.')).toBeInTheDocument()
 
     const before = requests.filter((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt')).length
     expect(before).toBe(0)
@@ -378,14 +418,14 @@ describe('검증 기록과 변경 파일', () => {
     expect(requests.some((request) => request.includes('/files/diff?path=server%2Fsrc%2Fmain%2FSseHub.kt'))).toBe(true)
   })
 
-  it('되돌린 트리라서 막혔으면 바뀐 파일 수 안내로 덮지 않고 서버가 준 할 일을 보인다', async () => {
+  it('되돌린 트리라서 막혔으면 서버가 준 할 일을 그대로 보인다', async () => {
     const reason = '예전에 통과한 상태로 되돌려서 다시 검증해도 새 기록이 남지 않아요. 반려하거나 파일을 바꾼 뒤 다시 검증해 주세요.'
     serveWithFiles(detail({ grade: 'verified', same: false, approval: { blockedReason: reason } }), [])
     renderDetail()
 
     const card = await screen.findByRole('region', { name: '변경 파일' })
     expect(await within(card).findByText('검증 뒤 바뀜')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(reason)
+    expect(await screen.findByText(reason)).toBeInTheDocument()
   })
 
   it('변경 파일을 볼 작업 폴더가 없으면 파일 목록 대신 서버가 준 이유를 보인다', async () => {
@@ -440,11 +480,11 @@ describe('검증 기록과 변경 파일', () => {
     serveWithFiles(detail({ grade: 'insufficient', approval: { blockedReason: '근거 부족이라 승인할 수 없어요.' } }), requests)
     renderDetail()
 
-    await user.click(await screen.findByRole('button', { name: '다시 검증' }))
+    await user.click(await screen.findByRole('button', { name: '다시 검사' }))
 
-    expect(await screen.findByRole('button', { name: '검증 시작함' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '검사 시작함' })).toBeDisabled()
     expect(requests).toContain('POST /api/tasks/T09/verify?project=ilgaemi')
-    expect(screen.getByText('전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.')).toBeInTheDocument()
+    expect(screen.getByText('전체 검사를 시작했어요. 끝나면 이 화면이 바뀌어요.')).toBeInTheDocument()
   })
 
   it('검증할 작업 폴더가 없어 거절되면 서버가 준 이유를 보이고 버튼은 다시 누를 수 있다', async () => {
@@ -457,11 +497,11 @@ describe('검증 기록과 변경 파일', () => {
     serveWithFiles(detail({ grade: 'none', verifications: [], approval: { blockedReason: '아직 검증하지 않았어요. 검증해야 승인할 수 있어요.' } }), [])
     renderDetail()
 
-    await user.click(await screen.findByRole('button', { name: '다시 검증' }))
+    await user.click(await screen.findByRole('button', { name: '다시 검사' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(reason)
-    expect(screen.getByRole('button', { name: '다시 검증' })).toBeEnabled()
-    expect(screen.queryByText('전체 검증을 시작했어요. 끝나면 이 화면이 바뀌어요.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '다시 검사' })).toBeEnabled()
+    expect(screen.queryByText('전체 검사를 시작했어요. 끝나면 이 화면이 바뀌어요.')).not.toBeInTheDocument()
   })
 
   it('검증이 도는 중이면 승인 영역과 검증 기록이 모두 검증 중이라고 하고 다시 검증을 막는다', async () => {
@@ -474,17 +514,17 @@ describe('검증 기록과 변경 파일', () => {
 
     const card = await screen.findByRole('region', { name: '검증 기록' })
     expect(within(card).getByText('검증 중')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('검증 중이에요')
-    expect(screen.getByRole('button', { name: '검증 중' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '검사 중' })).toBeDisabled()
+    expect(screen.getByText('검증 중이에요. 끝나면 승인할 수 있는지 알려 드려요.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '승인' })).toBeDisabled()
-    expect(screen.queryByText('검증 없음')).not.toBeInTheDocument()
+    expect(screen.queryByText('검사 전')).not.toBeInTheDocument()
   })
 
-  it('승인할 수 있을 때는 다시 검증 버튼을 보이지 않는다', async () => {
+  it('승인할 수 있을 때는 다시 검사 버튼을 보이지 않는다', async () => {
     serveWithFiles(detail(), [])
     renderDetail()
 
     await screen.findByRole('button', { name: '승인' })
-    expect(screen.queryByRole('button', { name: '다시 검증' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '다시 검사' })).not.toBeInTheDocument()
   })
 })

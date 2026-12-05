@@ -45,7 +45,7 @@ describe('진행 기록', () => {
       }),
     )
 
-    expect(timeline.map((entry) => entry.title)).toEqual(['착수', '전체 검증 통과', '퇴근 · 리뷰 대기'])
+    expect(timeline.map((entry) => entry.title)).toEqual(['착수', '전체 검증 통과', '퇴근 · 판정 대기'])
     expect(timeline[1]?.text).toBe('테스트 18개')
     expect(timeline[2]?.tone).toBe('review')
   })
@@ -62,6 +62,19 @@ describe('진행 기록', () => {
     )
 
     expect(timeline.map((entry) => entry.title)).toEqual(['문서에서 직접 바꿈', '답변', '반려'])
+  })
+
+  it('할 일로 돌아간 전이 가운데 리뷰 대기에서 온 것만 반려라고 부른다', () => {
+    const timeline = buildTimeline(
+      taskDetail({
+        transitions: [
+          { from: '막힘', to: '할 일', actor: 'director', reason: '범위를 줄여요', at: at(12) },
+          { from: '리뷰 대기', to: '할 일', actor: 'director', reason: '테스트가 없어요', at: at(11) },
+        ],
+      }),
+    )
+
+    expect(timeline.map((entry) => entry.title)).toEqual(['반려', '답변'])
   })
 })
 
@@ -107,7 +120,7 @@ describe('기계 확인 줄', () => {
   it('빠른 검증이 도는 것은 등급 줄을 바꾸지 않고 검증 중으로 보지 않는다', () => {
     const detail = taskDetail({ gradeVerificationId: 'v1', verifications: [unfinished('v2', 'fast'), run('v1', 'full', 'verified', 18, 10)] })
 
-    expect(machineLine(detail)).toBe('검증됨 · 테스트 18개')
+    expect(machineLine(detail)).toBe('검사 통과 · 테스트 18개')
     expect(approvalGate(detail)).toMatchObject({ allowed: true, verifying: false })
   })
 

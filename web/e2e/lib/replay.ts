@@ -34,7 +34,13 @@ export function buildHookBody(scenario: Scenario, step: ScenarioStep, stepIndex:
   }
   const payload = JSON.parse(readFileSync(join(hookFixturesDir, `${step.fixture}.json`), 'utf8')) as Record<string, unknown>
   payload.session_id = session.id
-  payload.cwd = join(projectRoot, session.dir)
+  const recordedCwd = String(payload.cwd)
+  const sessionCwd = join(projectRoot, session.dir)
+  payload.cwd = sessionCwd
+  const toolInput = payload.tool_input as { file_path?: unknown } | undefined
+  if (typeof toolInput?.file_path === 'string' && toolInput.file_path.startsWith(`${recordedCwd}/`)) {
+    toolInput.file_path = `${sessionCwd}${toolInput.file_path.slice(recordedCwd.length)}`
+  }
   if (typeof payload.tool_use_id === 'string') {
     payload.tool_use_id = `${payload.tool_use_id}-${session.id.slice(0, 4)}-${stepIndex}`
   }

@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from './api/queryClient'
 import { App } from './App'
 import { appRoutes } from './routes'
+import { demoProject, hookBundles } from './test/setupReport'
 
 class IdleEventSource {
   readyState = 0
@@ -39,7 +40,7 @@ describe('앱 셸', () => {
     renderApp(appRoutes, '/')
 
     expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeInTheDocument()
-    expect(await screen.findByText('오늘 볼 것이 없어요')).toBeInTheDocument()
+    expect(await screen.findByText('지금은 할 게 없어요')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '알림' })).toBeInTheDocument()
   })
 
@@ -75,8 +76,8 @@ describe('앱 셸', () => {
     expect(screen.getByRole('heading', { name: '찾을 수 없어요' })).toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
 
-    await user.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '오늘 볼 것' }))
-    expect(screen.getByRole('heading', { name: '오늘 볼 것', level: 1 })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '홈' }))
+    expect(screen.getByRole('heading', { name: '홈', level: 1 })).toBeInTheDocument()
   })
 
   it('연결을 시작하기 전에는 연결 대기 중으로 보인다', () => {
@@ -102,7 +103,7 @@ describe('앱 셸', () => {
     expect(screen.getByRole('link', { name: '업무' })).toHaveAttribute('href', '/projects/ilgaemi/board')
     expect(screen.getByRole('link', { name: '기록' })).toHaveAttribute('href', '/projects/ilgaemi/history')
 
-    await user.click(screen.getByRole('link', { name: '오늘 볼 것' }))
+    await user.click(screen.getByRole('link', { name: '홈' }))
     expect(screen.getByRole('link', { name: '업무' })).toHaveAttribute('href', '/projects/ilgaemi/board')
   })
 
@@ -148,8 +149,8 @@ describe('앱 셸', () => {
       return {
         daemon: { url: 'http://127.0.0.1:7420', port: 7420 },
         config: { path: '/home/config.yml', error: null, restartRequired: [] },
-        projects: Array.from({ length: projects }, () => ({ name: 'demo', root: '/r', vault: '/v', problems: [] })),
-        hooks: { settingsPath: '/s.json', installed, missingEvents: [], error: null },
+        projects: Array.from({ length: projects }, () => demoProject),
+        hooks: { settingsPath: '/s.json', installed, missingEvents: [], error: null, bundles: hookBundles(undefined, installed) },
       }
     }
 

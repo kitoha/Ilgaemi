@@ -7,8 +7,8 @@ const resultsDirectory = join(webRoot, 'e2e-results')
 const videosDirectory = join(resultsDirectory, 'videos')
 const gifsDirectory = join(resultsDirectory, 'gifs')
 
-const GIF_WIDTH = 1000
-const GIF_FPS = 12
+const GIF_WIDTH = Number(process.env.GIF_WIDTH ?? 1000)
+const GIF_FPS = Number(process.env.GIF_FPS ?? 12)
 
 function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): number {
   const result = spawnSync(command, args, { cwd: webRoot, stdio: 'inherit', env })
@@ -28,7 +28,7 @@ function convert(video: string, gif: string): boolean {
 rmSync(videosDirectory, { recursive: true, force: true })
 rmSync(gifsDirectory, { recursive: true, force: true })
 
-const testStatus = run('pnpm', ['exec', 'playwright', 'test'], { ...process.env, E2E_VIDEO: '1', E2E_PACE: '1' })
+const testStatus = run('pnpm', ['exec', 'playwright', 'test', ...process.argv.slice(2)], { ...process.env, E2E_VIDEO: '1', E2E_PACE: '1' })
 
 const videos = existsSync(videosDirectory) ? readdirSync(videosDirectory).filter((name) => name.endsWith('.webm')) : []
 if (videos.length === 0) {

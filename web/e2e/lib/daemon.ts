@@ -12,6 +12,7 @@ const repoRoot = resolve(here, '..', '..', '..')
 
 export interface RunningDaemon {
   baseUrl: string
+  pid: number
   token: string
   directorToken: string
   projectRoot: string
@@ -82,20 +83,28 @@ function documentBody(task: ScenarioTask): string {
   return task.document === undefined ? `# ${task.title}\n` : readFileSync(join(documentsDir, task.document), 'utf8')
 }
 
-export function prepareProject(scenario: Scenario, projectRoot: string): void {
-  const vault = join(projectRoot, 'vault', '업무')
-  mkdirSync(vault, { recursive: true })
-  for (const task of scenario.tasks) {
+export function writeTaskDocuments(vault: string, tasks: ScenarioTask[]): void {
+  const directory = join(vault, '업무')
+  mkdirSync(directory, { recursive: true })
+  for (const task of tasks) {
     writeFileSync(
-      join(vault, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
+      join(directory, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
       ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, `deps: [${(task.deps ?? []).join(', ')}]`, '---', '', documentBody(task)].join('\n'),
     )
   }
-  for (const session of Object.values(scenario.sessions)) {
-    const directory = join(projectRoot, session.dir)
+}
+
+export function createSessionRepositories(root: string, sessions: Scenario['sessions']): void {
+  for (const session of Object.values(sessions)) {
+    const directory = join(root, session.dir)
     mkdirSync(directory, { recursive: true })
     git(directory, ['init', '--quiet', '-b', session.branch])
   }
+}
+
+export function prepareProject(scenario: Scenario, projectRoot: string): void {
+  writeTaskDocuments(join(projectRoot, 'vault'), scenario.tasks)
+  createSessionRepositories(projectRoot, scenario.sessions)
 }
 
 async function isHealthy(baseUrl: string): Promise<boolean> {
@@ -125,23 +134,10 @@ export function projectEntry(scenario: Scenario, projectRoot: string): string[] 
 }
 
 export function configText(port: number, projectLines: string[]): string {
-  return ['ilgaemi:', '  schema: 1', `  port: ${port}`, ...projectLines, ''].join('\n')
+  return ['ilgaemi:', '  schema: 1', `  port: ${port}`, '  notifications:', '    enabled: false', ...projectLines, ''].join('\n')
 }
 
-const WARM_UP_TIMEOUT_MS = 60_000
-
-async function warmUp(baseUrl: string, directorToken: string, projectName: string | null): Promise<void> {
-  const cookie = await loginAsDirector(baseUrl, directorToken)
-  const paths = ['/api/projects', '/api/sessions', '/api/inbox', '/api/role-characters', '/api/setup']
-  if (projectName !== null) {
-    paths.push(`/api/projects/${encodeURIComponent(projectName)}/tasks`)
-  }
-  await Promise.allSettled(
-    paths.map((path) => fetch(`${baseUrl}${path}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(WARM_UP_TIMEOUT_MS) }).then((response) => response.arrayBuffer())),
-  )
-}
-
-export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean } = {}): Promise<RunningDaemon> {
+export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean; jvmArgs?: string[] } = {}): Promise<RunningDaemon> {
   const registerProject = options.registerProject ?? true
   const java = findJava()
   const jar = findJar()
@@ -162,7 +158,7 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   mkdirSync(logDirectory, { recursive: true })
   const logFile = join(logDirectory, 'server.log')
   const log = createWriteStream(logFile)
-  const child = spawn(java, ['--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
+  const child = spawn(java, [...(options.jvmArgs ?? []), '--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
     cwd: base,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { PATH: process.env.PATH ?? '', LC_ALL: utf8Locale() },
@@ -179,9 +175,9 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   }
 
   const directorToken = readFileSync(join(home, '.ilgaemi', 'director-token'), 'utf8').trim()
-  await warmUp(baseUrl, directorToken, registerProject ? scenario.project.name : null)
   return {
     baseUrl,
+    pid: child.pid as number,
     token: readFileSync(join(home, '.ilgaemi', 'hook-token'), 'utf8').trim(),
     directorToken,
     projectRoot,

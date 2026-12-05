@@ -95,10 +95,10 @@ describe('업무 기록 화면', () => {
 
     const approved = within(group).getByRole('link', { name: /T08/ }).closest('li') as HTMLElement
     expect(within(approved).getByText('디렉터')).toBeInTheDocument()
-    expect(within(approved).getByText('리뷰 대기')).toBeInTheDocument()
-    expect(within(approved).getByText('완료')).toBeInTheDocument()
+    expect(within(approved).getByText('판정 대기')).toBeInTheDocument()
+    expect(within(approved).getByText('끝')).toBeInTheDocument()
     expect(within(approved).getByText('검증한 트리 그대로 승인했어요')).toBeInTheDocument()
-    expect(within(approved).getByText('검증됨')).toBeInTheDocument()
+    expect(within(approved).getByText('검사 통과')).toBeInTheDocument()
     expect(within(approved).getByText('오전 9:30')).toBeInTheDocument()
 
     const submitted = within(group).getByRole('link', { name: /T09/ }).closest('li') as HTMLElement

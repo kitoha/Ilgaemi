@@ -12,7 +12,10 @@ export function keysToInvalidate(event: StreamEvent): QueryKey[] {
         queryKeys.board(event.data.projectId),
         queryKeys.historyOf(event.data.projectId),
         queryKeys.inbox(),
+        queryKeys.directionTask(event.data.projectId),
       ]
+    case 'activity.updated':
+      return [queryKeys.activities(event.data.projectId)]
     case 'session.updated':
       return [queryKeys.sessions(), queryKeys.roleCharacters(), queryKeys.inbox()]
     case 'verification.started':

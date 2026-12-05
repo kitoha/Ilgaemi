@@ -7,6 +7,7 @@ import { CharacterDialog } from '../characters/CharacterDialog'
 import { pendingRoles } from '../characters/roleCharacters'
 import { useRoleCharacters } from '../characters/useRoleCharacters'
 import { readInbox, readProjects } from '../home/inbox'
+import { useDirectionQuestions } from '../home/useDirectionQuestions'
 import { readSessions } from '../sessions/grouping'
 import { useShellBanner, type Banner } from './banners'
 import { BannerStrip } from './BannerStrip'
@@ -45,6 +46,7 @@ export function Shell() {
   const sessions = useQuery(queryOptions.sessions())
   const inbox = useQuery(queryOptions.inbox())
   const projects = useQuery(queryOptions.projects())
+  const directionQuestions = useDirectionQuestions(readProjects(projects.data).map((project) => project.id))
   const workingSessions = readSessions(sessions.data).filter(
     (session) => session.state === 'active' && session.filesEditedWithoutTask === 0,
   ).length
@@ -54,7 +56,7 @@ export function Shell() {
     sidebarCounts.sessions = workingSessions
   }
   if (inbox.data !== undefined) {
-    sidebarCounts.today = readInbox(inbox.data).length
+    sidebarCounts.today = readInbox(inbox.data).length + directionQuestions.length
   }
   const currentProject = readProjects(projects.data).find((project) => project.id === projectId)
   if (currentProject !== undefined) {
