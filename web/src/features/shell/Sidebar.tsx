@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { StreamStatus } from '../../api/stream'
-import { HistoryIcon, OfficeIcon, SessionsIcon, TasksIcon, TodayIcon } from './icons'
+import { HistoryIcon, OfficeIcon, SessionsIcon, SettingsIcon, TasksIcon, TodayIcon } from './icons'
 import styles from './Sidebar.module.css'
 
-export type MenuId = 'today' | 'sessions' | 'tasks' | 'history' | 'office'
+export type MenuId = 'today' | 'sessions' | 'tasks' | 'history' | 'office' | 'settings'
 
 export const connectionLabels: Record<StreamStatus, string> = {
   idle: '연결 대기 중',
@@ -37,7 +37,7 @@ function projectPath(projectId: string | null, section: 'board' | 'history'): st
 export function Sidebar({ projectId, counts, connection, directorName }: SidebarProps) {
   const { pathname } = useLocation()
   const items: MenuItem[] = [
-    { id: 'today', label: '오늘 볼 것', icon: <TodayIcon />, to: '/', active: pathname === '/' },
+    { id: 'today', label: '홈', icon: <TodayIcon />, to: '/', active: pathname === '/' },
     { id: 'sessions', label: '세션', icon: <SessionsIcon />, to: '/sessions', active: pathname.startsWith('/sessions') },
     {
       id: 'tasks',
@@ -54,6 +54,7 @@ export function Sidebar({ projectId, counts, connection, directorName }: Sidebar
       active: /^\/projects\/[^/]+\/history(\/|$)/.test(pathname),
     },
     { id: 'office', label: '오피스', icon: <OfficeIcon />, to: '/office', active: pathname.startsWith('/office') },
+    { id: 'settings', label: '설정', icon: <SettingsIcon />, to: '/settings', active: pathname.startsWith('/settings') },
   ]
 
   return (

@@ -1,0 +1,5 @@
+[
+  { "id": "T09", "projectId": "ilgaemi", "title": "훅 수신", "state": "리뷰 대기", "grade": "verified", "summary": "검사한 그대로예요.", "docPath": "vault/업무/T09.md", "deps": [], "waitingHours": 2 },
+  { "id": "T12", "projectId": "ilgaemi", "title": "알림 개선", "state": "질문 있음", "summary": "무엇을 먼저 할지 정해 주세요.", "docPath": "vault/업무/T12.md", "deps": [], "waitingHours": 23 },
+  { "id": "T30", "projectId": "ilgaemi", "title": "지문 계산", "state": "막힘", "summary": "git 임시 인덱스를 만들지 못했어요.", "docPath": "vault/업무/T30.md", "deps": [], "waitingHours": 5 }
+]

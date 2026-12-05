@@ -66,7 +66,7 @@ test('보드에서 기록으로 전환하고 필터를 고른 뒤 줄을 눌러 
   const today = page.getByRole('region', { name: /^오늘 · / })
   await expect(today).toContainText('디렉터')
   await expect(today).toContainText('검증한 트리 그대로 승인했어요')
-  await expect(today).toContainText('검증됨')
+  await expect(today).toContainText('검사 통과')
   await expect(page.getByRole('region', { name: /^오늘 · / }).getByRole('listitem')).toHaveCount(2)
 
   await page.getByRole('group', { name: '기록 거르기' }).getByRole('button', { name: /^승인/ }).click()

@@ -3,8 +3,15 @@ import styles from './SetupPage.module.css'
 
 const copiedMessageMs = 2000
 
-export function CopyButton({ text, label, copiedLabel = '복사했어요' }: { text: string; label: string; copiedLabel?: string }) {
-  const [copied, setCopied] = useState(false)
+interface CopyButtonProps {
+  text: string
+  label: string
+  copiedLabel?: string
+  primary?: boolean
+}
+
+export function CopyButton({ text, label, copiedLabel = '복사했어요', primary = false }: CopyButtonProps) {
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(
@@ -17,17 +24,22 @@ export function CopyButton({ text, label, copiedLabel = '복사했어요' }: { t
   )
 
   async function copy() {
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      setResult('failed')
+      return
+    }
+    setResult('copied')
     if (timer.current !== null) {
       clearTimeout(timer.current)
     }
-    timer.current = setTimeout(() => setCopied(false), copiedMessageMs)
+    timer.current = setTimeout(() => setResult(null), copiedMessageMs)
   }
 
   return (
-    <button type="button" className={styles.copy} onClick={() => void copy()}>
-      {copied ? copiedLabel : label}
+    <button type="button" className={primary ? styles.primary : styles.button} onClick={() => void copy()}>
+      {result === 'copied' ? copiedLabel : result === 'failed' ? '직접 복사해 주세요' : label}
     </button>
   )
 }
