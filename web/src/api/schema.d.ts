@@ -228,22 +228,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{id}/direction-task": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["directionTask"];
-        put: operations["answerDirection"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{id}/activities": {
         parameters: {
             query?: never;
@@ -253,6 +237,22 @@ export interface paths {
         };
         get: operations["ofProject"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/direction-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["directionTask"];
+        put: operations["answerDirection"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1199,6 +1199,30 @@ export interface operations {
             };
         };
     };
+    ofProject: {
+        parameters: {
+            query?: {
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActivityList"];
+                };
+            };
+        };
+    };
     directionTask: {
         parameters: {
             query?: never;
@@ -1243,30 +1267,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DirectionTask"];
-                };
-            };
-        };
-    };
-    ofProject: {
-        parameters: {
-            query?: {
-                limit?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ActivityList"];
                 };
             };
         };
