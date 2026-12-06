@@ -39,7 +39,7 @@ class PreToolUseGuard(
         if (tokenCandidates.any { DIRECTOR_TOKEN in it }) return "디렉터 토큰은 개미가 읽을 수 없어요"
         val reachesNetwork = tool == "Bash" || tool == "WebFetch"
         if (tool == "Bash" && texts.any { DIRECTOR_COMMAND.containsMatchIn(it) }) {
-            return "`ilgaemi open`과 `ilgaemi install-hooks`는 디렉터만 실행해요"
+            return "`ilgaemi open`, `install-hooks`, `uninstall`은 디렉터만 실행해요"
         }
         if (reachesNetwork && texts.any(::callsDirectorApi)) return "디렉터·관리 API는 개미가 직접 부를 수 없어요. 개미 선언은 ilgaemi 명령으로 해 주세요"
         return null
@@ -145,7 +145,7 @@ class PreToolUseGuard(
         private val MAIN_REFSPEC = Regex("^\\+?(?:[^:\\s]*:)?(?:refs/heads/)?(?:main|master)$")
         private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "NotebookEdit")
         private val EDIT_PATH_FIELDS = listOf("file_path", "notebook_path")
-        private val DIRECTOR_COMMAND = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:(?:\\w+=\\S*|sudo|env|exec|command|nohup)\\s+)*(?:\\S*/)?ilgaemi\\s+(?:open|install-hooks)(?![\\w-])")
+        private val DIRECTOR_COMMAND = Regex("(?:^|[;&|(`'\"\\n]|\\$\\()\\s*(?:(?:\\w+=\\S*|sudo|env|exec|command|nohup)\\s+)*(?:\\S*/)?ilgaemi\\s+(?:open|install-hooks|uninstall|uninstall-launchd)(?![\\w-])")
         private val API_PATH = Regex("\\S*/api/([A-Za-z][A-Za-z0-9_-]*)")
         private val URL_HOST = Regex("[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@\\s]*@)?(\\[[^\\]]*]|[^/\\s:'\"]+)")
         private val DAEMON_HOST = Regex("127\\.0\\.0\\.1|localhost|\\[::1]|0\\.0\\.0\\.0")
