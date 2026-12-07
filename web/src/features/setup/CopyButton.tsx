@@ -3,7 +3,14 @@ import styles from './SetupPage.module.css'
 
 const copiedMessageMs = 2000
 
-export function CopyButton({ text, label, copiedLabel = '복사했어요' }: { text: string; label: string; copiedLabel?: string }) {
+interface CopyButtonProps {
+  text: string
+  label: string
+  copiedLabel?: string
+  onFailure?: () => void
+}
+
+export function CopyButton({ text, label, copiedLabel = '복사했어요', onFailure }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -17,7 +24,12 @@ export function CopyButton({ text, label, copiedLabel = '복사했어요' }: { t
   )
 
   async function copy() {
-    await navigator.clipboard.writeText(text)
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      onFailure?.()
+      return
+    }
     setCopied(true)
     if (timer.current !== null) {
       clearTimeout(timer.current)

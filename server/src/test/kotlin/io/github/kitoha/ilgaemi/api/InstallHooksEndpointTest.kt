@@ -90,6 +90,32 @@ class InstallHooksEndpointTest {
         assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
     }
 
+    @Test
+    fun `uninstalling takes out only the ilgaemi hooks and reports what changed`() {
+        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        post()
+
+        val response = post(path = "/api/admin/uninstall-hooks")
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        val body = mapper.readTree(response.body())
+        assertThat(body["settingsPath"].asString()).isEqualTo(settingsFile.toString())
+        assertThat(body["backupPath"].asString()).startsWith("$settingsFile.ilgaemi-backup-")
+        assertThat(body["removed"].toString()).contains("\"Stop\"", "\"SessionStart\"")
+        assertThat(mapper.readTree(Files.readString(settingsFile)))
+            .isEqualTo(mapper.readTree("""{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}"""))
+    }
+
+    @Test
+    fun `uninstalling leaves an unreadable settings file alone`() {
+        Files.writeString(settingsFile, "{ broken")
+
+        val response = post(path = "/api/admin/uninstall-hooks")
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
+    }
+
     companion object {
         private val claudeHome: Path = Files.createTempDirectory("ilgaemi-claude-home")
         private val ilgaemiHome: Path = Files.createTempDirectory("ilgaemi-home")

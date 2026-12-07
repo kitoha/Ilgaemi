@@ -5,12 +5,13 @@ import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
 import { queryOptions, reverifyTask } from '../../api/queries'
 import { useAnswer, useApprove } from '../board/actions'
-import type { TaskDetail } from '../board/columns'
+import { pendingDeps, type TaskDetail } from '../board/columns'
 import { RejectDialog } from '../board/RejectDialog'
 import { gradeBadge, stateTone, type Tone } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
+import { StartButton } from '../start/StartButton'
 import { AnswerPanel } from './AnswerPanel'
 import { checklistProgress, mergeSameTitle, parseBody, splitSolution, type Section } from './body'
 import { approvalGate, buildTimeline, machineLine } from './detail'
@@ -22,6 +23,7 @@ import styles from './TaskDetailPage.module.css'
 
 const CLOCK_TICK_MS = 60_000
 const recordTitles = ['문제', '해결', '다음', '완료 기준']
+const startableStates = ['할 일', '선행 대기', '진행 중', '막힘']
 
 function Badge({ tone, children }: { tone: Tone; children: string }) {
   return (
@@ -246,6 +248,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                 </div>
               ) : null}
             </div>
+            {!summary.documentError && startableStates.includes(summary.state) ? (
+              <StartButton projectId={summary.projectId} taskId={summary.id} waitingOn={pendingDeps(summary).map((dep) => dep.id)} />
+            ) : null}
             {gate.visible && gate.allowed ? (
               <p className={styles.gateLine} data-allowed="true">
                 {gate.newTestBaseline === null
