@@ -69,8 +69,11 @@ function latest(): FakeEventSource {
   return instance
 }
 
-function setup(options: { pageBuildId?: string; authenticated?: boolean } = {}) {
-  const queryClient = { invalidateQueries: vi.fn().mockResolvedValue(undefined) }
+function setup(options: { pageBuildId?: string; authenticated?: boolean; fetching?: number } = {}) {
+  const queryClient = {
+    invalidateQueries: vi.fn().mockResolvedValue(undefined),
+    isFetching: vi.fn().mockReturnValue(options.fetching ?? 0),
+  }
   const visibility = new FakeVisibility()
   const onUnauthorized = vi.fn()
   const manager = new StreamManager({
@@ -117,6 +120,32 @@ describe('StreamManager', () => {
     expect(manager.getState().status).toBe('open')
     expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith()
+  })
+
+  it('열 때 불러오는 중인 요청이 있으면 그 요청이 끝난 뒤 한 번 더 무효화해 놓친 이벤트를 따라잡는다', async () => {
+    const { manager, queryClient } = setup({ fetching: 2 })
+    let finishInFlight = () => {}
+    queryClient.invalidateQueries.mockImplementationOnce(() => new Promise<void>((done) => (finishInFlight = done)))
+    manager.start()
+
+    latest().open()
+    await settle()
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
+
+    finishInFlight()
+    await settle()
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(2)
+    expect(queryClient.invalidateQueries).toHaveBeenLastCalledWith()
+  })
+
+  it('열 때 불러오는 중인 요청이 없으면 한 번만 무효화한다', async () => {
+    const { manager, queryClient } = setup({ fetching: 0 })
+    manager.start()
+
+    latest().open()
+    await settle()
+
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
   })
 
   it('이벤트는 250ms 묶음으로 해당 키만 무효화한다', () => {
