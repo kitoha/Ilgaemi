@@ -20,6 +20,7 @@ import io.github.kitoha.ilgaemi.task.TaskNotFoundException
 import io.github.kitoha.ilgaemi.task.TaskQuery
 import io.github.kitoha.ilgaemi.task.TaskState
 import io.github.kitoha.ilgaemi.task.TaskSummary
+import io.github.kitoha.ilgaemi.task.TaskTransition
 import io.github.kitoha.ilgaemi.task.TransitionView
 import io.github.kitoha.ilgaemi.task.TreeComparison
 import io.github.kitoha.ilgaemi.task.VerificationView
@@ -35,6 +36,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import java.nio.file.Path
+import java.time.Instant
 
 @Component
 class TaskReader(
@@ -199,6 +201,28 @@ class TaskReader(
         if (projectId !in projectIds()) return null
         return historyReader.read(projectId, filter, days)
     }
+
+    override fun transitionsSince(projectId: String, since: Instant): List<TaskTransition> =
+        reader.sql(
+            """
+            select task_id, from_state, to_state, actor, reason, at from task_transitions
+            where project_id = :projectId and at >= :since
+            order by at, id
+            """.trimIndent(),
+        )
+            .param("projectId", projectId)
+            .param("since", since.toEpochMilli())
+            .query { rs, _ ->
+                TaskTransition(
+                    rs.getString("task_id"),
+                    rs.getString("from_state"),
+                    rs.getString("to_state"),
+                    rs.getString("actor"),
+                    rs.getString("reason"),
+                    rs.getLong("at"),
+                )
+            }
+            .list()
 
     private inner class Snapshot(val projectId: String, val tasks: List<StoredTaskDocument>) {
 

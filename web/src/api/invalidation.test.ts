@@ -2,12 +2,13 @@ import { createInvalidationBatcher, invalidationWindowMs, keysToInvalidate } fro
 import { queryKeys } from './queries'
 
 describe('keysToInvalidate', () => {
-  it('task.updated는 업무, 보드, 기록, 인박스를 무효화한다', () => {
+  it('task.updated는 업무, 보드, 기록, 인박스, 방향 질문을 무효화한다', () => {
     expect(keysToInvalidate({ name: 'task.updated', data: { taskId: 'T1', projectId: 'P1' } })).toEqual([
       ['task', 'T1'],
       ['board', 'P1'],
       ['history', 'P1'],
       ['inbox'],
+      ['direction-task', 'P1'],
     ])
   })
 
@@ -17,6 +18,15 @@ describe('keysToInvalidate', () => {
       ['role-characters'],
       ['inbox'],
     ])
+  })
+
+  it('activity.updated는 그 프로젝트의 활동만 무효화한다', () => {
+    expect(keysToInvalidate({ name: 'activity.updated', data: { projectId: 'P1' } })).toEqual([['activities', 'P1']])
+  })
+
+  it('업무 상세는 프로젝트마다 따로 담고 업무 ID만으로 함께 무효화된다', () => {
+    expect(queryKeys.task('T1', 'P1')).not.toEqual(queryKeys.task('T1', 'P2'))
+    expect(queryKeys.task('T1', 'P1').slice(0, 2)).toEqual(queryKeys.task('T1'))
   })
 
   it('verification.started는 업무만 무효화한다', () => {

@@ -58,6 +58,64 @@ class HookSettingsInstallerTest {
     }
 
     @Test
+    fun `uninstalling after installing gives back the user's own settings and keeps a backup`() {
+        val before = fixture("settings/existing-user-settings.json")
+        Files.writeString(settingsFile, before)
+        installer().install()
+
+        val result = installer(port = 9999, token = "another").uninstall()
+
+        assertThat(result.removed).containsExactlyInAnyOrderElementsOf(HookSettingsInstaller.EVENTS)
+        assertThat(settings()).isEqualTo(mapper.readTree(before))
+        assertThat(result.backupPath).exists()
+    }
+
+    @Test
+    fun `uninstalling when ilgaemi added the whole hooks section removes the section`() {
+        installer().install()
+
+        installer().uninstall()
+
+        assertThat(settings().has("hooks")).isFalse()
+    }
+
+    @Test
+    fun `uninstalling without our hooks writes nothing`() {
+        val before = fixture("settings/existing-user-settings.json")
+        Files.writeString(settingsFile, before)
+
+        val result = installer().uninstall()
+
+        assertThat(result.removed).isEmpty()
+        assertThat(result.backupPath).isNull()
+        assertThat(Files.readString(settingsFile)).isEqualTo(before)
+    }
+
+    @Test
+    fun `uninstalling leaves another tools local hooks alone`() {
+        val before = fixture("settings/other-tool-local-hooks.json")
+        Files.writeString(settingsFile, before)
+
+        val untouched = installer().uninstall()
+
+        assertThat(untouched.removed).isEmpty()
+        assertThat(Files.readString(settingsFile)).isEqualTo(before)
+
+        installer().install()
+        installer().uninstall()
+
+        assertThat(settings()).isEqualTo(mapper.readTree(before))
+    }
+
+    @Test
+    fun `uninstalling removes a hook from the first version without the task header`() {
+        Files.writeString(settingsFile, fixture("settings/first-version-http-hook.json"))
+
+        assertThat(installer().uninstall().removed).containsExactly("Stop")
+        assertThat(settings().has("hooks")).isFalse()
+    }
+
+    @Test
     fun `creates the settings file with every ilgaemi hook when none exists`() {
         val result = installer().install()
 
@@ -631,5 +689,43 @@ class HookSettingsInstallerTest {
 
         assertThat(preview.reviewerAgent).isEqualTo(AgentChange.ADDED)
         assertThat(claudeHome.resolve("agents")).doesNotExist()
+    }
+
+    @Test
+    fun `hooks installed before failed tool calls were recorded report that one hook as missing`() {
+        installer().install()
+        val edited = settings()
+        (edited["hooks"] as tools.jackson.databind.node.ObjectNode).remove("PostToolUseFailure")
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        assertThat(installer().inspect().missingEvents).containsExactly("PostToolUseFailure")
+        assertThat(installer().install().added).containsExactly("PostToolUseFailure")
+    }
+
+    @Test
+    fun `another tools local hooks are neither rewritten nor removed`() {
+        Files.writeString(settingsFile, fixture("settings/other-tool-local-hooks.json"))
+        val foreign = mapper.readTree(fixture("settings/other-tool-local-hooks.json"))["hooks"]
+        val foreignEvents = listOf("Stop", "PreToolUse", "SessionStart")
+
+        val installed = installer().install()
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(installed.updated).isEmpty()
+        assertThat(installed.added).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
+        assertThat(narrowed.removed).containsExactly("PreToolUse", "Stop")
+        foreignEvents.forEach { event ->
+            assertThat(settings()["hooks"][event][0]).describedAs(event).isEqualTo(foreign[event][0])
+        }
+    }
+
+    @Test
+    fun `a hook from the first version without the task header is still ours`() {
+        Files.writeString(settingsFile, fixture("settings/first-version-http-hook.json"))
+
+        val result = installer().install()
+
+        assertThat(result.updated).containsExactly("Stop")
+        assertThat(ilgaemiEntries("Stop").single()["url"].asString()).isEqualTo("http://127.0.0.1:7420/hooks/Stop")
     }
 }

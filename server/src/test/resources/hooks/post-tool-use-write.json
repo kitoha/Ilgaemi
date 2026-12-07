@@ -1,0 +1,24 @@
+{
+  "session_id": "200bf70a-6653-4dcf-ba98-5609b6e37c64",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-projects-hook-scratch/200bf70a-6653-4dcf-ba98-5609b6e37c64.jsonl",
+  "cwd": "/Users/dev/projects/hook-scratch",
+  "prompt_id": "7198f648-e5af-4f46-9b75-cadd14b81350",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "/Users/dev/projects/hook-scratch/.worktrees/T10/docs/plan.md",
+    "content": "plan\n"
+  },
+  "tool_response": {
+    "type": "create",
+    "filePath": "/Users/dev/projects/hook-scratch/.worktrees/T10/docs/plan.md",
+    "content": "plan\n",
+    "userModified": false
+  },
+  "tool_use_id": "toolu_01WritePlan",
+  "duration_ms": 12
+}

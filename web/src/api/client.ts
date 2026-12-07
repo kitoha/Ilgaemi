@@ -131,3 +131,7 @@ export function apiPost<T>(path: string, json?: unknown): Promise<T> {
   }
   return apiFetch<T>(path, options)
 }
+
+export function apiPut<T>(path: string, json: unknown): Promise<T> {
+  return apiFetch<T>(path, { method: 'PUT', json })
+}

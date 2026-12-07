@@ -5,12 +5,14 @@ import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
 import { queryOptions, reverifyTask } from '../../api/queries'
 import { useAnswer, useApprove } from '../board/actions'
-import type { TaskDetail } from '../board/columns'
+import { pendingDeps, type TaskDetail } from '../board/columns'
 import { RejectDialog } from '../board/RejectDialog'
-import { gradeBadge, stateTone, type Tone } from '../home/inbox'
+import { taskStatus, type Tone } from '../../ui/taskStatus'
+import { gradeBadge } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
+import { StartButton } from '../start/StartButton'
 import { AnswerPanel } from './AnswerPanel'
 import { checklistProgress, mergeSameTitle, parseBody, splitSolution, type Section } from './body'
 import { approvalGate, buildTimeline, machineLine } from './detail'
@@ -22,6 +24,7 @@ import styles from './TaskDetailPage.module.css'
 
 const CLOCK_TICK_MS = 60_000
 const recordTitles = ['문제', '해결', '다음', '완료 기준']
+const startableStates = ['할 일', '선행 대기', '진행 중', '막힘']
 
 function Badge({ tone, children }: { tone: Tone; children: string }) {
   return (
@@ -138,6 +141,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const summary = detail.task
   const gate = approvalGate(detail)
   const grade = gradeBadge(summary)
+  const status = taskStatus(summary.state)
   const target = { projectId: summary.projectId, taskId: summary.id }
   const asking = summary.state === '질문 있음'
   const showAnswer = asking || draft.trim() !== ''
@@ -220,7 +224,10 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
               {summary.documentError ? (
                 <Badge tone="blocked">문서 오류</Badge>
               ) : (
-                <Badge tone={stateTone(summary.state)}>{summary.state}</Badge>
+                <>
+                  <Badge tone={status.tone}>{status.name}</Badge>
+                  {status.badge === null ? null : <Badge tone={status.badge.tone}>{status.badge.label}</Badge>}
+                </>
               )}
               {gate.verifying ? <Badge tone="neutral">검증 중</Badge> : grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
               {parsed.meta === null ? null : <span className={styles.meta}>{parsed.meta}</span>}
@@ -246,6 +253,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                 </div>
               ) : null}
             </div>
+            {!summary.documentError && startableStates.includes(summary.state) ? (
+              <StartButton projectId={summary.projectId} taskId={summary.id} waitingOn={pendingDeps(summary).map((dep) => dep.id)} />
+            ) : null}
             {gate.visible && gate.allowed ? (
               <p className={styles.gateLine} data-allowed="true">
                 {gate.newTestBaseline === null
@@ -345,7 +355,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
         <TimelinePanel entries={buildTimeline(detail)} now={now} />
       </aside>
       <p className={styles.srOnly} aria-live="polite">
-        {`${summary.id} ${summary.state}`}
+        {`${summary.id} ${status.name}`}
       </p>
       {rejecting ? <RejectDialog projectId={summary.projectId} taskId={summary.id} title={summary.title} onClose={() => setRejecting(false)} /> : null}
     </div>

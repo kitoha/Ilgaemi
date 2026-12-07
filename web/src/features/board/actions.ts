@@ -19,7 +19,7 @@ function useTaskAction<Input>(request: (target: DecisionTarget, input: Input) =>
   return useMutation({
     mutationFn: ({ target, input }: { target: DecisionTarget; input: Input }) => request(target, input),
     onSuccess: async (detail, { target }) => {
-      queryClient.setQueryData(queryKeys.task(target.taskId), detail)
+      queryClient.setQueryData(queryKeys.task(target.taskId, target.projectId), detail)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.board(target.projectId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.inbox() }),

@@ -227,6 +227,85 @@ class ProjectRegistrationApiTest {
         assertThat(root.resolve("ran-by-mistake")).doesNotExist()
     }
 
+    private fun registeredWithNewVault(name: String): Path {
+        val root = repository(name)
+        val vault = workspace.resolve("$name-vault")
+        assertThat(register(mapOf("root" to root.toString(), "vault" to vault.toString())).first).isEqualTo(201)
+        return vault
+    }
+
+    @Test
+    fun `a new vault gets the direction draft task and shows it on the board`() {
+        val vault = registeredWithNewVault("first-day")
+
+        val document = vault.resolve("업무/T01-방향-문서-초안.md")
+        assertThat(document).content().contains("state: 할 일", "## 완료 기준", "README와 코드를 읽고 `00_개요.md`")
+        val (status, direction) = send("GET", "/api/projects/first-day/direction-task")
+        assertThat(status).isEqualTo(200)
+        assertThat(direction["taskId"].asString()).isEqualTo("T01")
+        assertThat(direction["answered"].asBoolean()).isFalse()
+        val task = send("GET", "/api/tasks/T01?project=first-day")
+        assertThat(task.first).isEqualTo(200)
+    }
+
+    @Test
+    fun `the director's three answers go into the problem section and can be corrected`() {
+        val vault = registeredWithNewVault("answers")
+        val path = "/api/projects/answers/direction-task"
+        send("PUT", path, mapOf("building" to "처음 답", "mustKeep" to "처음 규칙", "mustNotDo" to "처음 금지"))
+
+        val (status, body) = send(
+            "PUT",
+            path,
+            mapOf("building" to "동네 가게의 주문 앱\n두 번째 줄\n\n## 제목처럼 보이는 줄", "mustKeep" to "결제 정보는 저장하지 않기"),
+        )
+
+        assertThat(status).isEqualTo(200)
+        assertThat(body["answered"].asBoolean()).isTrue()
+        assertThat(vault.resolve("업무/T01-방향-문서-초안.md")).content().isEqualTo(TaskFixtures.resource("vault/direction/answered.md"))
+    }
+
+    @Test
+    fun `correcting answers keeps what the director wrote below them`() {
+        val vault = registeredWithNewVault("noted")
+        val path = "/api/projects/noted/direction-task"
+        val document = vault.resolve("업무/T01-방향-문서-초안.md")
+        Files.writeString(document, TaskFixtures.resource("vault/direction/noted.md"))
+
+        val (status, _) = send("PUT", path, mapOf("building" to "예약 앱", "mustNotDo" to "회원 가입"))
+
+        assertThat(status).isEqualTo(200)
+        assertThat(document).content().isEqualTo(TaskFixtures.resource("vault/direction/noted-reanswered.md"))
+    }
+
+    @Test
+    fun `answers are refused once the task has started, or without a first answer, or without the task`() {
+        val vault = registeredWithNewVault("started")
+        val path = "/api/projects/started/direction-task"
+        val document = vault.resolve("업무/T01-방향-문서-초안.md")
+
+        assertThat(send("PUT", path, mapOf("mustKeep" to "규칙만")).first).isEqualTo(400)
+        Files.writeString(document, Files.readString(document).replace("state: 할 일", "state: 진행 중"))
+        assertThat(send("PUT", path, mapOf("building" to "늦은 답")).first).isEqualTo(409)
+        assertThat(document).content().doesNotContain("늦은 답")
+        val existingVault = send("PUT", "/api/projects/existing/direction-task", mapOf("building" to "답"))
+        assertThat(existingVault.first).isIn(404, 409)
+        assertThat(send("GET", "/api/projects/nope/direction-task").first).isEqualTo(404)
+    }
+
+    @Test
+    fun `a vault that already has files gets no task`() {
+        val root = repository("has-notes")
+        val vault = Files.createDirectories(workspace.resolve("has-notes-vault"))
+        Files.writeString(vault.resolve("memo.md"), "메모")
+        register(mapOf("root" to root.toString(), "vault" to vault.toString()))
+
+        val (status, body) = send("GET", "/api/projects/has-notes/direction-task")
+
+        assertThat(status).isEqualTo(404)
+        assertThat(body["type"].asString()).isEqualTo("/problems/no-direction-task")
+    }
+
     @Test
     fun `updating changes only the given values and keeps the rest of the file`() {
         val root = send("GET", "/api/setup").second["projects"][0]["root"].asString()

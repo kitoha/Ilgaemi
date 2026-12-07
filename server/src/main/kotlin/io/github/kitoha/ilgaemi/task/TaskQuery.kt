@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.task
 
 import io.github.kitoha.ilgaemi.vault.TaskId
+import java.time.Instant
 
 interface TaskQuery {
 
@@ -17,6 +18,8 @@ interface TaskQuery {
     fun detail(projectId: String, id: TaskId): TaskDetail
 
     fun history(projectId: String, filter: HistoryFilter, days: Int): History?
+
+    fun transitionsSince(projectId: String, since: Instant): List<TaskTransition>
 
     fun stateOf(projectId: String, id: TaskId): String?
 }
@@ -119,6 +122,15 @@ data class TaskDetail(
 )
 
 data class Question(val text: String, val options: List<String>)
+
+data class TaskTransition(
+    val taskId: String,
+    val from: String,
+    val to: String,
+    val actor: String,
+    val reason: String?,
+    val at: Long,
+)
 
 data class TransitionView(
     val from: String,

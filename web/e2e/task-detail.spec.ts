@@ -126,13 +126,13 @@ test('상태가 그대로인 문서 본문 편집도 새로고침 없이 화면�
   expect(await page.evaluate(() => (window as unknown as { __notReloaded?: boolean }).__notReloaded)).toBe(true)
 })
 
-test('검증됨이고 트리가 같은 업무를 상세에서 승인하면 완료가 된다', async ({ page }) => {
+test('검증됨이고 트리가 같은 업무를 상세에서 승인하면 끝이 된다', async ({ page }) => {
   await page.goto(await daemon.openUrl('/projects/demo/tasks/T09'))
 
   await page.getByRole('button', { name: '승인' }).click()
 
   await expect(page.getByRole('button', { name: '승인' })).toHaveCount(0)
-  await expect(page.getByText('완료', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('끝', { exact: true }).first()).toBeVisible()
   expect(readFileSync(documentPath('T09'), 'utf8')).toContain('state: 완료')
 })
 

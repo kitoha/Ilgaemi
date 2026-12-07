@@ -187,6 +187,15 @@ class HookIngestTest {
     }
 
     @Test
+    fun `a failed tool call is stored as it arrived`() {
+        val body = fixtureBody("post-tool-use-failure", cwd = projectRoot)
+
+        postHook(eventOf("post-tool-use-failure"), body)
+
+        assertThat(storedPayloads()).containsExactly(body)
+    }
+
+    @Test
     fun `requests from outside registered projects are answered but not stored`() {
         val outside = Files.createDirectories(scratch.resolve("outside"))
         val missing = scratch.resolve("does-not-exist")
@@ -197,6 +206,7 @@ class HookIngestTest {
             "UserPromptSubmit" to "user-prompt-submit",
             "PreToolUse" to "pre-tool-use-bash",
             "PostToolUse" to "post-tool-use-bash",
+            "PostToolUseFailure" to "post-tool-use-failure",
             "Stop" to "stop",
             "SubagentStop" to "subagent-stop",
             "SessionEnd" to "session-end",

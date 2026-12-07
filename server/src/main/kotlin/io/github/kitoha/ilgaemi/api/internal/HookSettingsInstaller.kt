@@ -29,6 +29,12 @@ data class HookInstallResult(
     val reviewerAgentProblem: String?,
 )
 
+data class HookRemovalResult(
+    val settingsPath: Path,
+    val backupPath: Path?,
+    val removed: List<String>,
+)
+
 data class HookInstallPreview(
     val settingsPath: Path,
     val bundles: Set<HookBundle>,
@@ -208,6 +214,18 @@ class HookSettingsInstaller(
         return removed
     }
 
+    fun uninstall(): HookRemovalResult {
+        val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
+        val root = parseRoot(original)
+        val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
+        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
+        if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
+        if (hooks.isEmpty) root.remove("hooks")
+        val backupPath = backUp()
+        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+        return HookRemovalResult(settingsPath, backupPath, removed)
+    }
+
     private fun parseRoot(original: String?): ObjectNode {
         if (original == null || original.isBlank()) return mapper.createObjectNode()
         val parsed = try {
@@ -243,17 +261,21 @@ class HookSettingsInstaller(
     }
 
     private fun ObjectNode.isIlgaemiHook(event: String): Boolean = when (get("type")?.asString()) {
-        "http" -> get("url")?.asString()?.let { it.startsWith(LOCAL_HOOK_PREFIX) && it.endsWith("/hooks/$event") } == true
+        "http" -> get("url")?.asString()?.let { ownUrl(event).matches(it) } == true &&
+            (get("headers")?.has(TASK_HEADER) == true || get("headers")?.get("Authorization")?.asString() == bearer())
         "command" -> usesCommandHook(event) &&
             get("command")?.asString()?.let { isOwnCommand(it, event) } == true
         else -> false
     }
 
     private fun isOwnCommand(command: String, event: String): Boolean =
-        command.startsWith("curl ") && ownCommandTarget(event).containsMatchIn(command)
+        command.startsWith("curl ") && command.contains("$TASK_HEADER:") && ownCommandTarget(event).containsMatchIn(command)
 
-    private fun ownCommandTarget(event: String) =
-        Regex("'${Regex.escape(LOCAL_HOOK_PREFIX)}\\d+/hooks/${Regex.escape(event)}'")
+    private fun ownUrl(event: String) = Regex(ownUrlPattern(event))
+
+    private fun ownCommandTarget(event: String) = Regex("'${ownUrlPattern(event)}'")
+
+    private fun ownUrlPattern(event: String) = "${Regex.escape(LOCAL_HOOK_PREFIX)}\\d+/hooks/${Regex.escape(event)}"
 
     private fun usesCommandHook(event: String) = event == SESSION_START_EVENT
 
@@ -351,6 +373,7 @@ class HookSettingsInstaller(
             "UserPromptSubmit",
             "PreToolUse",
             "PostToolUse",
+            "PostToolUseFailure",
             "Stop",
             "SubagentStop",
             "SessionEnd",
