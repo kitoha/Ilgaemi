@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/uninstall-hooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uninstallHooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ant/start": {
         parameters: {
             query?: never;
@@ -635,6 +651,11 @@ export interface components {
             same: boolean;
             verified?: string | null;
         };
+        UninstallHooksResponse: {
+            backupPath?: string | null;
+            removed: string[];
+            settingsPath: string;
+        };
         VerificationView: {
             /** Format: int32 */
             exitCode?: number | null;
@@ -696,6 +717,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RebuildResult"];
+                };
+            };
+        };
+    };
+    uninstallHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UninstallHooksResponse"];
                 };
             };
         };
