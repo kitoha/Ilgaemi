@@ -4,6 +4,7 @@ import io.github.kitoha.ilgaemi.session.SessionQuery
 import io.github.kitoha.ilgaemi.session.SessionRecorder
 import io.github.kitoha.ilgaemi.session.StopGateState
 import io.github.kitoha.ilgaemi.task.FolderPurpose
+import io.github.kitoha.ilgaemi.task.ReviewRequirement
 import io.github.kitoha.ilgaemi.task.TaskFolder
 import io.github.kitoha.ilgaemi.task.TaskFolders
 import io.github.kitoha.ilgaemi.task.TaskState
@@ -25,6 +26,7 @@ class StopGate(
     private val documents: TaskDocuments,
     private val verifier: Verifier,
     private val folders: TaskFolders,
+    private val reviewRequirement: ReviewRequirement,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -41,19 +43,23 @@ class StopGate(
         if (TaskState.fromLabel(stored.document.state) != TaskState.IN_PROGRESS) return HookIngestService.NO_DECISION
 
         RecordFormat.check(stored.document).reason?.let { missingRecord -> return block(session, missingRecord) }
+        failedFastCheck(session, taskId, receivedAt)?.let { failure -> return block(session, failure) }
+        reviewRequirement.missing(session.projectId, taskId)?.let { missing -> return block(session, missing) }
+        return HookIngestService.NO_DECISION
+    }
 
+    private fun failedFastCheck(session: StopGateState, taskId: TaskId, receivedAt: Instant): String? {
         if (!verifier.hasCommand(session.projectId, VerificationKind.FAST)) {
             log.info("{} 는 빠른 검증 명령이 없어 {} 의 퇴근 관문에서 검증하지 않아요", session.projectId, taskId)
-            return HookIngestService.NO_DECISION
+            return null
         }
         val repository = when (val folder = folders.find(session.projectId, taskId, FolderPurpose.VERIFICATION)) {
             is TaskFolder.Found -> folder.repository
             is TaskFolder.Missing -> {
-                log.info("세션 {} 의 퇴근 관문에서 {} 의 빠른 검증을 건너뛰어요: {}", sessionId, taskId, folder.reason)
-                return HookIngestService.NO_DECISION
+                log.info("세션 {} 의 퇴근 관문에서 {} 의 빠른 검증을 건너뛰어요: {}", session.sessionId, taskId, folder.reason)
+                return null
             }
         }
-
         val verification = verifier.verify(
             VerificationRequest(
                 projectId = session.projectId,
@@ -61,11 +67,11 @@ class StopGate(
                 kind = VerificationKind.FAST,
                 deadline = VerificationRequest.stopHookDeadline(receivedAt),
                 taskId = taskId.value,
-                sessionId = sessionId,
+                sessionId = session.sessionId,
             ),
         )
-        if (verification.grade != Grade.FAILED) return HookIngestService.NO_DECISION
-        return block(session, "$taskId 빠른 검증이 실패했어요 (종료 코드 ${verification.exitCode}). 실패한 테스트를 고친 뒤 다시 끝내 주세요.")
+        if (verification.grade != Grade.FAILED) return null
+        return "$taskId 빠른 검증이 실패했어요 (종료 코드 ${verification.exitCode}). 실패한 테스트를 고친 뒤 다시 끝내 주세요."
     }
 
     private fun block(session: StopGateState, reason: String): Map<String, Any> {

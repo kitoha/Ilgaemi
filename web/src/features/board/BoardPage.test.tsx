@@ -215,4 +215,21 @@ describe('업무 보드', () => {
 
     expect(await column('할 일')).toBeInTheDocument()
   })
+
+  it('할 일 카드에만 출근 버튼이 있고, 먼저 끝낼 업무가 남으면 꺼 둔다', async () => {
+    serve([
+      task({ id: 'T01', title: '할 일 업무' }),
+      task({ id: 'T02', title: '기다리는 업무', state: '선행 대기', deps: [{ id: 'T01', title: '할 일 업무', state: '할 일' }] }),
+      task({ id: 'T03', title: '하는 업무', state: '진행 중' }),
+    ])
+    renderBoard()
+
+    const todo = await column('할 일')
+    await within(todo).findByText('할 일 업무')
+    const buttons = within(todo).getAllByRole('button', { name: '출근시키기' })
+    expect(buttons).toHaveLength(2)
+    expect(buttons.filter((button) => button.hasAttribute('disabled'))).toHaveLength(1)
+    expect(within(todo).getByText('T01이 끝나면 시작할 수 있어요.')).toBeInTheDocument()
+    expect(within(await column('하는 중')).queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
+  })
 })

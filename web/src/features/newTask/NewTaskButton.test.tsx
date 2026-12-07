@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
 import { boardTask } from '../../test/board'
 import { NewTaskButton } from './NewTaskButton'
@@ -44,7 +45,9 @@ async function openDialog(projectId?: string) {
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <NewTaskButton {...(projectId === undefined ? {} : { projectId })} />
+      <MemoryRouter>
+        <NewTaskButton {...(projectId === undefined ? {} : { projectId })} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   await user.click(await screen.findByRole('button', { name: '+ 새 업무' }))

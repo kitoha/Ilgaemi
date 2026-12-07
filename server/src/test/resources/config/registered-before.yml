@@ -1,0 +1,11 @@
+# 손으로 쓴 설정
+ilgaemi:
+  # 포트는 그대로
+  env:
+    JAVA_HOME: /opt/jdk
+  projects:
+    - name: existing   # 첫 프로젝트
+      root: {{root}}
+      vault: {{vault}}
+      verify:
+        fast: ["true"]

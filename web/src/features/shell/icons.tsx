@@ -62,6 +62,16 @@ export function OfficeIcon() {
   )
 }
 
+export function SettingsIcon() {
+  return (
+    <Icon>
+      <path d="M2 4.8h7M12 4.8h2M2 11.2h2M7 11.2h7" />
+      <circle cx="10.5" cy="4.8" r="1.5" />
+      <circle cx="5.5" cy="11.2" r="1.5" />
+    </Icon>
+  )
+}
+
 export function ChevronLeftIcon() {
   return (
     <Icon>

@@ -1,15 +1,20 @@
 package io.github.kitoha.ilgaemi.task
 
+import com.sun.net.httpserver.HttpServer
 import io.github.kitoha.ilgaemi.TaskFixtures
 import io.github.kitoha.ilgaemi.git.GitEnvironment
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -217,8 +222,57 @@ class StartAnywhereTest {
         assertThat(claudeFolder()).isEqualTo("${alpha.resolve(".worktrees/T42")}")
     }
 
+    @ParameterizedTest
+    @CsvSource("404,Not Found", "401,Unauthorized", "500,Internal Server Error", "200,<!doctype html>", "400,Bad Request")
+    fun `a daemon that does not answer properly does not stop a task inside its project`(status: Int, body: String) {
+        writeConfig()
+        answeringWith(status, body) {
+            val result = start(alpha, "T42")
+
+            assertThat(result.exitCode).describedAs(result.output).isZero()
+            assertThat(claudeFolder()).isEqualTo("${alpha.resolve(".worktrees/T42")}")
+            assertThat(result.output).contains("제대로 답하지 않아요", "HTTP $status").doesNotContain("서버가 꺼져")
+        }
+    }
+
+    @Test
+    fun `a failing daemon falls back to the config file from outside and cannot pick the next task`() {
+        writeTask(beta, "T20")
+        writeConfig()
+        answeringWith(404, "Not Found") {
+            val noId = start(alpha)
+
+            assertThat(noId.exitCode).isNotZero()
+            assertThat(noId.output).contains("제대로 답하지 않아", "ilgaemi start <업무ID>").doesNotContain("서버가 꺼져")
+            assertThat(record).doesNotExist()
+            assertThat(start(outside, "T20").exitCode).isZero()
+            assertThat(claudeFolder()).isEqualTo("${beta.resolve(".worktrees/T20")}")
+        }
+    }
+
+    private fun answeringWith(status: Int, body: String, block: () -> Unit) {
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.requestBody.readAllBytes()
+            val bytes = body.toByteArray()
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            Files.writeString(cliHome.resolve("port"), "${server.address.port}\n")
+            block()
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private fun daemonOff() {
         Files.delete(cliHome.resolve("port"))
+        writeConfig()
+    }
+
+    private fun writeConfig() {
         Files.writeString(
             cliHome.resolve("config.yml"),
             TaskFixtures.resource("cli/config.yml").replace("{{alpha}}", "$alpha").replace("{{beta}}", "$beta"),

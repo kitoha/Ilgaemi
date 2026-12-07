@@ -5,12 +5,13 @@ import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
 import { queryOptions } from '../../api/queries'
 import { useAnswer } from '../board/actions'
-import type { TaskDetail } from '../board/columns'
+import { pendingDeps, type TaskDetail } from '../board/columns'
 import { taskStatus, type Tone } from '../../ui/taskStatus'
 import { gradeBadge } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
+import { StartButton } from '../start/StartButton'
 import { VerdictSection } from '../verdict/VerdictSection'
 import { AnswerPanel } from './AnswerPanel'
 import { checklistProgress, mergeSameTitle, parseBody, splitSolution, type Section } from './body'
@@ -23,6 +24,7 @@ import styles from './TaskDetailPage.module.css'
 
 const CLOCK_TICK_MS = 60_000
 const recordTitles = ['문제', '해결', '다음', '완료 기준']
+const startableStates = ['할 일', '선행 대기', '진행 중', '막힘']
 
 function Badge({ tone, children }: { tone: Tone; children: string }) {
   return (
@@ -224,6 +226,9 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
                 </h1>
               </div>
             )}
+            {!summary.documentError && startableStates.includes(summary.state) ? (
+              <StartButton projectId={summary.projectId} taskId={summary.id} waitingOn={pendingDeps(summary).map((dep) => dep.id)} />
+            ) : null}
             {summary.documentError ? <p className={styles.error}>{summary.documentError}</p> : null}
           </header>
 
@@ -257,7 +262,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
             </RecordSection>
           ))}
         </article>
-        <VerificationCard records={detail.verifications} gradeRecordId={detail.gradeVerificationId} now={now} stopBlocks={detail.stopBlocks} />
+        <VerificationCard records={detail.verifications} gradeRecordId={detail.gradeVerificationId} now={now} stopBlocks={detail.stopBlocks} reviewHold={detail.reviewHold} />
         {showFiles ? (
           <FilesCard
             taskId={summary.id}

@@ -2,6 +2,8 @@ package io.github.kitoha.ilgaemi.task.internal
 
 import io.github.kitoha.ilgaemi.shared.auth.HookToken
 import io.github.kitoha.ilgaemi.task.InvalidTaskRequestException
+import io.github.kitoha.ilgaemi.task.ReviewMissingException
+import io.github.kitoha.ilgaemi.task.ReviewRequirement
 import io.github.kitoha.ilgaemi.task.TaskCommands
 import io.github.kitoha.ilgaemi.task.TaskEvent
 import io.github.kitoha.ilgaemi.task.TaskQuery
@@ -23,6 +25,7 @@ class AntController(
     private val commands: TaskCommands,
     private val query: TaskQuery,
     private val doneVerification: DoneVerification,
+    private val reviewRequirement: ReviewRequirement,
 ) {
 
     @PostMapping("/claim")
@@ -65,6 +68,7 @@ class AntController(
         beforehand = { projectId, taskId ->
             if (query.stateOf(projectId, taskId) == TaskState.IN_PROGRESS.label) {
                 doneVerification.requireWorkingDirectory(projectId, taskId)
+                reviewRequirement.missing(projectId, taskId)?.let { throw ReviewMissingException(it) }
             }
         },
         afterwards = { projectId, taskId -> doneVerification.start(projectId, taskId) },

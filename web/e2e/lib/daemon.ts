@@ -12,6 +12,7 @@ const repoRoot = resolve(here, '..', '..', '..')
 
 export interface RunningDaemon {
   baseUrl: string
+  pid: number
   token: string
   directorToken: string
   projectRoot: string
@@ -128,20 +129,7 @@ export function configText(port: number, projectLines: string[]): string {
   return ['ilgaemi:', '  schema: 1', `  port: ${port}`, '  notifications:', '    enabled: false', ...projectLines, ''].join('\n')
 }
 
-const WARM_UP_TIMEOUT_MS = 60_000
-
-async function warmUp(baseUrl: string, directorToken: string, projectName: string | null): Promise<void> {
-  const cookie = await loginAsDirector(baseUrl, directorToken)
-  const paths = ['/api/projects', '/api/sessions', '/api/inbox', '/api/role-characters', '/api/setup']
-  if (projectName !== null) {
-    paths.push(`/api/projects/${encodeURIComponent(projectName)}/tasks`)
-  }
-  await Promise.allSettled(
-    paths.map((path) => fetch(`${baseUrl}${path}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(WARM_UP_TIMEOUT_MS) }).then((response) => response.arrayBuffer())),
-  )
-}
-
-export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean } = {}): Promise<RunningDaemon> {
+export async function startDaemon(scenario: Scenario, options: { logDirectory?: string; registerProject?: boolean; jvmArgs?: string[] } = {}): Promise<RunningDaemon> {
   const registerProject = options.registerProject ?? true
   const java = findJava()
   const jar = findJar()
@@ -162,7 +150,7 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   mkdirSync(logDirectory, { recursive: true })
   const logFile = join(logDirectory, 'server.log')
   const log = createWriteStream(logFile)
-  const child = spawn(java, ['--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
+  const child = spawn(java, [...(options.jvmArgs ?? []), '--enable-native-access=ALL-UNNAMED', `-Duser.home=${home}`, '-jar', jar], {
     cwd: base,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { PATH: process.env.PATH ?? '', LC_ALL: utf8Locale() },
@@ -179,9 +167,9 @@ export async function startDaemon(scenario: Scenario, options: { logDirectory?: 
   }
 
   const directorToken = readFileSync(join(home, '.ilgaemi', 'director-token'), 'utf8').trim()
-  await warmUp(baseUrl, directorToken, registerProject ? scenario.project.name : null)
   return {
     baseUrl,
+    pid: child.pid as number,
     token: readFileSync(join(home, '.ilgaemi', 'hook-token'), 'utf8').trim(),
     directorToken,
     projectRoot,

@@ -175,6 +175,21 @@ describe('업무 상세', () => {
     expect(screen.queryByText('자세한 근거')).not.toBeInTheDocument()
   })
 
+  it('개미가 맡을 수 있는 업무의 머리에는 출근 버튼이 있다', async () => {
+    serve(detail({ state: '막힘', grade: null }))
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '출근시키기' })).toBeEnabled()
+  })
+
+  it('리뷰 대기 업무에는 출근 버튼이 없다', async () => {
+    serve(detail())
+    renderDetail()
+
+    await screen.findByRole('button', { name: '승인' })
+    expect(screen.queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['고쳐 오기', '/reject', '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', '고쳐 오라고 돌려보냈어요'],
     ['방향 고치기', '/redirect', '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', '방향을 고치고 돌려보냈어요'],
@@ -336,6 +351,15 @@ describe('검증 기록과 변경 파일', () => {
     expect(within(card).getByText('Stop 관문이 퇴근을 막았어요 (2회). 개미가 이어서 고쳤는지 확인해 주세요.')).toBeInTheDocument()
     expect(within(card).getByText('테스트 수가 12개에서 10개로 줄어듦')).toBeInTheDocument()
     expect(within(card).getByLabelText('검증 출력 끝부분')).toHaveTextContent('FAILED 17 tests')
+  })
+
+  it('전체 검사는 통과했지만 검토가 없어 판정 대기로 못 간 이유를 검증 기록에 보여 준다', async () => {
+    const hold = '전체 검사는 통과했지만 마지막 코드 변경 뒤 검토가 없어서 리뷰 대기로 옮기지 않았어요. 개미가 검토를 받고 다시 퇴근을 선언하면 옮겨져요.'
+    serveWithFiles({ ...detail(), reviewHold: hold }, [])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: '검증 기록' })
+    expect(within(card).getByText(hold)).toBeInTheDocument()
   })
 
   it('빠른 검증은 기록에 남기되 등급에 안 들어간다고 말하고, 등급을 정한 전체 검증을 짚어 준다', async () => {
