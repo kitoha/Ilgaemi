@@ -6,7 +6,7 @@ export function NotFoundPage() {
     <section>
       <h1 className={styles.title}>찾을 수 없어요</h1>
       <p className={styles.empty}>
-        이 주소에는 보여 줄 화면이 없어요. <Link to="/">오늘 볼 것</Link>으로 돌아가 주세요.
+        이 주소에는 보여 줄 화면이 없어요. <Link to="/">홈</Link>으로 돌아가 주세요.
       </p>
     </section>
   )

@@ -2,7 +2,7 @@
   "name": "home",
   "project": { "name": "demo" },
   "tasks": [
-    { "id": "T12", "title": "Modulith verify", "role": "백엔드", "state": "질문 있음" },
+    { "id": "T12", "title": "Modulith verify", "role": "백엔드", "state": "질문 있음", "document": "modulith-question.md" },
     { "id": "T30", "title": "TreeHasher", "role": "백엔드", "state": "막힘" },
     { "id": "T09", "title": "hooks 수신", "role": "백엔드", "state": "리뷰 대기" },
     { "id": "T31", "title": "ProcessRunner", "role": "백엔드", "state": "진행 중" },
@@ -15,6 +15,8 @@
   },
   "steps": [
     { "label": "백엔드 개미 출근", "session": "backend", "fixture": "session-start", "pauseMs": 1500 },
-    { "label": "프런트 개미가 빌드를 돌림", "session": "frontend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "pnpm build" }, "pauseMs": 1500 }
+    { "label": "프런트 개미가 빌드를 돌림", "session": "frontend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "pnpm build" }, "pauseMs": 1500 },
+    { "label": "백엔드 개미가 파일을 고침", "session": "backend", "fixture": "post-tool-use-edit", "pauseMs": 1500 },
+    { "label": "백엔드 개미가 커밋함", "session": "backend", "fixture": "post-tool-use-git-commit", "pauseMs": 1500 }
   ]
 }

@@ -1,0 +1,22 @@
+{
+  "session_id": "{{session}}",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-alpha/{{session}}.jsonl",
+  "cwd": "{{cwd}}",
+  "permission_mode": "acceptEdits",
+  "agent_id": "a5c1e0f2d9b84f7e1",
+  "agent_type": "ilgaemi-reviewer",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "{{file}}",
+    "old_string": "- 확인: 테스트 통과\n",
+    "new_string": "- 확인: 테스트 통과\n\n## 검토\n- 검토 개미(2026-12-05): 완료 기준 2번을 채우는 테스트가 없어요\n",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "{{file}}",
+    "userModified": false,
+    "replaceAll": false
+  },
+  "tool_use_id": "{{toolUse}}"
+}

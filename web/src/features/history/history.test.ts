@@ -89,7 +89,7 @@ describe('업무 기록 데이터', () => {
   })
 
   it('검증 등급은 검증됨·근거 부족·실패로 보이고 등급이 없으면 보이지 않는다', () => {
-    expect(historyGrade(item({ grade: 'verified' }))).toEqual({ label: '검증됨', tone: 'done' })
+    expect(historyGrade(item({ grade: 'verified' }))).toEqual({ label: '검사 통과', tone: 'done' })
     expect(historyGrade(item({ grade: 'insufficient' }))).toEqual({ label: '근거 부족', tone: 'warn' })
     expect(historyGrade(item({ grade: 'failed' }))).toEqual({ label: '실패', tone: 'blocked' })
     expect(historyGrade(item({ grade: null }))).toBeNull()

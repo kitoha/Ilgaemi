@@ -1,4 +1,5 @@
-import { gradeBadge, type Tone } from '../home/inbox'
+import { mostSpecificStatus, type Tone } from '../../ui/taskStatus'
+import { gradeBadge } from '../home/inbox'
 import type { TaskDetail } from '../board/columns'
 
 export interface ApprovalGate {
@@ -84,7 +85,7 @@ function transitionTitle(transition: Transition): string {
     return '막힘 보고'
   }
   if (to === '리뷰 대기') {
-    return '퇴근 · 리뷰 대기'
+    return '퇴근 · 판정 대기'
   }
   if (to === '완료') {
     return '승인'
@@ -94,15 +95,19 @@ function transitionTitle(transition: Transition): string {
       return from === '리뷰 대기' ? '반려' : '답변'
     }
     if (actor === 'system') {
-      return '선행 업무 완료'
+      return '선행 업무 끝'
     }
   }
-  return `${from} → ${to}`
+  return stateChange(from, to)
+}
+
+function stateChange(from: string, to: string): string {
+  return `${mostSpecificStatus(from).label} → ${mostSpecificStatus(to).label}`
 }
 
 function transitionText(transition: Transition): string | null {
   if (transition.actor === 'manual') {
-    return transition.reason ?? `${transition.from} → ${transition.to}`
+    return transition.reason ?? stateChange(transition.from, transition.to)
   }
   return transition.reason ?? null
 }

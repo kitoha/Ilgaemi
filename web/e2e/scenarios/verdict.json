@@ -1,0 +1,10 @@
+{
+  "name": "verdict",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T09", "title": "훅 수신", "role": "백엔드", "state": "리뷰 대기", "document": "verdict-review.md" },
+    { "id": "T10", "title": "세션과 업무 연결", "role": "백엔드", "state": "리뷰 대기", "document": "session-link-review.md" }
+  ],
+  "sessions": {},
+  "steps": []
+}
