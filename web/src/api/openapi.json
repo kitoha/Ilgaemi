@@ -163,6 +163,30 @@
         "required" : [ "decisions" ],
         "type" : "object"
       },
+      "DirectionCheck" : {
+        "properties" : {
+          "created" : {
+            "type" : "boolean"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "reportPath" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "created", "date", "projectId", "reportPath", "taskId", "title" ],
+        "type" : "object"
+      },
       "FileDiff" : {
         "properties" : {
           "path" : {
@@ -1203,6 +1227,32 @@
           }
         },
         "tags" : [ "daily-summary-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-check" : {
+      "post" : {
+        "operationId" : "directionCheck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "direction-check-controller" ]
       }
     },
     "/api/projects/{id}/history" : {

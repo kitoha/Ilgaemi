@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.net.URI
 
-@RestControllerAdvice(assignableTypes = [DailySummaryController::class])
-class DailySummaryProblems {
+@RestControllerAdvice(assignableTypes = [DailySummaryController::class, DirectionCheckController::class])
+class WrapUpProblems {
 
     @ExceptionHandler
     fun unknownProject(exception: UnknownProjectException) = problem(HttpStatus.NOT_FOUND, "unknown-project", exception)
