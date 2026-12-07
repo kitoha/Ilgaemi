@@ -2,6 +2,7 @@ import { Link, Navigate } from 'react-router'
 import { isApiError } from '../../api/client'
 import { useInbox, useProjects, useSessions, useSetup } from '../../api/queries'
 import { ErrorState } from '../../ui/ErrorState'
+import { NewTaskButton } from '../newTask/NewTaskButton'
 import { formatAgo } from '../sessions/format'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
@@ -161,12 +162,15 @@ export function HomePage() {
   return (
     <section aria-busy={loading}>
       <header className={styles.header}>
-        <h1 className={styles.title}>오늘 볼 것</h1>
-        <p className={styles.summary}>
-          {loading
-            ? '불러오는 중이에요.'
-            : `디렉터가 확인할 업무 ${tasks.length}건. ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
-        </p>
+        <div>
+          <h1 className={styles.title}>오늘 볼 것</h1>
+          <p className={styles.summary}>
+            {loading
+              ? '불러오는 중이에요.'
+              : `디렉터가 확인할 업무 ${tasks.length}건. ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
+          </p>
+        </div>
+        <NewTaskButton />
       </header>
 
       <section className={styles.group} aria-labelledby="home-inbox">
