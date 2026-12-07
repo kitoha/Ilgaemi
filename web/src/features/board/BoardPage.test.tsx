@@ -3,12 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { boardTask as task } from '../../test/board'
 import { BoardPage } from './BoardPage'
 import type { BoardTask } from './columns'
-
-function task(overrides: Partial<BoardTask>): BoardTask {
-  return { id: 'T01', projectId: 'ilgaemi', title: '제목', state: '할 일', role: '백엔드', docPath: 'd.md', deps: [], ...overrides }
-}
 
 const verifiedReview = task({ id: 'T09', title: 'hooks', state: '리뷰 대기', grade: 'verified', treeSame: true, summary: '검증한 트리와 지금 트리가 같아요', approval: { blockedReason: null } })
 const insufficientReview = task({ id: 'T11', title: 'SSE', state: '리뷰 대기', grade: 'insufficient', treeSame: true, summary: '건너뛴 테스트가 1개 늘었어요' })
@@ -217,5 +214,22 @@ describe('업무 보드', () => {
     await user.click(screen.getByRole('button', { name: '다시 불러오기' }))
 
     expect(await column('할 일')).toBeInTheDocument()
+  })
+
+  it('할 일 카드에만 출근 버튼이 있고, 먼저 끝낼 업무가 남으면 꺼 둔다', async () => {
+    serve([
+      task({ id: 'T01', title: '할 일 업무' }),
+      task({ id: 'T02', title: '기다리는 업무', state: '선행 대기', deps: [{ id: 'T01', title: '할 일 업무', state: '할 일' }] }),
+      task({ id: 'T03', title: '하는 업무', state: '진행 중' }),
+    ])
+    renderBoard()
+
+    const todo = await column('할 일')
+    await within(todo).findByText('할 일 업무')
+    const buttons = within(todo).getAllByRole('button', { name: '출근시키기' })
+    expect(buttons).toHaveLength(2)
+    expect(buttons.filter((button) => button.hasAttribute('disabled'))).toHaveLength(1)
+    expect(within(todo).getByText('T01이 끝나면 시작할 수 있어요.')).toBeInTheDocument()
+    expect(within(await column('진행 중')).queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
   })
 })

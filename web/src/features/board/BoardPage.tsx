@@ -4,6 +4,7 @@ import { isApiError } from '../../api/client'
 import { describeError } from '../../api/errors'
 import { useBoard } from '../../api/queries'
 import { ErrorState } from '../../ui/ErrorState'
+import { NewTaskButton } from '../newTask/NewTaskButton'
 import { useNow } from '../sessions/useNow'
 import { CopyButton } from '../setup/CopyButton'
 import { documentProblems, readInvalidDocuments, type DocumentProblem } from './documentProblems'
@@ -112,13 +113,16 @@ export function BoardPage() {
           <h1 className={styles.title}>업무</h1>
           <p className={styles.summary}>{loading ? '불러오는 중이에요.' : progressSummary(tasks)}</p>
         </div>
-        <div className={styles.toggle} role="group" aria-label="보기 전환">
-          <span className={styles.toggleActive} aria-current="page">
-            보드
-          </span>
-          <Link to={`/projects/${encodeURIComponent(projectId)}/history`} className={styles.toggleLink}>
-            기록
-          </Link>
+        <div className={styles.headerActions}>
+          <div className={styles.toggle} role="group" aria-label="보기 전환">
+            <span className={styles.toggleActive} aria-current="page">
+              보드
+            </span>
+            <Link to={`/projects/${encodeURIComponent(projectId)}/history`} className={styles.toggleLink}>
+              기록
+            </Link>
+          </div>
+          <NewTaskButton projectId={projectId} />
         </div>
       </header>
       {error === null ? null : (
