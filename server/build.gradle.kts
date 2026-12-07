@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.jackson.module.kotlin)
+    implementation(libs.snakeyaml)
     implementation(libs.kotlin.reflect)
     implementation(libs.sqlite.jdbc)
     implementation(libs.spring.modulith.api)

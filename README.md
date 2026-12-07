@@ -68,7 +68,32 @@ SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 - The vault is the source of truth. SQLite only holds events and caches that can be rebuilt from it.
 - Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. Ilgaemi's own data lives in `~/.ilgaemi/`.
 
-## Requirements
+## Install (macOS)
+
+One command downloads a bundle with its own Java runtime, puts `ilgaemi` on your `PATH`, starts the daemon at every login and opens the first-run screen. You need only Git and Claude Code.
+
+```bash
+curl -fsSL https://github.com/kitoha/Ilgaemi/releases/latest/download/install.sh | bash
+```
+
+No release is published yet, so the command above does not work today. Until then, build the bundle yourself and install it from disk (building needs a full JDK 25, Node.js and pnpm).
+
+```bash
+scripts/package.sh
+ILGAEMI_DOWNLOAD_URL="file://$PWD/build/dist" bash build/dist/install.sh
+```
+
+The program lives in `~/.ilgaemi/app` and the command is linked at `~/.local/bin/ilgaemi`. Running the installer again replaces the program with the newer one. If the newer one does not start, the previous one is put back and registered again.
+
+To remove it:
+
+```bash
+ilgaemi uninstall
+```
+
+This removes Ilgaemi's hooks from `~/.claude/settings.json` (your other hooks stay, and a backup is written first), the login start and the program. Your task documents, and the settings and records in `~/.ilgaemi/`, are kept.
+
+## Requirements to run from source
 
 - macOS or Linux
 - Java 25
@@ -78,7 +103,7 @@ SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 
 ## Getting Started
 
-Ilgaemi is in early development and runs from source.
+Ilgaemi is in early development. These steps run it from source.
 
 1. Build the daemon. The web app is built into the same jar.
 
@@ -86,7 +111,22 @@ Ilgaemi is in early development and runs from source.
    ./gradlew build
    ```
 
-2. Register a project in `~/.ilgaemi/config.yml`.
+2. Start the daemon and open the screen.
+
+   ```bash
+   java -jar server/build/libs/server.jar
+   cli/ilgaemi open
+   ```
+
+   To start the daemon at every login on macOS, register it with launchd. The plist records your current `PATH` and `JAVA_HOME` so verification commands find the same tools, so run it from a shell where they work. launchd restarts the daemon if it exits with a non-zero code, which includes being killed with `kill`, so stop it with `cli/ilgaemi uninstall-launchd`. Logs go to `~/.ilgaemi/daemon.log`.
+
+   ```bash
+   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
+   ```
+
+3. Follow the first-run screen. Pick a project folder, choose where its documents go, confirm the check commands, install the hooks and answer three questions about what you are building. You can change these later under Settings (설정).
+
+   The screen writes `~/.ilgaemi/config.yml` for you. You can also edit it by hand.
 
    ```yaml
    ilgaemi:
@@ -102,20 +142,6 @@ Ilgaemi is in early development and runs from source.
    ```
 
    `root` must not be a subfolder of the git repository's main checkout. Such a registration is not supported: `ilgaemi start` creates task worktrees under the main checkout, which is outside `root`.
-
-3. Start the daemon, install the hooks and open the screen.
-
-   ```bash
-   java -jar server/build/libs/server.jar
-   cli/ilgaemi install-hooks
-   cli/ilgaemi open
-   ```
-
-   To start the daemon at every login on macOS, register it with launchd. The plist records your current `PATH` and `JAVA_HOME` so verification commands find the same tools, so run it from a shell where they work. launchd restarts the daemon if it exits with a non-zero code, which includes being killed with `kill`, so stop it with `cli/ilgaemi uninstall-launchd`. Logs go to `~/.ilgaemi/daemon.log`.
-
-   ```bash
-   cli/ilgaemi install-launchd --jar server/build/libs/server.jar
-   ```
 
 4. Start an ant on a task.
 
@@ -189,7 +215,7 @@ ilgaemi/
   server/    Kotlin + Spring Boot daemon (module boundaries checked by Spring Modulith)
   web/       React + TypeScript screen, served by the daemon
   cli/       ilgaemi shell script for ants and the director
-  scripts/   demo.sh
+  scripts/   demo.sh, package.sh (bundle with a Java runtime), install.sh
   docs/      demo recordings
 ```
 

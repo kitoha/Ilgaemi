@@ -167,6 +167,21 @@ describe('업무 상세', () => {
     expect(screen.queryByRole('button', { name: '반려' })).not.toBeInTheDocument()
   })
 
+  it('개미가 맡을 수 있는 업무의 머리에는 출근 버튼이 있다', async () => {
+    serve(detail({ state: '막힘', grade: null }))
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '출근시키기' })).toBeEnabled()
+  })
+
+  it('리뷰 대기 업무에는 출근 버튼이 없다', async () => {
+    serve(detail())
+    renderDetail()
+
+    await screen.findByRole('button', { name: '승인' })
+    expect(screen.queryByRole('button', { name: '출근시키기' })).not.toBeInTheDocument()
+  })
+
   it('반려 대화상자는 사유가 있어야 보낼 수 있고 분류 칩과 사유를 함께 보낸다', async () => {
     const user = userEvent.setup()
     const server = serve(detail())

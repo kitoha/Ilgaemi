@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { describeError } from '../../api/errors'
 import { taskStatus } from '../../ui/taskStatus'
 import { gradeBadge, taskPath } from '../home/inbox'
+import { StartButton } from '../start/StartButton'
 import { useApprove } from './actions'
 import { approvedLabel, blockedReason, canDecideOnCard, pendingDeps, type BoardTask } from './columns'
 import { RejectDialog } from './RejectDialog'
@@ -101,6 +102,10 @@ function Reason({ task, now }: { task: BoardTask; now: Date }) {
   return null
 }
 
+function startableOnCard(task: BoardTask): boolean {
+  return !task.documentError && (task.state === '할 일' || task.state === '선행 대기')
+}
+
 export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
   const grade = gradeBadge(task)
   const badge = grade ?? taskStatus(task.state).badge
@@ -117,6 +122,11 @@ export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
         {antName(task.role)}
       </p>
       {task.state === '리뷰 대기' ? <ReviewActions task={task} /> : null}
+      {startableOnCard(task) ? (
+        <div className={styles.start}>
+          <StartButton projectId={task.projectId} taskId={task.id} waitingOn={pendingDeps(task).map((dep) => dep.id)} tone="gray" />
+        </div>
+      ) : null}
     </li>
   )
 }

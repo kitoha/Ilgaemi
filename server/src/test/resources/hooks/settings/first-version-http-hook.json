@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "http", "url": "http://127.0.0.1:7000/hooks/Stop", "headers": { "Authorization": "Bearer secret-token" } }
+        ]
+      }
+    ]
+  }
+}
