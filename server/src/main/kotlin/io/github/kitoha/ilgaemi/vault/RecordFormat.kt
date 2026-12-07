@@ -29,10 +29,12 @@ object RecordFormat {
 
     private const val PROBLEM_HEADING = "문제"
     private const val SOLUTION_HEADING = "해결"
+    private const val NEXT_HEADING = "다음"
     private val sectionHeading = Regex("^#{1,2}\\s+(.*?)\\s*#*\\s*$")
     private val fence = Regex("^\\s*(```|~~~)")
     private val listMarker = Regex("^\\s*(?:[-*+]|\\d+[.)])(?:\\s+\\[[ xX]\\])?(?:\\s+|$)")
     private val confirmation = Regex("^확인\\s*[:：]\\s*(.*)$")
+    private val bulletItem = Regex("^[-*+]\\s+(?:\\[( |x|X)\\]\\s+)?(.+)$")
     private val checkboxPrefix = Regex("^\\[[ xX]\\]\\s+")
     private val commitSuffix = Regex("\\s*(?:[·,]\\s*)?커밋\\s+`?([0-9a-fA-F]{7,40})`?\\s*$")
 
@@ -69,6 +71,14 @@ object RecordFormat {
         val confirmationText = lines.firstNotNullOfOrNull { confirmation.matchEntire(it)?.groupValues?.get(1)?.trim() }
         return RecordSummary(solution?.ifEmpty { null }, confirmationText?.ifEmpty { null }, commit)
     }
+
+    fun openNextSteps(document: TaskDocument): List<String> =
+        sectionsOf(document.body)
+            .filter { it.title == NEXT_HEADING }
+            .flatMap { it.lines }
+            .mapNotNull { bulletItem.matchEntire(it.trimEnd()) }
+            .filter { it.groupValues[1].isBlank() }
+            .map { it.groupValues[2].trim() }
 
     fun confirmationOf(listItem: String): String? =
         confirmation.matchEntire(plain(listItem))?.groupValues?.get(1)?.trim()

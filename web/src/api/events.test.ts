@@ -10,3 +10,11 @@ describe('parseStreamEvent', () => {
     expect(parseStreamEvent('setup.unknown', '{}')).toBeNull()
   })
 })
+
+describe('activity.updated', () => {
+  it('프로젝트를 담은 이벤트를 받는다', () => {
+    expect(streamEventNames).toContain('activity.updated')
+    expect(parseStreamEvent('activity.updated', '{"projectId":"P1"}')).toEqual({ name: 'activity.updated', data: { projectId: 'P1' } })
+    expect(parseStreamEvent('activity.updated', '{}')).toBeNull()
+  })
+})

@@ -130,7 +130,7 @@ export function recordLines(entry: Pick<HistoryItem, 'lines' | 'commit'>): Recor
 export type HistoryTone = 'question' | 'blocked' | 'review' | 'warn' | 'done' | 'neutral'
 
 const gradeBadges: Record<string, { label: string; tone: HistoryTone }> = {
-  verified: { label: '검증됨', tone: 'done' },
+  verified: { label: '검사 통과', tone: 'done' },
   insufficient: { label: '근거 부족', tone: 'warn' },
   failed: { label: '실패', tone: 'blocked' },
 }

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.net.URI
 
-@RestControllerAdvice(assignableTypes = [AntController::class, TaskController::class, TaskFilesController::class, TaskCreationController::class])
+@RestControllerAdvice(assignableTypes = [AntController::class, TaskController::class, TaskFilesController::class, TaskCreationController::class, StartController::class])
 class TaskProblems {
 
     @ExceptionHandler

@@ -1,6 +1,59 @@
 {
   "components" : {
     "schemas" : {
+      "Activity" : {
+        "properties" : {
+          "at" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : [ "string", "null" ]
+          },
+          "sessionId" : {
+            "type" : [ "string", "null" ]
+          },
+          "taskId" : {
+            "type" : [ "string", "null" ]
+          },
+          "taskTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "count", "failed", "id", "kind", "projectId", "text" ],
+        "type" : "object"
+      },
+      "ActivityList" : {
+        "properties" : {
+          "activities" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Activity"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "activities" ],
+        "type" : "object"
+      },
       "AnswerRequest" : {
         "properties" : {
           "text" : {
@@ -61,6 +114,30 @@
         "required" : [ "commit" ],
         "type" : "object"
       },
+      "Bundle" : {
+        "properties" : {
+          "chosen" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "installed" : {
+            "type" : "boolean"
+          },
+          "missingEvents" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "chosen", "id", "installed", "missingEvents", "required" ],
+        "type" : "object"
+      },
       "ChangedArea" : {
         "properties" : {
           "files" : {
@@ -116,6 +193,27 @@
         "required" : [ "binary", "path" ],
         "type" : "object"
       },
+      "CheckCandidate" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "tool" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fast", "full", "tool" ],
+        "type" : "object"
+      },
       "Config" : {
         "properties" : {
           "error" : {
@@ -147,6 +245,27 @@
         "required" : [ "port", "url" ],
         "type" : "object"
       },
+      "DailySummary" : {
+        "properties" : {
+          "content" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "content", "date", "path", "projectId", "result" ],
+        "type" : "object"
+      },
       "Decision" : {
         "properties" : {
           "character" : {
@@ -174,6 +293,59 @@
         "required" : [ "decisions" ],
         "type" : "object"
       },
+      "DirectionAnswersRequest" : {
+        "properties" : {
+          "building" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustKeep" : {
+            "type" : [ "string", "null" ]
+          },
+          "mustNotDo" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "DirectionCheck" : {
+        "properties" : {
+          "created" : {
+            "type" : "boolean"
+          },
+          "date" : {
+            "type" : "string"
+          },
+          "projectId" : {
+            "type" : "string"
+          },
+          "reportPath" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "created", "date", "projectId", "reportPath", "taskId", "title" ],
+        "type" : "object"
+      },
+      "DirectionTask" : {
+        "properties" : {
+          "answered" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "answered", "state", "taskId" ],
+        "type" : "object"
+      },
       "FileDiff" : {
         "properties" : {
           "path" : {
@@ -189,8 +361,32 @@
         "required" : [ "path", "text", "truncated" ],
         "type" : "object"
       },
+      "GitProblem" : {
+        "properties" : {
+          "command" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "repository" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "type" ],
+        "type" : "object"
+      },
       "Hooks" : {
         "properties" : {
+          "bundles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Bundle"
+            },
+            "type" : "array"
+          },
           "error" : {
             "type" : [ "string", "null" ]
           },
@@ -207,7 +403,43 @@
             "type" : "string"
           }
         },
-        "required" : [ "installed", "missingEvents", "settingsPath" ],
+        "required" : [ "bundles", "installed", "missingEvents", "settingsPath" ],
+        "type" : "object"
+      },
+      "HooksPreviewResponse" : {
+        "properties" : {
+          "added" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "addition" : {
+            "type" : "string"
+          },
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          },
+          "updated" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "added", "addition", "bundles", "removed", "settingsPath", "updated" ],
         "type" : "object"
       },
       "InboxResponse" : {
@@ -241,6 +473,17 @@
         "required" : [ "attention", "counts", "items", "projectErrors" ],
         "type" : "object"
       },
+      "InstallHooksRequest" : {
+        "properties" : {
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "InstallHooksResponse" : {
         "properties" : {
           "added" : {
@@ -252,6 +495,18 @@
           "backupPath" : {
             "type" : [ "string", "null" ]
           },
+          "bundles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "settingsPath" : {
             "type" : "string"
           },
@@ -262,7 +517,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "added", "settingsPath", "updated" ],
+        "required" : [ "added", "bundles", "removed", "settingsPath", "updated" ],
         "type" : "object"
       },
       "NewTaskRequest" : {
@@ -329,9 +584,38 @@
           },
           "vault" : {
             "type" : "string"
+          },
+          "verify" : {
+            "$ref" : "#/components/schemas/Verify"
           }
         },
-        "required" : [ "name", "problems", "root", "vault" ],
+        "required" : [ "name", "problems", "root", "vault", "verify" ],
+        "type" : "object"
+      },
+      "ProjectCandidate" : {
+        "properties" : {
+          "gitProblem" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GitProblem"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "lastOpenedAt" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "registeredAs" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "lastOpenedAt", "path", "suggestedName" ],
         "type" : "object"
       },
       "ProjectError" : {
@@ -344,6 +628,59 @@
           }
         },
         "required" : [ "projectId", "reason" ],
+        "type" : "object"
+      },
+      "ProjectFolder" : {
+        "properties" : {
+          "checks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CheckCandidate"
+            },
+            "type" : "array"
+          },
+          "gitProblem" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GitProblem"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "registeredAs" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "checks", "path", "suggestedName" ],
+        "type" : "object"
+      },
+      "ProjectRequest" : {
+        "properties" : {
+          "excludeFromGit" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "root" : {
+            "type" : [ "string", "null" ]
+          },
+          "vault" : {
+            "type" : [ "string", "null" ]
+          },
+          "verify" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/VerifyCommands"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "excludeFromGit" ],
         "type" : "object"
       },
       "ProjectSummary" : {
@@ -407,6 +744,30 @@
           }
         },
         "required" : [ "invalidDocuments", "projects", "tasks" ],
+        "type" : "object"
+      },
+      "RegisteredProject" : {
+        "properties" : {
+          "excludedFromGit" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "root" : {
+            "type" : "string"
+          },
+          "vault" : {
+            "type" : "string"
+          },
+          "vaultCreated" : {
+            "type" : "boolean"
+          },
+          "verify" : {
+            "$ref" : "#/components/schemas/VerifyCommands"
+          }
+        },
+        "required" : [ "excludedFromGit", "name", "root", "vault", "vaultCreated", "verify" ],
         "type" : "object"
       },
       "RejectRequest" : {
@@ -768,6 +1129,24 @@
         "required" : [ "same" ],
         "type" : "object"
       },
+      "UninstallHooksResponse" : {
+        "properties" : {
+          "backupPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "removed" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "settingsPath" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "removed", "settingsPath" ],
+        "type" : "object"
+      },
       "VerdictCard" : {
         "properties" : {
           "approvable" : {
@@ -880,6 +1259,42 @@
         },
         "required" : [ "grade", "id", "kind", "startedAt", "treeHash" ],
         "type" : "object"
+      },
+      "Verify" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "fast", "full" ],
+        "type" : "object"
+      },
+      "VerifyCommands" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "fast", "full" ],
+        "type" : "object"
       }
     }
   },
@@ -892,12 +1307,48 @@
     "/api/admin/install-hooks" : {
       "post" : {
         "operationId" : "installHooks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstallHooksRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/InstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/admin/install-hooks/preview" : {
+      "post" : {
+        "operationId" : "previewHooks",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InstallHooksRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HooksPreviewResponse"
                 }
               }
             },
@@ -923,6 +1374,78 @@
           }
         },
         "tags" : [ "rebuild-controller" ]
+      }
+    },
+    "/api/admin/uninstall-hooks" : {
+      "post" : {
+        "operationId" : "uninstallHooks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UninstallHooksResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/ant/start" : {
+      "post" : {
+        "operationId" : "start",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Authorization",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cwd",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "repository",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "task",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/plain;charset=UTF-8" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "start-controller" ]
       }
     },
     "/api/ant/tasks/{id}/ask" : {
@@ -1179,6 +1702,53 @@
         "tags" : [ "project-controller" ]
       }
     },
+    "/api/project-candidates" : {
+      "get" : {
+        "operationId" : "candidates",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProjectCandidate"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
+    "/api/project-folders" : {
+      "get" : {
+        "operationId" : "folder",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectFolder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
     "/api/projects" : {
       "get" : {
         "operationId" : "projects",
@@ -1198,6 +1768,214 @@
           }
         },
         "tags" : [ "project-controller" ]
+      },
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisteredProject"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
+    "/api/projects/{id}" : {
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisteredProject"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
+    "/api/projects/{id}/activities" : {
+      "get" : {
+        "operationId" : "ofProject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : "50",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "activity-controller" ]
+      }
+    },
+    "/api/projects/{id}/daily-summary" : {
+      "post" : {
+        "operationId" : "dailySummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DailySummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "daily-summary-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-check" : {
+      "post" : {
+        "operationId" : "directionCheck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "direction-check-controller" ]
+      }
+    },
+    "/api/projects/{id}/direction-task" : {
+      "get" : {
+        "operationId" : "directionTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      },
+      "put" : {
+        "operationId" : "answerDirection",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DirectionAnswersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectionTask"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
       }
     },
     "/api/projects/{id}/history" : {
@@ -1431,6 +2209,47 @@
           }
         },
         "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/activities" : {
+      "get" : {
+        "operationId" : "ofTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : "50",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "activity-controller" ]
       }
     },
     "/api/tasks/{id}/answer" : {
