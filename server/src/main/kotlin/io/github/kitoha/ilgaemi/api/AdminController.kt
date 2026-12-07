@@ -59,6 +59,11 @@ class AdminController(private val hookSettingsInstaller: HookSettingsInstaller) 
 
     private fun codes(bundles: Set<HookBundle>): List<String> = HookBundle.entries.filter { it in bundles }.map { it.code }
 
+    @PostMapping("/api/admin/uninstall-hooks")
+    fun uninstallHooks(): UninstallHooksResponse = hookSettingsInstaller.uninstall().let {
+        UninstallHooksResponse(it.settingsPath.toString(), it.backupPath?.toString(), it.removed)
+    }
+
     @ExceptionHandler(UnreadableSettingsException::class)
     fun settingsUnreadable(failure: UnreadableSettingsException): ProblemDetail =
         ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, failure.message ?: "settings file cannot be merged").apply {
@@ -83,6 +88,12 @@ data class InstallHooksResponse(
     val bundles: List<String>,
     val added: List<String>,
     val updated: List<String>,
+    val removed: List<String>,
+)
+
+data class UninstallHooksResponse(
+    val settingsPath: String,
+    val backupPath: String?,
     val removed: List<String>,
 )
 

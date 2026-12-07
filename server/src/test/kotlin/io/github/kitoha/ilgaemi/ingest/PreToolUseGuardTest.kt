@@ -66,6 +66,8 @@ class PreToolUseGuardTest {
             "ilgaemi open",
             "cd /tmp && ./bin/ilgaemi open --no-browser",
             "ilgaemi install-hooks",
+            "ilgaemi uninstall",
+            "~/.local/bin/ilgaemi uninstall-launchd",
             "ILGAEMI_HOME=/x ilgaemi   install-hooks",
             "curl -X POST http://127.0.0.1:7420/api/tasks/T10/approve",
             "curl -s localhost:7420/api/inbox",

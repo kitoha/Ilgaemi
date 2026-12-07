@@ -7,10 +7,11 @@ interface CopyButtonProps {
   text: string
   label: string
   copiedLabel?: string
+  onFailure?: () => void
   primary?: boolean
 }
 
-export function CopyButton({ text, label, copiedLabel = '복사했어요', primary = false }: CopyButtonProps) {
+export function CopyButton({ text, label, copiedLabel = '복사했어요', onFailure, primary = false }: CopyButtonProps) {
   const [result, setResult] = useState<'copied' | 'failed' | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -28,6 +29,7 @@ export function CopyButton({ text, label, copiedLabel = '복사했어요', prima
       await navigator.clipboard.writeText(text)
     } catch {
       setResult('failed')
+      onFailure?.()
       return
     }
     setResult('copied')
