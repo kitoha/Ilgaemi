@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/direction-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["directionTask"];
+        put: operations["answerDirection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/history": {
         parameters: {
             query?: never;
@@ -588,6 +604,11 @@ export interface components {
         DecisionRequest: {
             decisions: components["schemas"]["Decision"][];
         };
+        DirectionAnswersRequest: {
+            building?: string | null;
+            mustKeep?: string | null;
+            mustNotDo?: string | null;
+        };
         DirectionCheck: {
             created: boolean;
             date: string;
@@ -595,6 +616,11 @@ export interface components {
             reportPath: string;
             taskId: string;
             title: string;
+        };
+        DirectionTask: {
+            answered: boolean;
+            state: string;
+            taskId: string;
         };
         FileDiff: {
             path: string;
@@ -1300,6 +1326,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DirectionCheck"];
+                };
+            };
+        };
+    };
+    directionTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectionTask"];
+                };
+            };
+        };
+    };
+    answerDirection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectionAnswersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DirectionTask"];
                 };
             };
         };

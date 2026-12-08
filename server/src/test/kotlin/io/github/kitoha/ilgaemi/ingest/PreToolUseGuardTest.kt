@@ -43,6 +43,9 @@ class PreToolUseGuardTest {
     fun reset() {
         jdbcClient.sql("delete from events").update()
         jdbcClient.sql("delete from sessions").update()
+        Files.deleteIfExists(vault.resolve("00_개요.md"))
+        Files.deleteIfExists(vault.resolve(DIRECTION_TASK))
+        Files.deleteIfExists(vault.resolve("업무/T01-업무.md"))
         writeTask("T10", "진행 중")
         writeTask("T11", "질문 있음")
         writeTask("T12", "선행 대기")
@@ -151,6 +154,52 @@ class PreToolUseGuardTest {
         assertThat(preToolUse("read", "Read", mapOf("file_path" to overview))).isEqualTo(objectMapper.readTree("{}"))
         val notebook = preToolUse(ANT, "NotebookEdit", mapOf("notebook_path" to overview))
         assertDenied(notebook)
+    }
+
+    @Test
+    fun `the direction task session may write the overview while it is still the blank template`() {
+        val overview = startDirectionDraft()
+
+        listOf("Edit", "Write", "MultiEdit").forEach { tool ->
+            assertThat(preToolUse(DRAFTER, tool, mapOf("file_path" to overview.toString())))
+                .describedAs(tool)
+                .isEqualTo(objectMapper.readTree("{}"))
+        }
+    }
+
+    @Test
+    fun `the direction task session is denied once the overview has changed`() {
+        val overview = startDirectionDraft()
+        Files.writeString(overview, Files.readString(overview) + "- 디렉터가 한 줄 더함\n")
+
+        val decision = preToolUse(DRAFTER, "Write", mapOf("file_path" to overview.toString()))
+
+        assertDenied(decision)
+        assertThat(reasonOf(decision)).contains("빈 양식")
+    }
+
+    @Test
+    fun `sessions on other tasks cannot write the blank overview`() {
+        val overview = startDirectionDraft()
+
+        assertDenied(preToolUse(ANT, "Write", mapOf("file_path" to overview.toString())))
+    }
+
+    @Test
+    fun `a T01 that is not the seeded direction task does not open the overview`() {
+        val overview = startDirectionDraft()
+        Files.delete(vault.resolve(DIRECTION_TASK))
+        writeTask("T01", "진행 중")
+
+        assertDenied(preToolUse(DRAFTER, "Write", mapOf("file_path" to overview.toString())))
+    }
+
+    private fun startDirectionDraft(): Path {
+        Files.writeString(vault.resolve(DIRECTION_TASK), TaskFixtures.resource("vault-template/$DIRECTION_TASK"))
+        val overview = vault.resolve("00_개요.md")
+        Files.writeString(overview, TaskFixtures.resource("vault-template/00_개요.md"))
+        startSession(DRAFTER, "T01")
+        return overview
     }
 
     @Test
@@ -306,6 +355,8 @@ class PreToolUseGuardTest {
 
     companion object {
         private const val ANT = "ant-session"
+        private const val DRAFTER = "drafter-session"
+        private const val DIRECTION_TASK = "업무/T01-방향-문서-초안.md"
         private val scratch: Path = Files.createTempDirectory("ilgaemi-guard-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve(".ilgaemi"))
         private val projectRoot: Path = Files.createDirectories(scratch.resolve("project"))
