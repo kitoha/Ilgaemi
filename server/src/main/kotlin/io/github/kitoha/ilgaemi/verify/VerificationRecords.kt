@@ -11,6 +11,10 @@ interface VerificationRecords {
     fun currentTree(repository: Path): String?
 
     fun finishedRuns(projectId: String): Map<String, List<FinishedRun>>
+
+    companion object {
+        const val BASELINE_NOTE_PREFIX = "디렉터 승인으로 테스트 수 기준을"
+    }
 }
 
 data class FinishedRun(val finishedAt: Long, val grade: String, val reason: String?)
