@@ -39,6 +39,7 @@ class ConfigReloader(
         val db: Path? = null,
         val env: Map<String, String> = emptyMap(),
         val projects: List<IlgaemiProperties.Project> = emptyList(),
+        val notifications: IlgaemiProperties.Notifications = IlgaemiProperties.Notifications(),
     )
 
     private var poller: FixedDelayPoller? = null
@@ -145,7 +146,7 @@ class ConfigReloader(
             if ((reloaded.port ?: properties.port) != properties.port) add(PORT_KEY)
             if ((reloaded.db ?: properties.db) != properties.db) add(DB_KEY)
         }
-        activeConfig.replace(reloaded.projects, reloaded.env, restartRequired)
+        activeConfig.replace(reloaded.projects, reloaded.env, restartRequired, reloaded.notifications.enabled)
     }
 
     private fun parse(bytes: ByteArray): Reloaded {
