@@ -202,6 +202,24 @@
         "required" : [ "path", "text", "truncated" ],
         "type" : "object"
       },
+      "GitProblem" : {
+        "properties" : {
+          "command" : {
+            "type" : [ "string", "null" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "repository" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "type" ],
+        "type" : "object"
+      },
       "Hooks" : {
         "properties" : {
           "error" : {
@@ -327,9 +345,12 @@
           },
           "vault" : {
             "type" : "string"
+          },
+          "verify" : {
+            "$ref" : "#/components/schemas/Verify"
           }
         },
-        "required" : [ "name", "problems", "root", "vault" ],
+        "required" : [ "name", "problems", "root", "vault", "verify" ],
         "type" : "object"
       },
       "ProjectError" : {
@@ -342,6 +363,53 @@
           }
         },
         "required" : [ "projectId", "reason" ],
+        "type" : "object"
+      },
+      "ProjectFolder" : {
+        "properties" : {
+          "gitProblem" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GitProblem"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "registeredAs" : {
+            "type" : [ "string", "null" ]
+          },
+          "suggestedName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "path", "suggestedName" ],
+        "type" : "object"
+      },
+      "ProjectRequest" : {
+        "properties" : {
+          "excludeFromGit" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "root" : {
+            "type" : [ "string", "null" ]
+          },
+          "vault" : {
+            "type" : [ "string", "null" ]
+          },
+          "verify" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/VerifyCommands"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "excludeFromGit" ],
         "type" : "object"
       },
       "ProjectSummary" : {
@@ -405,6 +473,30 @@
           }
         },
         "required" : [ "invalidDocuments", "projects", "tasks" ],
+        "type" : "object"
+      },
+      "RegisteredProject" : {
+        "properties" : {
+          "excludedFromGit" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "root" : {
+            "type" : "string"
+          },
+          "vault" : {
+            "type" : "string"
+          },
+          "vaultCreated" : {
+            "type" : "boolean"
+          },
+          "verify" : {
+            "$ref" : "#/components/schemas/VerifyCommands"
+          }
+        },
+        "required" : [ "excludedFromGit", "name", "root", "vault", "vaultCreated", "verify" ],
         "type" : "object"
       },
       "RejectRequest" : {
@@ -811,6 +903,42 @@
         },
         "required" : [ "grade", "id", "kind", "startedAt", "treeHash" ],
         "type" : "object"
+      },
+      "Verify" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "fast", "full" ],
+        "type" : "object"
+      },
+      "VerifyCommands" : {
+        "properties" : {
+          "fast" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "full" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "fast", "full" ],
+        "type" : "object"
       }
     }
   },
@@ -1182,6 +1310,32 @@
         "tags" : [ "project-controller" ]
       }
     },
+    "/api/project-folders" : {
+      "get" : {
+        "operationId" : "folder",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectFolder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
     "/api/projects" : {
       "get" : {
         "operationId" : "projects",
@@ -1201,6 +1355,68 @@
           }
         },
         "tags" : [ "project-controller" ]
+      },
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisteredProject"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
+      }
+    },
+    "/api/projects/{id}" : {
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisteredProject"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "project-registration-controller" ]
       }
     },
     "/api/projects/{id}/daily-summary" : {
