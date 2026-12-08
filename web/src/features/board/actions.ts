@@ -33,7 +33,7 @@ function useTaskAction<Input>(request: (target: DecisionTarget, input: Input) =>
   })
 }
 
-function path(target: DecisionTarget, action: 'approve' | 'reject' | 'answer'): string {
+function path(target: DecisionTarget, action: 'approve' | 'reject' | 'redirect' | 'answer'): string {
   return `/api/tasks/${encodeURIComponent(target.taskId)}/${action}?project=${encodeURIComponent(target.projectId)}`
 }
 
@@ -41,9 +41,11 @@ export function useApprove() {
   return useTaskAction<void>((target) => apiFetch<TaskDetail>(path(target, 'approve'), { method: 'POST' }))
 }
 
-export function useReject() {
+export type SendBack = 'reject' | 'redirect'
+
+export function useSendBack(action: SendBack) {
   return useTaskAction<{ category: string | null; reason: string }>((target, input) =>
-    apiFetch<TaskDetail>(path(target, 'reject'), { method: 'POST', json: { category: input.category, reason: input.reason } }),
+    apiFetch<TaskDetail>(path(target, action), { method: 'POST', json: { category: input.category, reason: input.reason } }),
   )
 }
 

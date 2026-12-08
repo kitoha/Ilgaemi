@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { describeError } from '../../api/errors'
-import { rejectCategories, useReject } from './actions'
+import { rejectCategories, useSendBack, type SendBack } from './actions'
 import styles from './BoardPage.module.css'
 
 interface RejectDialogProps {
@@ -8,10 +8,26 @@ interface RejectDialogProps {
   taskId: string
   title: string
   onClose: () => void
+  wording?: DialogWording
+  action?: SendBack
+  onDone?: () => void
 }
 
-export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialogProps) {
-  const reject = useReject()
+interface DialogWording {
+  heading: string
+  field: string
+  hint: string
+  submit: string
+}
+
+export function RejectDialog({ projectId, taskId, title, onClose, wording, action = 'reject', onDone }: RejectDialogProps) {
+  const reject = useSendBack(action)
+  const words = wording ?? {
+    heading: '고쳐 오기',
+    field: '메모',
+    hint: '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.',
+    submit: '고쳐 오기',
+  }
   const [category, setCategory] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const reasonRef = useRef<HTMLTextAreaElement>(null)
@@ -35,14 +51,22 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
   const canSubmit = reason.trim() !== '' && !reject.isPending
 
   function submit() {
-    reject.mutate({ target: { projectId, taskId }, input: { category, reason: reason.trim() } }, { onSuccess: onClose })
+    reject.mutate(
+      { target: { projectId, taskId }, input: { category, reason: reason.trim() } },
+      {
+        onSuccess: () => {
+          onDone?.()
+          onClose()
+        },
+      },
+    )
   }
 
   return (
     <div className={styles.backdrop}>
       <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="reject-title">
         <h2 id="reject-title" className={styles.dialogTitle}>
-          {taskId} 반려
+          {taskId} {words.heading}
         </h2>
         <p className={styles.dialogText}>{title}</p>
         <div className={styles.chips} role="group" aria-label="자주 쓰는 사유">
@@ -61,7 +85,7 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
           ))}
         </div>
         <label className={styles.fieldLabel} htmlFor="reject-reason">
-          반려 사유
+          {words.field}
         </label>
         <textarea
           id="reject-reason"
@@ -73,7 +97,7 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
             setReason(event.target.value)
           }}
         />
-        <p className={styles.dialogHint}>반려하면 할 일로 돌아가고, 사유는 업무 문서의 판정 항목에 날짜와 함께 남아요.</p>
+        <p className={styles.dialogHint}>{words.hint}</p>
         {reject.isError ? (
           <p className={styles.cardError} role="alert">
             {describeError(reject.error)}
@@ -84,7 +108,7 @@ export function RejectDialog({ projectId, taskId, title, onClose }: RejectDialog
             취소
           </button>
           <button type="button" className={styles.danger} disabled={!canSubmit} onClick={submit}>
-            반려
+            {words.submit}
           </button>
         </div>
       </div>
