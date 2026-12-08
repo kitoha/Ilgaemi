@@ -87,11 +87,11 @@ class HistoryApiTest {
     fun `question, blocked, reject and approval carry their reason as the summary line`() {
         writeTask("T12", "질문 있음")
         writeTask("T30", "막힘")
-        writeTask("T31", "진행 중")
+        writeTask("T31", "할 일")
         writeTask("T08", "완료")
         transition("T12", "할 일", "질문 있음", "ant", ago(Duration.ofHours(4)), "경계 검사를 어떻게 할까요?")
         transition("T30", "진행 중", "막힘", "system", ago(Duration.ofHours(3)), "write-tree가 실패해요")
-        transition("T31", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(2)), "테스트가 없어요")
+        transition("T31", "리뷰 대기", "할 일", "director", ago(Duration.ofHours(2)), "테스트가 없어요")
         transition("T08", "리뷰 대기", "완료", "director", ago(Duration.ofHours(1)), "그대로 승인")
 
         val byTask = history("")["items"].items().associateBy { it["taskId"].stringValue() }
@@ -104,6 +104,28 @@ class HistoryApiTest {
         assertThat(byTask.getValue("T31")["lines"][0]["label"].stringValue()).isEqualTo("반려")
         assertThat(byTask.getValue("T08")["kind"].stringValue()).isEqualTo("approved")
         assertThat(byTask.getValue("T08")["lines"][0]["label"].stringValue()).isEqualTo("승인")
+    }
+
+    @Test
+    fun `rejecting a task under review shows up in the history with its reason`() {
+        writeTask("T11", "리뷰 대기")
+        val reject = httpClient.send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/api/tasks/T11/reject?project=alpha"))
+                .asDirector(port, ilgaemiHome)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"reason":"실패 경로 테스트가 없어요"}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
+        assertThat(reject.statusCode()).describedAs(reject.body()).isEqualTo(200)
+
+        val item = history("")["items"][0]
+
+        assertThat(item["from"].stringValue()).isEqualTo("리뷰 대기")
+        assertThat(item["to"].stringValue()).isEqualTo("할 일")
+        assertThat(item["kind"].stringValue()).isEqualTo("rejected")
+        assertThat(item["lines"].items().map { it["label"].stringValue() to it["text"].stringValue() })
+            .containsExactly("반려" to "실패 경로 테스트가 없어요")
     }
 
     @Test
@@ -130,7 +152,8 @@ class HistoryApiTest {
         writeTask("T30", "막힘")
         verification("v1", "T30", "verified", ago(Duration.ofHours(5)))
         transition("T30", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(4)))
-        transition("T30", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(3)), "다시")
+        transition("T30", "리뷰 대기", "할 일", "director", ago(Duration.ofHours(3)), "다시")
+        transition("T30", "할 일", "진행 중", "ant", ago(Duration.ofHours(3).minusMinutes(1)))
         verification("v2", "T30", "failed", ago(Duration.ofHours(2)), kind = "fast")
         transition("T30", "진행 중", "막힘", "ant", ago(Duration.ofHours(1)), "빠른 검증이 계속 실패해요")
 
@@ -177,15 +200,16 @@ class HistoryApiTest {
     fun `only the latest review entry of a task reads the document record`() {
         writeTask("T09", "리뷰 대기", record = "retry")
         transition("T09", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(5)))
-        transition("T09", "리뷰 대기", "진행 중", "director", ago(Duration.ofHours(4)), "다시")
+        transition("T09", "리뷰 대기", "할 일", "director", ago(Duration.ofHours(4)), "다시")
+        transition("T09", "할 일", "진행 중", "ant", ago(Duration.ofHours(3)))
         transition("T09", "진행 중", "리뷰 대기", "system", ago(Duration.ofHours(1)))
 
         val items = history("")["items"].items()
 
         assertThat(items[0]["lines"].items()).hasSize(2)
         assertThat(items[0]["commit"].stringValue()).isEqualTo("bbbbbbb")
-        assertThat(items[2]["lines"].items()).isEmpty()
-        assertThat(items[2]["commit"].isNull).isTrue()
+        assertThat(items[3]["lines"].items()).isEmpty()
+        assertThat(items[3]["commit"].isNull).isTrue()
     }
 
     @Test

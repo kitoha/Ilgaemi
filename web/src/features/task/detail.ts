@@ -92,7 +92,7 @@ function transitionTitle(transition: Transition): string {
   }
   if (to === '할 일') {
     if (actor === 'director') {
-      return from === '질문 있음' ? '답변' : '반려'
+      return from === '리뷰 대기' ? '반려' : '답변'
     }
     if (actor === 'system') {
       return '선행 업무 끝'
