@@ -138,6 +138,38 @@
         "required" : [ "chosen", "id", "installed", "missingEvents", "required" ],
         "type" : "object"
       },
+      "ChangedArea" : {
+        "properties" : {
+          "files" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "path" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "files", "path" ],
+        "type" : "object"
+      },
+      "ChangedAreas" : {
+        "properties" : {
+          "areas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ChangedArea"
+            },
+            "type" : "array"
+          },
+          "problem" : {
+            "type" : [ "string", "null" ]
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "areas", "total" ],
+        "type" : "object"
+      },
       "ChangedFile" : {
         "properties" : {
           "added" : {
@@ -508,6 +540,21 @@
         },
         "type" : "object"
       },
+      "NextTaskDraft" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "text", "title" ],
+        "type" : "object"
+      },
       "OpenUrlResponse" : {
         "properties" : {
           "expiresAt" : {
@@ -860,6 +907,18 @@
         "required" : [ "config", "daemon", "hooks", "projects" ],
         "type" : "object"
       },
+      "SolutionItem" : {
+        "properties" : {
+          "commit" : {
+            "type" : [ "string", "null" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ],
+        "type" : "object"
+      },
       "SseEmitter" : {
         "properties" : {
           "timeout" : {
@@ -1086,6 +1145,79 @@
           }
         },
         "required" : [ "removed", "settingsPath" ],
+        "type" : "object"
+      },
+      "VerdictCard" : {
+        "properties" : {
+          "approvable" : {
+            "type" : "boolean"
+          },
+          "blockedReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "changes" : {
+            "$ref" : "#/components/schemas/ChangedAreas"
+          },
+          "confirmations" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidence" : {
+            "$ref" : "#/components/schemas/VerdictEvidence"
+          },
+          "next" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NextTaskDraft"
+            },
+            "type" : "array"
+          },
+          "review" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "solutions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SolutionItem"
+            },
+            "type" : "array"
+          },
+          "task" : {
+            "$ref" : "#/components/schemas/TaskSummary"
+          }
+        },
+        "required" : [ "approvable", "changes", "confirmations", "evidence", "next", "solutions", "task" ],
+        "type" : "object"
+      },
+      "VerdictEvidence" : {
+        "properties" : {
+          "currentTree" : {
+            "type" : [ "string", "null" ]
+          },
+          "folderProblem" : {
+            "type" : [ "string", "null" ]
+          },
+          "grade" : {
+            "type" : [ "string", "null" ]
+          },
+          "gradeReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "testCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "treeSame" : {
+            "type" : "boolean"
+          },
+          "verifiedTree" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "treeSame" ],
         "type" : "object"
       },
       "VerificationView" : {
@@ -2268,6 +2400,48 @@
         "tags" : [ "task-files-controller" ]
       }
     },
+    "/api/tasks/{id}/redirect" : {
+      "post" : {
+        "operationId" : "redirect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
     "/api/tasks/{id}/reject" : {
       "post" : {
         "operationId" : "reject",
@@ -2301,6 +2475,39 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{id}/verdict-card" : {
+      "get" : {
+        "operationId" : "verdictCard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "project",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerdictCard"
                 }
               }
             },

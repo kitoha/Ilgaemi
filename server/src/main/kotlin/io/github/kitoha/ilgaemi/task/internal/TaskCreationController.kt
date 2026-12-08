@@ -51,8 +51,8 @@ class TaskCreationController(
         val deps: List<String>? = null,
     )
 
-    private companion object {
+    companion object {
         const val MAX_TITLE = 200
-        const val MAX_ROLE = 40
+        private const val MAX_ROLE = 40
     }
 }
