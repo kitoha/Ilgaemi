@@ -31,6 +31,15 @@ data class SetupReport(
         val installed: Boolean,
         val missingEvents: List<String>,
         val error: String?,
+        val bundles: List<Bundle>,
+    )
+
+    data class Bundle(
+        val id: String,
+        val required: Boolean,
+        val chosen: Boolean,
+        val installed: Boolean,
+        val missingEvents: List<String>,
     )
 }
 
@@ -62,7 +71,21 @@ class SetupReporter(
                     verify = SetupReport.Verify(project.verify.fast, project.verify.full),
                 )
             },
-            hooks = SetupReport.Hooks(hooks.settingsPath.toString(), hooks.installed, hooks.missingEvents, hooks.error),
+            hooks = SetupReport.Hooks(
+                settingsPath = hooks.settingsPath.toString(),
+                installed = hooks.installed,
+                missingEvents = hooks.missingEvents,
+                error = hooks.error,
+                bundles = hooks.bundles.map { status ->
+                    SetupReport.Bundle(
+                        id = status.bundle.code,
+                        required = status.bundle.required,
+                        chosen = status.chosen,
+                        installed = status.installed,
+                        missingEvents = status.missingEvents,
+                    )
+                },
+            ),
         )
     }
 

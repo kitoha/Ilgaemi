@@ -24,7 +24,9 @@ class HookSettingsInstallerTest {
     private val settingsFile: Path get() = claudeHome.resolve("settings.json")
 
     private fun installer(port: Int = 7420, token: String = "secret-token") =
-        HookSettingsInstaller(settingsFile, port, token, clock, mapper)
+        HookSettingsInstaller(settingsFile, port, token, clock, mapper, choice())
+
+    private fun choice() = HookBundleChoice(claudeHome.resolve("ilgaemi/hook-bundles"))
 
     private fun fixture(name: String): String =
         ClassPathResource("hooks/$name").inputStream.use { it.readAllBytes().toString(Charsets.UTF_8) }
@@ -459,7 +461,7 @@ class HookSettingsInstallerTest {
     fun `creates the claude directory when it does not exist`() {
         val nested = claudeHome.resolve("nested/.claude/settings.json")
 
-        HookSettingsInstaller(nested, 7420, "t", clock, mapper).install()
+        HookSettingsInstaller(nested, 7420, "t", clock, mapper, choice()).install()
 
         assertThat(Files.exists(nested)).isTrue()
     }
@@ -546,5 +548,109 @@ class HookSettingsInstallerTest {
         assertThat(Files.readString(checkNotNull(result.backupPath))).isEqualTo(original)
         assertThat(Files.isSymbolicLink(checkNotNull(result.backupPath))).isFalse()
         assertThat(Files.list(dotfiles).use { it.count() }).isEqualTo(1)
+    }
+
+    @Test
+    fun `every hook event belongs to exactly one bundle`() {
+        assertThat(HookBundle.entries.flatMap { it.events }).containsExactlyInAnyOrderElementsOf(HookSettingsInstaller.EVENTS)
+    }
+
+    @Test
+    fun `only the chosen bundles are installed and the others are not reported as missing`() {
+        val result = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(result.added).containsExactlyInAnyOrderElementsOf(HookBundle.RECORD.events)
+        assertThat(settings()["hooks"].has("PreToolUse")).isFalse()
+        assertThat(settings()["hooks"].has("Stop")).isFalse()
+        val status = installer().inspect()
+        assertThat(status.installed).isTrue()
+        assertThat(status.bundles.map { Triple(it.bundle, it.chosen, it.installed) }).containsExactly(
+            Triple(HookBundle.RECORD, true, true),
+            Triple(HookBundle.SAFETY, false, false),
+            Triple(HookBundle.GATE, false, false),
+        )
+    }
+
+    @Test
+    fun `turning a bundle off removes only our hooks and reinstalling keeps the choice`() {
+        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        installer().install()
+
+        val result = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+        installer().install()
+
+        assertThat(result.removed).containsExactly("PreToolUse")
+        assertThat(narrowed.removed).containsExactly("Stop")
+        assertThat(narrowed.backupPath).isNotNull()
+        assertThat(settings()["hooks"].has("PreToolUse")).isFalse()
+        assertThat(settings()["hooks"]["Stop"]).hasSize(1)
+        assertThat(settings()["hooks"]["Stop"][0]["hooks"][0]["command"].asString()).isEqualTo("keep.sh")
+    }
+
+    @Test
+    fun `hooks installed before bundles existed are read as all three bundles`() {
+        installer().install()
+        Files.delete(claudeHome.resolve("ilgaemi/hook-bundles"))
+
+        val status = installer().inspect()
+
+        assertThat(status.installed).isTrue()
+        assertThat(status.bundles).allSatisfy {
+            assertThat(it.chosen).isTrue()
+            assertThat(it.installed).isTrue()
+        }
+    }
+
+    @Test
+    fun `a preview shows what would be added without writing anything or revealing the token`() {
+        val original = """{"model":"opus"}"""
+        Files.writeString(settingsFile, original)
+
+        val preview = installer(token = "very-secret").preview(setOf(HookBundle.RECORD, HookBundle.SAFETY))
+
+        assertThat(preview.added).containsExactlyInAnyOrderElementsOf(HookBundle.RECORD.events + HookBundle.SAFETY.events)
+        assertThat(preview.addition).contains("/hooks/PreToolUse").doesNotContain("/hooks/Stop", "very-secret")
+        assertThat(Files.readString(settingsFile)).isEqualTo(original)
+        assertThat(claudeHome.resolve("ilgaemi")).doesNotExist()
+        Files.list(claudeHome).use { files -> assertThat(files.map { it.fileName.toString() }).containsExactly("settings.json") }
+    }
+
+    @Test
+    fun `hooks installed before failed tool calls were recorded report that one hook as missing`() {
+        installer().install()
+        val edited = settings()
+        (edited["hooks"] as tools.jackson.databind.node.ObjectNode).remove("PostToolUseFailure")
+        Files.writeString(settingsFile, mapper.writeValueAsString(edited))
+
+        assertThat(installer().inspect().missingEvents).containsExactly("PostToolUseFailure")
+        assertThat(installer().install().added).containsExactly("PostToolUseFailure")
+    }
+
+    @Test
+    fun `another tools local hooks are neither rewritten nor removed`() {
+        Files.writeString(settingsFile, fixture("settings/other-tool-local-hooks.json"))
+        val foreign = mapper.readTree(fixture("settings/other-tool-local-hooks.json"))["hooks"]
+        val foreignEvents = listOf("Stop", "PreToolUse", "SessionStart")
+
+        val installed = installer().install()
+        val narrowed = installer().install(setOf(HookBundle.RECORD))
+
+        assertThat(installed.updated).isEmpty()
+        assertThat(installed.added).containsExactlyElementsOf(HookSettingsInstaller.EVENTS)
+        assertThat(narrowed.removed).containsExactly("PreToolUse", "Stop")
+        foreignEvents.forEach { event ->
+            assertThat(settings()["hooks"][event][0]).describedAs(event).isEqualTo(foreign[event][0])
+        }
+    }
+
+    @Test
+    fun `a hook from the first version without the task header is still ours`() {
+        Files.writeString(settingsFile, fixture("settings/first-version-http-hook.json"))
+
+        val result = installer().install()
+
+        assertThat(result.updated).containsExactly("Stop")
+        assertThat(ilgaemiEntries("Stop").single()["url"].asString()).isEqualTo("http://127.0.0.1:7420/hooks/Stop")
     }
 }
