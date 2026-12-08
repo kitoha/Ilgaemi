@@ -116,6 +116,12 @@
       },
       "Bundle" : {
         "properties" : {
+          "agentProblems" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "chosen" : {
             "type" : "boolean"
           },
@@ -124,6 +130,12 @@
           },
           "installed" : {
             "type" : "boolean"
+          },
+          "missingAgents" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "missingEvents" : {
             "items" : {
@@ -135,7 +147,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "chosen", "id", "installed", "missingEvents", "required" ],
+        "required" : [ "agentProblems", "chosen", "id", "installed", "missingAgents", "missingEvents", "required" ],
         "type" : "object"
       },
       "ChangedArea" : {
@@ -429,6 +441,15 @@
             },
             "type" : "array"
           },
+          "reviewerAgent" : {
+            "type" : "string"
+          },
+          "reviewerAgentPath" : {
+            "type" : "string"
+          },
+          "reviewerAgentProblem" : {
+            "type" : [ "string", "null" ]
+          },
           "settingsPath" : {
             "type" : "string"
           },
@@ -439,7 +460,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "added", "addition", "bundles", "removed", "settingsPath", "updated" ],
+        "required" : [ "added", "addition", "bundles", "removed", "reviewerAgent", "reviewerAgentPath", "settingsPath", "updated" ],
         "type" : "object"
       },
       "InboxResponse" : {
@@ -507,6 +528,18 @@
             },
             "type" : "array"
           },
+          "reviewerAgent" : {
+            "type" : "string"
+          },
+          "reviewerAgentBackupPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewerAgentPath" : {
+            "type" : "string"
+          },
+          "reviewerAgentProblem" : {
+            "type" : [ "string", "null" ]
+          },
           "settingsPath" : {
             "type" : "string"
           },
@@ -517,7 +550,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "added", "bundles", "removed", "settingsPath", "updated" ],
+        "required" : [ "added", "bundles", "removed", "reviewerAgent", "reviewerAgentPath", "settingsPath", "updated" ],
         "type" : "object"
       },
       "NewTaskRequest" : {
@@ -942,6 +975,9 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "reviewHold" : {
+            "type" : [ "string", "null" ]
           },
           "stopBlocks" : {
             "format" : "int32",

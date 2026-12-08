@@ -24,9 +24,10 @@ interface VerificationCardProps {
   gradeRecordId: string | null | undefined
   now: Date
   stopBlocks: number
+  reviewHold?: string | null
 }
 
-export function VerificationCard({ records, gradeRecordId, now, stopBlocks }: VerificationCardProps) {
+export function VerificationCard({ records, gradeRecordId, now, stopBlocks, reviewHold }: VerificationCardProps) {
   const rows = verificationRows(records)
   return (
     <section className={styles.card} aria-labelledby="verification-title">
@@ -39,6 +40,11 @@ export function VerificationCard({ records, gradeRecordId, now, stopBlocks }: Ve
       {stopBlocks > 0 ? (
         <p className={styles.runReason} data-tone="blocked">
           Stop 관문이 퇴근을 막았어요 ({stopBlocks}회). 개미가 이어서 고쳤는지 확인해 주세요.
+        </p>
+      ) : null}
+      {reviewHold ? (
+        <p className={styles.runReason} data-tone="blocked">
+          {reviewHold}
         </p>
       ) : null}
       {rows.length === 0 ? (
