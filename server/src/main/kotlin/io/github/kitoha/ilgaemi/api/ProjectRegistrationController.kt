@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.api
 
 import io.github.kitoha.ilgaemi.api.internal.InvalidProjectRequestException
+import io.github.kitoha.ilgaemi.api.internal.ProjectCandidate
 import io.github.kitoha.ilgaemi.api.internal.ProjectConflictException
 import io.github.kitoha.ilgaemi.api.internal.ProjectFolder
 import io.github.kitoha.ilgaemi.api.internal.ProjectNotRegisteredException
@@ -28,6 +29,9 @@ class ProjectRegistrationController(private val registrar: ProjectRegistrar) {
 
     @GetMapping("/api/project-folders")
     fun folder(@RequestParam path: String): ProjectFolder = registrar.folder(path)
+
+    @GetMapping("/api/project-candidates")
+    fun candidates(): List<ProjectCandidate> = registrar.candidates()
 
     @PostMapping("/api/projects")
     @ResponseStatus(HttpStatus.CREATED)
