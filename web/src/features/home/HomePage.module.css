@@ -6,6 +6,13 @@
   margin-bottom: var(--space-lg);
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
 .title {
   font-size: var(--text-headline-lg-size);
   font-weight: var(--text-headline-lg-weight);

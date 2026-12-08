@@ -8,6 +8,7 @@ import { NewTaskButton } from '../newTask/NewTaskButton'
 import { readSessions } from '../sessions/grouping'
 import { useNow } from '../sessions/useNow'
 import { isSetupComplete, readSetup } from '../setup/steps'
+import { WrapUpButtons } from '../wrapUp/WrapUpButtons'
 import { answeredMessage } from './answered'
 import { DirectionRow } from './DirectionRow'
 import { InboxRow } from './InboxRow'
@@ -102,7 +103,10 @@ export function HomePage() {
               : `확인할 일 ${waitingCount}건 · ${working.length > 0 ? `개미 ${working.length}마리가 일하는 중이에요.` : '지금 일하는 개미는 없어요.'}`}
           </p>
         </div>
-        <NewTaskButton />
+        <div className={styles.headerActions}>
+          <WrapUpButtons projectIds={projectIds} />
+          <NewTaskButton />
+        </div>
       </header>
 
       <section className={styles.group} aria-labelledby="home-inbox">
