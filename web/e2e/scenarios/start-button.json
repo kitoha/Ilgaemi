@@ -1,0 +1,9 @@
+{
+  "name": "start-button",
+  "project": { "name": "demo" },
+  "tasks": [],
+  "sessions": {
+    "newcomer": { "id": "33333333-cccc-4ccc-8ccc-000000000003", "dir": "newcomer", "branch": "ilgaemi/T01", "task": "T01" }
+  },
+  "steps": [{ "label": "새 개미 출근", "session": "newcomer", "fixture": "session-start", "pauseMs": 1500 }]
+}

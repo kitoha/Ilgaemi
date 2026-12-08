@@ -18,7 +18,7 @@ export interface EventSourceLike {
   close(): void
 }
 
-export type InvalidatingClient = Pick<QueryClient, 'invalidateQueries'>
+export type InvalidatingClient = Pick<QueryClient, 'invalidateQueries' | 'isFetching'>
 
 export interface VisibilitySource {
   readonly hidden: boolean
@@ -185,7 +185,7 @@ export class StreamManager {
       this.attempt = 0
       this.setStatus('open')
       this.armSilenceTimer()
-      void this.queryClient.invalidateQueries()
+      void this.catchUp(source)
     }
     source.onerror = () => {
       if (this.source !== source) {
@@ -200,6 +200,14 @@ export class StreamManager {
         }
         this.handleMessage(name, message)
       })
+    }
+  }
+
+  private async catchUp(source: EventSourceLike): Promise<void> {
+    const fetchesStartedBeforeOpen = this.queryClient.isFetching() > 0
+    await this.queryClient.invalidateQueries()
+    if (fetchesStartedBeforeOpen && this.source === source) {
+      await this.queryClient.invalidateQueries()
     }
   }
 
