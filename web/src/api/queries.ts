@@ -4,7 +4,8 @@ import type { TaskDetail } from '../features/board/columns'
 import type { FileDiff, TaskFileList } from '../features/task/evidence/types'
 import type { InboxReport, ProjectSummary } from '../features/home/inbox'
 import type { SessionList } from '../features/sessions/types'
-import { apiGet, apiPost } from './client'
+import { apiGet, apiPost, apiPut } from './client'
+import type { components } from './schema'
 
 export const queryKeys = {
   inbox: () => ['inbox'] as const,
@@ -20,6 +21,9 @@ export const queryKeys = {
   sessions: () => ['sessions'] as const,
   roleCharacters: () => ['role-characters'] as const,
   setup: () => ['setup'] as const,
+  projectCandidates: () => ['project-candidates'] as const,
+  projectFolder: (path: string) => ['project-folder', path] as const,
+  directionTask: (projectId: string) => ['direction-task', projectId] as const,
 }
 
 export type QueryKey = readonly unknown[]
@@ -75,26 +79,71 @@ export const queryOptions = {
     queryKey: queryKeys.setup(),
     queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<SetupReport>('/api/setup', undefined, signal),
   }),
+  projectCandidates: () => ({
+    queryKey: queryKeys.projectCandidates(),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<ProjectCandidate[]>('/api/project-candidates', undefined, signal),
+  }),
+  projectFolder: (path: string) => ({
+    queryKey: queryKeys.projectFolder(path),
+    queryFn: ({ signal }: { signal: AbortSignal }) => apiGet<ProjectFolder>('/api/project-folders', { path }, signal),
+  }),
+  directionTask: (projectId: string) => ({
+    queryKey: queryKeys.directionTask(projectId),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      apiGet<DirectionTask>(`/api/projects/${encodeURIComponent(projectId)}/direction-task`, undefined, signal),
+  }),
+}
+
+export type ProjectCandidate = components['schemas']['ProjectCandidate']
+export type ProjectFolder = components['schemas']['ProjectFolder']
+export type GitProblem = components['schemas']['GitProblem']
+export type ProjectRequest = components['schemas']['ProjectRequest']
+export type RegisteredProject = components['schemas']['RegisteredProject']
+export type DirectionTask = components['schemas']['DirectionTask']
+export type DirectionAnswers = components['schemas']['DirectionAnswersRequest']
+export type HooksPreview = components['schemas']['HooksPreviewResponse']
+export type InstallHooksResult = components['schemas']['InstallHooksResponse']
+
+export interface SetupProject {
+  name: string
+  root: string
+  vault: string
+  problems: string[]
+  verify: { fast: string[]; full: string[] }
+}
+
+export interface SetupBundle {
+  id: string
+  required: boolean
+  chosen: boolean
+  installed: boolean
+  missingEvents: string[]
 }
 
 export interface SetupReport {
   daemon: { url: string; port: number }
   config: { path: string; error: string | null; restartRequired: string[] }
-  projects: { name: string; root: string; vault: string; problems: string[] }[]
-  hooks: { settingsPath: string; installed: boolean; missingEvents: string[]; error: string | null }
-}
-
-export interface InstallHooksResult {
-  settingsPath: string
-  backupPath: string | null
-  added: string[]
-  updated: string[]
+  projects: SetupProject[]
+  hooks: { settingsPath: string; installed: boolean; missingEvents: string[]; error: string | null; bundles: SetupBundle[] }
 }
 
 export const reverifyTask = (taskId: string, projectId: string) =>
   apiPost<void>(`/api/tasks/${encodeURIComponent(taskId)}/verify?project=${encodeURIComponent(projectId)}`)
 
-export const installHooks = () => apiPost<InstallHooksResult>('/api/admin/install-hooks')
+export const installHooks = (bundles?: string[]) =>
+  apiPost<InstallHooksResult>('/api/admin/install-hooks', bundles === undefined ? undefined : { bundles })
+
+export const previewHooks = (bundles: string[]) => apiPost<HooksPreview>('/api/admin/install-hooks/preview', { bundles })
+
+export const findProjectFolder = (path: string) => apiGet<ProjectFolder>('/api/project-folders', { path })
+
+export const registerProject = (request: ProjectRequest) => apiPost<RegisteredProject>('/api/projects', request)
+
+export const updateProject = (projectId: string, request: ProjectRequest) =>
+  apiPut<RegisteredProject>(`/api/projects/${encodeURIComponent(projectId)}`, request)
+
+export const answerDirectionTask = (projectId: string, answers: DirectionAnswers) =>
+  apiPut<DirectionTask>(`/api/projects/${encodeURIComponent(projectId)}/direction-task`, answers)
 
 export const useInbox = () => useQuery(queryOptions.inbox())
 export const useProjects = () => useQuery(queryOptions.projects())
@@ -105,3 +154,4 @@ export const useTaskFiles = (taskId: string, projectId?: string) => useQuery(que
 export const useTaskDiff = (taskId: string, path: string, projectId?: string) => useQuery(queryOptions.taskDiff(taskId, path, projectId))
 export const useSessions = () => useQuery(queryOptions.sessions())
 export const useSetup = () => useQuery(queryOptions.setup())
+export const useProjectCandidates = () => useQuery(queryOptions.projectCandidates())

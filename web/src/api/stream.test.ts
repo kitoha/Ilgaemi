@@ -160,11 +160,12 @@ describe('StreamManager', () => {
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
 
-    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(4)
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(5)
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['task', 'T1'] })
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['board', 'P1'] })
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['history', 'P1'] })
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['inbox'] })
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['direction-task', 'P1'] })
   })
 
   it('형태가 틀린 이벤트는 무시한다', () => {

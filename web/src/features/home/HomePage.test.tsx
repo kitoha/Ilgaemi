@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route as AppRoute, Routes } from 'react-router'
 import { createQueryClient } from '../../api/queryClient'
+import { demoProject, setupReport } from '../../test/setupReport'
 import { homeActivities, homeProjects, inboxItems, inboxOf, questionDetail } from '../../test/home'
 import { session } from '../../test/sessions'
 import { HomePage } from './HomePage'
@@ -15,6 +16,7 @@ type Route = unknown | ((init?: RequestInit) => Response)
 const detailUrl = '/api/tasks/T12?project=ilgaemi'
 const answerUrl = '/api/tasks/T12/answer?project=ilgaemi'
 const activityUrl = '/api/projects/ilgaemi/activities?limit=30'
+const directionUrl = '/api/projects/ilgaemi/direction-task'
 
 function respond(overrides: Record<string, Route> = {}) {
   const routes: Record<string, Route> = {
@@ -37,7 +39,10 @@ function renderHome() {
   render(
     <QueryClientProvider client={createQueryClient()}>
       <MemoryRouter>
-        <HomePage />
+        <Routes>
+          <AppRoute path="/" element={<HomePage />} />
+          <AppRoute path="/setup" element={<h1>첫 실행</h1>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -75,6 +80,57 @@ describe('홈 화면', () => {
     expect(within(rows[2]!).getByRole('link', { name: 'T09 훅 수신 판정하기' })).toHaveAttribute('href', '/projects/ilgaemi/tasks/T09')
     expect(await screen.findByText('확인할 일 3건 · 개미 1마리가 일하는 중이에요.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: '홈' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['훅이 없으면', setupReport({ projects: [demoProject] })],
+    ['프로젝트가 없으면', setupReport({ installed: true })],
+  ])('%s 첫 실행으로 보낸다', async (_, report) => {
+    respond({ '/api/setup': report })
+    renderHome()
+
+    expect(await screen.findByRole('heading', { name: '첫 실행' })).toBeInTheDocument()
+  })
+
+  it('답하지 않은 방향 질문을 나에게 온 일 맨 위에 보이고, 그 자리에서 답하면 사라진다', async () => {
+    const user = userEvent.setup()
+    let sentAnswers: unknown
+    const fetchMock = respond({
+      [directionUrl]: (init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          sentAnswers = JSON.parse(init.body as string)
+        }
+        return new Response(JSON.stringify({ taskId: 'T01', state: '할 일', answered: sentAnswers !== undefined }), { status: 200 })
+      },
+    })
+    renderHome()
+
+    expect(await screen.findByText(/^확인할 일 4건/)).toBeInTheDocument()
+    const row = (await inboxRows())[0]!
+    expect(row).toHaveTextContent('방향 질문에 답하기')
+    expect(row).toHaveTextContent('T01')
+    await user.click(within(row).getByRole('button', { name: '답하기' }))
+    await user.type(within(row).getByRole('textbox', { name: '무엇을 만드나요?' }), '주문 앱')
+    await user.click(within(row).getByRole('button', { name: '답 보내기' }))
+
+    expect(await screen.findByText('답을 T01 업무에 적었어요.')).toBeInTheDocument()
+    expect(sentAnswers).toEqual({ building: '주문 앱', mustKeep: '', mustNotDo: '' })
+    expect(screen.queryByText('방향 질문에 답하기')).not.toBeInTheDocument()
+    expect(screen.getByText(/^확인할 일 3건/)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(directionUrl, expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it.each([
+    ['이미 답했으면', { taskId: 'T01', state: '할 일', answered: true }],
+    ['첫 업무를 이미 시작했으면', { taskId: 'T01', state: '진행 중', answered: false }],
+  ])('%s 방향 질문을 보이지 않는다', async (_, direction) => {
+    const fetchMock = respond({ [directionUrl]: direction })
+    renderHome()
+
+    await inboxRows()
+    await screen.findByText(/^확인할 일 3건/)
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => url)).toContain(directionUrl))
+    expect(screen.queryByText('방향 질문에 답하기')).not.toBeInTheDocument()
   })
 
   it('질문 행에서 선택지 버튼을 누르면 그 글이 바로 답으로 가고 결과를 알린다', async () => {

@@ -8,10 +8,11 @@ interface CopyButtonProps {
   label: string
   copiedLabel?: string
   onFailure?: () => void
+  primary?: boolean
 }
 
-export function CopyButton({ text, label, copiedLabel = '복사했어요', onFailure }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false)
+export function CopyButton({ text, label, copiedLabel = '복사했어요', onFailure, primary = false }: CopyButtonProps) {
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(
@@ -27,19 +28,20 @@ export function CopyButton({ text, label, copiedLabel = '복사했어요', onFai
     try {
       await navigator.clipboard.writeText(text)
     } catch {
+      setResult('failed')
       onFailure?.()
       return
     }
-    setCopied(true)
+    setResult('copied')
     if (timer.current !== null) {
       clearTimeout(timer.current)
     }
-    timer.current = setTimeout(() => setCopied(false), copiedMessageMs)
+    timer.current = setTimeout(() => setResult(null), copiedMessageMs)
   }
 
   return (
-    <button type="button" className={styles.copy} onClick={() => void copy()}>
-      {copied ? copiedLabel : label}
+    <button type="button" className={primary ? styles.primary : styles.button} onClick={() => void copy()}>
+      {result === 'copied' ? copiedLabel : result === 'failed' ? '직접 복사해 주세요' : label}
     </button>
   )
 }

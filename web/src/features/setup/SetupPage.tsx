@@ -1,135 +1,109 @@
-import type { ReactNode } from 'react'
-import { Navigate } from 'react-router'
-import type { SetupReport } from '../../api/queries'
-import { useSetup } from '../../api/queries'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, Navigate } from 'react-router'
+import { isApiError } from '../../api/client'
+import { queryOptions, useSetup, type DirectionTask, type SetupReport } from '../../api/queries'
 import { CopyButton } from './CopyButton'
-import { buildSteps, configExample, daemonAddress, installHooksCommand, isSetupComplete, readSetup, type SetupStep } from './steps'
+import { DirectionStep } from './DirectionStep'
+import { chosenBundleLabels, HooksStep } from './HooksStep'
+import { ProjectSteps } from './ProjectSteps'
+import { SetupFrame } from './SetupFrame'
+import { StepCard } from './StepCard'
+import { StepError } from './StepError'
+import { isSetupComplete, startCommand, type StepId, type StepStatus } from './steps'
+import { useProjectDraft } from './useProjectDraft'
 import styles from './SetupPage.module.css'
 
-function Marker({ step }: { step: SetupStep }) {
-  if (step.status === 'done') {
-    return (
-      <span className={styles.marker} data-status="done" aria-hidden="true">
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 7.4 5.8 10 11 4.4" />
-        </svg>
-      </span>
-    )
-  }
-  return (
-    <span className={styles.marker} data-status={step.status} aria-hidden="true">
-      {step.number}
-    </span>
-  )
+function isWaitingForAnswers(task: DirectionTask): boolean {
+  return task.state === '할 일' && !task.answered
 }
 
-function StepCard({ step, action, children }: { step: SetupStep; action?: ReactNode; children: ReactNode }) {
+function Finished({ taskId, command }: { taskId: string | null; command: string | null }) {
   return (
-    <li className={styles.step} data-status={step.status} aria-current={step.status === 'current' ? 'step' : undefined}>
-      <Marker step={step} />
-      <div className={styles.stepBody}>
-        <div className={styles.stepHead}>
-          <h2 className={styles.stepTitle}>{step.title}</h2>
-          {step.status === 'done' ? <span className={styles.badgeDone}>완료</span> : null}
-          {step.status === 'current' ? <span className={styles.badgeCurrent}>지금 할 일</span> : null}
-          {action === undefined ? null : <span className={styles.stepAction}>{action}</span>}
-        </div>
-        {children}
-      </div>
-    </li>
-  )
-}
-
-function ProjectStep({ step, report }: { step: SetupStep; report: SetupReport }) {
-  if (step.status === 'done') {
-    const [first] = report.projects
-    const rest = report.projects.length - 1
-    return (
-      <StepCard step={step}>
-        <p className={styles.text}>
-          <code>{first?.name}</code>
-          {rest > 0 ? ` 외 ${rest}개` : ''}를 등록했어요.
-        </p>
-      </StepCard>
-    )
-  }
-  return (
-    <StepCard step={step} action={step.status === 'current' ? <CopyButton text={report.config.path} label="경로 복사" /> : null}>
-      <p className={styles.text}>
-        <code>{report.config.path}</code>에 프로젝트를 적어 주세요. 아직 등록된 프로젝트가 없어요.
-      </p>
-      {report.config.error === null ? null : (
-        <p className={styles.error} role="alert">
-          설정 파일을 읽지 못했어요: {report.config.error}
-        </p>
+    <div className={styles.finished}>
+      <p role="status">{taskId === null ? '준비됐어요.' : `준비됐어요. 첫 업무 ${taskId}을 개미에게 맡겨 보세요.`}</p>
+      {command === null ? null : (
+        <>
+          <p className={styles.hint}>터미널에 붙여넣으면 개미가 출근해요.</p>
+          <div className={styles.command}>
+            <code>{command}</code>
+            <CopyButton text={command} label="출근 명령 복사" primary />
+          </div>
+        </>
       )}
-      <pre className={styles.code}>{configExample}</pre>
-    </StepCard>
+      <div className={styles.actions}>
+        <Link to="/" className={command === null ? styles.primary : styles.button}>
+          홈으로
+        </Link>
+      </div>
+    </div>
   )
 }
 
-function HooksStep({ step, report }: { step: SetupStep; report: SetupReport }) {
-  if (step.status === 'done') {
-    return (
-      <StepCard step={step}>
-        <p className={styles.text}>Claude Code에 일개미 훅이 설치돼 있어요.</p>
-      </StepCard>
-    )
-  }
+function SetupWizard({ report }: { report: SetupReport }) {
+  const [registeredName, setRegisteredName] = useState<string | null>(null)
+  const [editing, setEditing] = useState<StepId | null>(null)
+  const project = report.projects.find((candidate) => candidate.name === registeredName) ?? report.projects[0] ?? null
+  const flow = useProjectDraft(project, setRegisteredName)
+  const hooksDone = report.hooks.installed
+  const direction = useQuery({ ...queryOptions.directionTask(project?.name ?? ''), enabled: project !== null, retry: false })
+
+  const noDirectionTask = isApiError(direction.error) && direction.error.status === 404
+  const waitingForAnswers = direction.data !== undefined && isWaitingForAnswers(direction.data)
+  const currentStep: StepId | null = flow.currentStep ?? (!hooksDone ? 'hooks' : waitingForAnswers ? 'direction' : null)
+  const expandedStep = editing ?? currentStep
+  const hooksStatus: StepStatus = hooksDone ? 'done' : currentStep === 'hooks' ? 'current' : 'waiting'
+  const directionStatus: StepStatus =
+    currentStep === 'direction' ? 'current' : hooksDone && direction.data !== undefined ? 'done' : 'waiting'
+  const finished = project !== null && hooksDone && editing === null && (noDirectionTask || (direction.data !== undefined && !waitingForAnswers))
+
   return (
-    <StepCard step={step}>
-      <p className={styles.text}>Claude Code에 일개미 훅을 추가해요. 기존 훅은 그대로 두고, 원래 파일은 백업해요.</p>
-      {report.hooks.error === null ? null : (
-        <p className={styles.error} role="alert">
-          설정을 확인하지 못했어요: {report.hooks.error}
-        </p>
-      )}
-      <div className={styles.command}>
-        <code>{installHooksCommand}</code>
-        <CopyButton text={installHooksCommand} label="복사" />
-      </div>
-    </StepCard>
+    <>
+      <ol className={styles.steps}>
+        <ProjectSteps project={project} flow={flow} editing={editing} onEdit={setEditing} />
+        <StepCard
+          id="hooks"
+          status={hooksStatus}
+          expanded={expandedStep === 'hooks'}
+          summary={hooksDone ? <p>{chosenBundleLabels(report.hooks)}</p> : undefined}
+          onChange={hooksDone ? () => setEditing('hooks') : undefined}
+          onCancel={editing === 'hooks' ? () => setEditing(null) : undefined}
+        >
+          <HooksStep hooks={report.hooks} onInstalled={() => setEditing(null)} />
+        </StepCard>
+        {noDirectionTask ? null : (
+          <StepCard
+            id="direction"
+            status={directionStatus}
+            expanded={expandedStep === 'direction'}
+            summary={directionStatus === 'done' && direction.data?.answered ? <p>답을 첫 업무에 적었어요.</p> : undefined}
+          >
+            {project === null ? null : <DirectionStep projectId={project.name} />}
+          </StepCard>
+        )}
+      </ol>
+      {hooksDone && direction.isError && !noDirectionTask ? <StepError error={direction.error} /> : null}
+      {finished ? (
+        <Finished
+          taskId={direction.data?.taskId ?? null}
+          command={direction.data?.state === '할 일' ? startCommand(direction.data.taskId, project.name, report.projects.length) : null}
+        />
+      ) : null}
+    </>
   )
 }
 
 export function SetupPage() {
-  const { data, isPending, isError } = useSetup()
-  const report = readSetup(data)
+  const setup = useSetup()
 
-  if (report !== null && isSetupComplete(report)) {
-    return <Navigate to="/" replace />
-  }
-  if (report === null) {
-    return (
-      <section className={styles.page}>
-        <p className={styles.status} role={isError ? 'alert' : 'status'}>
-          {isPending ? '설정을 불러오고 있어요.' : '설정을 불러오지 못했어요. 데몬이 켜져 있는지 확인해 주세요.'}
-        </p>
-      </section>
-    )
-  }
-
-  const [daemon, project, hooks] = buildSteps(report)
   return (
-    <section className={styles.page} aria-labelledby="setup-title">
-      <div className={styles.card}>
-        <h1 id="setup-title" className={styles.title}>
-          일개미를 시작해요
-        </h1>
-        <p className={styles.subtitle}>세 단계를 마치면 개미들의 작업이 여기 보여요.</p>
-        <ol className={styles.steps}>
-          {daemon === undefined ? null : (
-            <StepCard step={daemon}>
-              <p className={styles.text}>
-                <code>{daemonAddress(report)}</code>에서 실행 중이에요.
-              </p>
-            </StepCard>
-          )}
-          {project === undefined ? null : <ProjectStep step={project} report={report} />}
-          {hooks === undefined ? null : <HooksStep step={hooks} report={report} />}
-        </ol>
-        <p className={styles.footnote}>설정 파일을 저장하면 자동으로 다시 읽어요.</p>
-      </div>
-    </section>
+    <SetupFrame title="일개미를 시작해요" subtitle="고르기만 하면 돼요. 나중에 설정에서 바꿀 수 있어요." setup={setup}>
+      {(report) => <FirstRun report={report} />}
+    </SetupFrame>
   )
+}
+
+function FirstRun({ report }: { report: SetupReport }) {
+  const [completeOnEntry] = useState(() => isSetupComplete(report))
+  return completeOnEntry ? <Navigate to="/" replace /> : <SetupWizard report={report} />
 }

@@ -2,12 +2,13 @@ import { createInvalidationBatcher, invalidationWindowMs, keysToInvalidate } fro
 import { queryKeys } from './queries'
 
 describe('keysToInvalidate', () => {
-  it('task.updated는 업무, 보드, 기록, 인박스를 무효화한다', () => {
+  it('task.updated는 업무, 보드, 기록, 인박스, 방향 질문을 무효화한다', () => {
     expect(keysToInvalidate({ name: 'task.updated', data: { taskId: 'T1', projectId: 'P1' } })).toEqual([
       ['task', 'T1'],
       ['board', 'P1'],
       ['history', 'P1'],
       ['inbox'],
+      ['direction-task', 'P1'],
     ])
   })
 
