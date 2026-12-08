@@ -83,20 +83,28 @@ function documentBody(task: ScenarioTask): string {
   return task.document === undefined ? `# ${task.title}\n` : readFileSync(join(documentsDir, task.document), 'utf8')
 }
 
-export function prepareProject(scenario: Scenario, projectRoot: string): void {
-  const vault = join(projectRoot, 'vault', '업무')
-  mkdirSync(vault, { recursive: true })
-  for (const task of scenario.tasks) {
+export function writeTaskDocuments(vault: string, tasks: ScenarioTask[]): void {
+  const directory = join(vault, '업무')
+  mkdirSync(directory, { recursive: true })
+  for (const task of tasks) {
     writeFileSync(
-      join(vault, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
+      join(directory, `${task.id}-${task.title.replace(/\s+/g, '-')}.md`),
       ['---', `id: ${task.id}`, 'schema: 1', `state: ${task.state}`, `role: ${task.role}`, `deps: [${(task.deps ?? []).join(', ')}]`, '---', '', documentBody(task)].join('\n'),
     )
   }
-  for (const session of Object.values(scenario.sessions)) {
-    const directory = join(projectRoot, session.dir)
+}
+
+export function createSessionRepositories(root: string, sessions: Scenario['sessions']): void {
+  for (const session of Object.values(sessions)) {
+    const directory = join(root, session.dir)
     mkdirSync(directory, { recursive: true })
     git(directory, ['init', '--quiet', '-b', session.branch])
   }
+}
+
+export function prepareProject(scenario: Scenario, projectRoot: string): void {
+  writeTaskDocuments(join(projectRoot, 'vault'), scenario.tasks)
+  createSessionRepositories(projectRoot, scenario.sessions)
 }
 
 async function isHealthy(baseUrl: string): Promise<boolean> {

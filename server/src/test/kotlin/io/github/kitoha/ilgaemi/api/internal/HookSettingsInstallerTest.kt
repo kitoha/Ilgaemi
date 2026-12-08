@@ -635,6 +635,16 @@ class HookSettingsInstallerTest {
     }
 
     @Test
+    fun `uninstalling also removes the reviewer agent it installed`() {
+        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+        installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+
+        installer().uninstall()
+
+        assertThat(agent).doesNotExist()
+    }
+
+    @Test
     fun `an edited reviewer agent makes the gate bundle missing until it is reinstalled`() {
         installer().install()
         val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")

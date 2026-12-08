@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { paced } from './pace.ts'
 
 export async function showCaption(page: Page, text: string): Promise<void> {
   await page.evaluate((label) => {
@@ -14,4 +15,11 @@ export async function showCaption(page: Page, text: string): Promise<void> {
     }
     element.textContent = label
   }, text)
+}
+
+export async function captionAndHold(page: Page, text: string, holdMs: number): Promise<void> {
+  if (paced) {
+    await showCaption(page, text)
+    await page.waitForTimeout(holdMs)
+  }
 }

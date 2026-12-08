@@ -1,0 +1,24 @@
+{
+  "name": "phase2-tour",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T09", "title": "훅 수신", "role": "백엔드", "state": "리뷰 대기", "document": "verdict-review.md" },
+    { "id": "T10", "title": "세션과 업무 연결", "role": "백엔드", "state": "리뷰 대기", "document": "phase2-session-link-review.md" },
+    { "id": "T12", "title": "Modulith verify", "role": "백엔드", "state": "질문 있음", "document": "modulith-question.md" },
+    { "id": "T14", "title": "화면 뼈대 만들기", "role": "프런트", "state": "진행 중" },
+    { "id": "T31", "title": "검사 명령 실행기", "role": "백엔드", "state": "진행 중" }
+  ],
+  "sessions": {
+    "backend": { "id": "11111111-aaaa-4aaa-8aaa-000000000001", "dir": "backend", "branch": "ilgaemi/T31", "task": "T31" },
+    "frontend": { "id": "22222222-bbbb-4bbb-8bbb-000000000002", "dir": "frontend", "branch": "ilgaemi/T14", "task": "T14" },
+    "newcomer": { "id": "33333333-cccc-4ccc-8ccc-000000000003", "dir": "newcomer", "branch": "ilgaemi/T32", "task": "T32" }
+  },
+  "steps": [
+    { "label": "백엔드 개미 출근", "session": "backend", "fixture": "session-start", "pauseMs": 1500 },
+    { "label": "프런트 개미가 빌드를 돌림", "session": "frontend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "pnpm build" }, "pauseMs": 1800 },
+    { "label": "백엔드 개미의 테스트가 실패함", "session": "backend", "fixture": "post-tool-use-failure-bash", "pauseMs": 1800 },
+    { "label": "백엔드 개미가 파일을 고침", "session": "backend", "fixture": "post-tool-use-edit", "pauseMs": 1800 },
+    { "label": "백엔드 개미가 커밋함", "session": "backend", "fixture": "post-tool-use-git-commit", "pauseMs": 1800 },
+    { "label": "새 업무의 개미 출근", "session": "newcomer", "fixture": "session-start", "pauseMs": 1500 }
+  ]
+}

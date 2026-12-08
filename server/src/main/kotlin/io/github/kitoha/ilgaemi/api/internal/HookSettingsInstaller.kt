@@ -155,6 +155,20 @@ class HookSettingsInstaller(
         )
     }
 
+    @Synchronized
+    fun uninstall(): HookRemovalResult {
+        val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
+        val root = parseRoot(original)
+        reviewerAgent.apply(false)
+        val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
+        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
+        if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
+        if (hooks.isEmpty) root.remove("hooks")
+        val backupPath = backUp()
+        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+        return HookRemovalResult(settingsPath, backupPath, removed)
+    }
+
     private fun problemOf(change: AgentChange): String? =
         if (change == AgentChange.SKIPPED) reviewerAgent.occupiedMessage else null
 
@@ -212,18 +226,6 @@ class HookSettingsInstaller(
         emptied.asReversed().forEach(groups::remove)
         if (removed && groups.isEmpty) hooks.remove(event)
         return removed
-    }
-
-    fun uninstall(): HookRemovalResult {
-        val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
-        val root = parseRoot(original)
-        val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
-        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
-        if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
-        if (hooks.isEmpty) root.remove("hooks")
-        val backupPath = backUp()
-        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
-        return HookRemovalResult(settingsPath, backupPath, removed)
     }
 
     private fun parseRoot(original: String?): ObjectNode {
