@@ -30,7 +30,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto(await daemon.openUrl('/office'))
 
     await expect(page.getByText('01 demo')).toBeVisible()
-    await expect(page.getByRole('list', { name: '프로젝트' })).toContainText('진행률 33% · 3개 중 1개 완료')
+    await expect(page.getByRole('list', { name: '프로젝트' })).toContainText('진행률 33% · 3개 중 1개 끝')
     await expect.poll(() => page.evaluate(() => {
       const canvas = document.querySelector('canvas') as HTMLCanvasElement
       const pixel = canvas.getContext('2d')?.getImageData(5 * 48, 3 * 48, 1, 1).data

@@ -7,7 +7,7 @@ import { originState, readOrigin } from './origin'
 function renderDetail(entries: Array<string | { pathname: string; state: unknown }>) {
   const router = createMemoryRouter(
     [
-      { path: '/', element: <Link to="/projects/ilgaemi/tasks/T09" state={originState('오늘 볼 것', '/')}>열기</Link> },
+      { path: '/', element: <Link to="/projects/ilgaemi/tasks/T09" state={originState('홈', '/')}>열기</Link> },
       { path: '/projects/:projectId/board', element: <p>보드 화면</p> },
       { path: '/projects/:projectId/tasks/:taskId', element: <DetailBar projectId="ilgaemi" taskId="T09" /> },
     ],
@@ -23,7 +23,7 @@ describe('상세 화면 뒤로가기와 브레드크럼', () => {
     renderDetail(['/'])
 
     await user.click(screen.getByRole('link', { name: '열기' }))
-    const back = screen.getByRole('link', { name: '오늘 볼 것' })
+    const back = screen.getByRole('link', { name: '홈' })
     expect(back).toHaveAttribute('href', '/')
   })
 

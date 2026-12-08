@@ -93,7 +93,7 @@ describe('첫 실행 화면', () => {
     expect(screen.getByText(/를 등록했어요/)).toBeInTheDocument()
   })
 
-  it('모든 단계가 끝나면 오늘 볼 것으로 넘어간다', async () => {
+  it('모든 단계가 끝나면 홈으로 넘어간다', async () => {
     current = report({ projects: [project] })
     const { queryClient, router } = renderAt('/setup')
     await screen.findByRole('heading', { name: '일개미를 시작해요' })
@@ -104,18 +104,18 @@ describe('첫 실행 화면', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
-  it('오늘 볼 것에 들어오면 프로젝트나 훅이 없을 때 첫 실행으로 보낸다', async () => {
+  it('홈에 들어오면 프로젝트나 훅이 없을 때 첫 실행으로 보낸다', async () => {
     current = report({ projects: [project] })
     const { router } = renderAt('/')
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/setup'))
   })
 
-  it('프로젝트와 훅이 모두 있으면 오늘 볼 것을 그대로 보여 준다', async () => {
+  it('프로젝트와 훅이 모두 있으면 홈을 그대로 보여 준다', async () => {
     current = report({ projects: [project], installed: true })
     const { router } = renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: '오늘 볼 것', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '홈', level: 1 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
   })
 

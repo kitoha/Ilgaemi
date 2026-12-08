@@ -7,7 +7,8 @@ import { queryOptions, reverifyTask } from '../../api/queries'
 import { useAnswer, useApprove } from '../board/actions'
 import { pendingDeps, type TaskDetail } from '../board/columns'
 import { RejectDialog } from '../board/RejectDialog'
-import { gradeBadge, stateTone, type Tone } from '../home/inbox'
+import { taskStatus, type Tone } from '../../ui/taskStatus'
+import { gradeBadge } from '../home/inbox'
 import { readSessions } from '../sessions/grouping'
 import type { SessionSummary } from '../sessions/types'
 import { useNow } from '../sessions/useNow'
@@ -140,6 +141,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
   const summary = detail.task
   const gate = approvalGate(detail)
   const grade = gradeBadge(summary)
+  const status = taskStatus(summary.state)
   const target = { projectId: summary.projectId, taskId: summary.id }
   const asking = summary.state === '질문 있음'
   const showAnswer = asking || draft.trim() !== ''
@@ -222,7 +224,10 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
               {summary.documentError ? (
                 <Badge tone="blocked">문서 오류</Badge>
               ) : (
-                <Badge tone={stateTone(summary.state)}>{summary.state}</Badge>
+                <>
+                  <Badge tone={status.tone}>{status.name}</Badge>
+                  {status.badge === null ? null : <Badge tone={status.badge.tone}>{status.badge.label}</Badge>}
+                </>
               )}
               {gate.verifying ? <Badge tone="neutral">검증 중</Badge> : grade === null ? null : <Badge tone={grade.tone}>{grade.label}</Badge>}
               {parsed.meta === null ? null : <span className={styles.meta}>{parsed.meta}</span>}
@@ -350,7 +355,7 @@ function TaskDetailView({ projectId, taskId }: { projectId: string; taskId: stri
         <TimelinePanel entries={buildTimeline(detail)} now={now} />
       </aside>
       <p className={styles.srOnly} aria-live="polite">
-        {`${summary.id} ${summary.state}`}
+        {`${summary.id} ${status.name}`}
       </p>
       {rejecting ? <RejectDialog projectId={summary.projectId} taskId={summary.id} title={summary.title} onClose={() => setRejecting(false)} /> : null}
     </div>

@@ -45,7 +45,7 @@ describe('진행 기록', () => {
       }),
     )
 
-    expect(timeline.map((entry) => entry.title)).toEqual(['착수', '전체 검증 통과', '퇴근 · 리뷰 대기'])
+    expect(timeline.map((entry) => entry.title)).toEqual(['착수', '전체 검증 통과', '퇴근 · 판정 대기'])
     expect(timeline[1]?.text).toBe('테스트 18개')
     expect(timeline[2]?.tone).toBe('review')
   })
@@ -107,7 +107,7 @@ describe('기계 확인 줄', () => {
   it('빠른 검증이 도는 것은 등급 줄을 바꾸지 않고 검증 중으로 보지 않는다', () => {
     const detail = taskDetail({ gradeVerificationId: 'v1', verifications: [unfinished('v2', 'fast'), run('v1', 'full', 'verified', 18, 10)] })
 
-    expect(machineLine(detail)).toBe('검증됨 · 테스트 18개')
+    expect(machineLine(detail)).toBe('검사 통과 · 테스트 18개')
     expect(approvalGate(detail)).toMatchObject({ allowed: true, verifying: false })
   })
 
