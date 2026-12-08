@@ -213,6 +213,11 @@
   margin-top: var(--space-sm);
 }
 
+.start {
+  align-self: stretch;
+  margin-top: var(--space-sm);
+}
+
 .detail,
 .approve,
 .reject,
