@@ -914,6 +914,9 @@
           },
           "taskTitle" : {
             "type" : [ "string", "null" ]
+          },
+          "turn" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "elapsedMillis", "filesEditedWithoutTask", "id", "lastEventAt", "projectId", "startedAt", "state" ],

@@ -97,7 +97,14 @@ class JdbcSessionQuery(
             elapsedMillis = Duration.between(startedAt, endedAt ?: now).toMillis().coerceAtLeast(0),
             lastTool = lastToolOf(rs),
             filesEditedWithoutTask = rs.getInt("files_edited_without_task"),
+            turn = turnOf(rs.getString("state"), rs.getString("last_turn_event")),
         )
+    }
+
+    private fun turnOf(state: String, lastTurnEvent: String?): String? = when {
+        state != ACTIVE -> null
+        lastTurnEvent == null || lastTurnEvent == STOP -> WAITING
+        else -> WORKING
     }
 
     private fun lastToolOf(rs: ResultSet): ToolActivity? {
@@ -148,6 +155,10 @@ class JdbcSessionQuery(
         const val PATTERN = 4
         const val URL = 5
         const val DESCRIPTION = 6
+        const val ACTIVE = "active"
+        const val STOP = "Stop"
+        const val WORKING = "working"
+        const val WAITING = "waiting"
 
         const val RECENT_SESSIONS = """
             select s.id, s.project_id, s.state, s.task_id, t.title as task_title, s.role, s.branch,
@@ -165,7 +176,14 @@ class JdbcSessionQuery(
                      where edit.session_id = s.id
                        and edit.event = 'PostToolUse'
                        and json_extract(edit.payload, '${'$'}.tool_name') in ('Edit', 'MultiEdit', 'Write', 'NotebookEdit')
-                   ) else 0 end as files_edited_without_task
+                   ) else 0 end as files_edited_without_task,
+                   (
+                     select turn.event from events turn
+                     where turn.session_id = s.id
+                       and turn.event in ('UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop')
+                     order by turn.seq desc
+                     limit 1
+                   ) as last_turn_event
             from sessions s
             join projects p on p.id = s.project_id
             left join tasks t on t.project_id = s.project_id and t.id = s.task_id

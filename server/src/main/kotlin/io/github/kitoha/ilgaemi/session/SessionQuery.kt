@@ -41,6 +41,7 @@ data class SessionSummary(
     val elapsedMillis: Long,
     val lastTool: ToolActivity?,
     val filesEditedWithoutTask: Int,
+    val turn: String?,
 )
 
 data class ToolActivity(

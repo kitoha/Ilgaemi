@@ -23,6 +23,7 @@ export function sessionAt(now: Date, overrides: Partial<SessionSummary> = {}): S
     elapsedMillis: 64 * 60_000,
     lastTool: { tool: 'Edit', target: 'server/ProcessRunner.kt', at: latestActivityAt },
     filesEditedWithoutTask: 0,
+    turn: 'working',
     ...overrides,
   }
 }

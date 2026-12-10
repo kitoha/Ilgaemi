@@ -885,6 +885,7 @@ export interface components {
             state: string;
             taskId?: string | null;
             taskTitle?: string | null;
+            turn?: string | null;
         };
         SetupReport: {
             config: components["schemas"]["Config"];
