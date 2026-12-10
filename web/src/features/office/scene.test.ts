@@ -57,6 +57,18 @@ describe('세션 배치', () => {
     expect(placements).toEqual([])
   })
 
+  it('업무에 연결되지 않은 세션은 출근한 개미가 아니라서 그리지 않는다', () => {
+    const placements = placeSessions(
+      [session({ id: 'director', taskId: null, taskTitle: null, role: null }), session({ id: 'ant', taskId: 'T09' })],
+      [],
+      projects,
+      officeLayout,
+      now,
+    )
+
+    expect(placements.map((placement) => placement.id)).toEqual(['ant'])
+  })
+
   it('자리보다 세션이 많으면 남는 세션은 그리지 않는다', () => {
     const many = Array.from({ length: 12 }, (_, index) => session({ id: `s${String(index).padStart(2, '0')}` }))
 
@@ -81,14 +93,12 @@ describe('세션 배치', () => {
       session({ id: 'q', taskId: 'T09' }),
       session({ id: 'r', taskId: 'T11' }),
       session({ id: 'w', taskId: 'T12' }),
-      session({ id: 'n', taskId: null }),
     ]
     const inbox = [inboxTask({ id: 'T09', state: '질문 있음' }), inboxTask({ id: 'T11', state: '리뷰 대기' }), inboxTask({ id: 'T12', state: '막힘' })]
 
     const placements = placeSessions(sessions, inbox, projects, officeLayout, now)
 
     expect(placements.map((placement) => [placement.id, placement.attention])).toEqual([
-      ['n', false],
       ['q', true],
       ['r', true],
       ['w', false],

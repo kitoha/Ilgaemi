@@ -182,6 +182,16 @@ class ActivityApiTest {
     }
 
     @Test
+    fun `sessions not linked to a task stay out of the project feed`() {
+        replay("post-tool-use-edit")
+        replay("post-tool-use-bash", session = "director-session", task = null)
+
+        val lines = projectActivities()
+
+        assertThat(lines.map { it.text("taskId") }).containsExactly("T10")
+    }
+
+    @Test
     fun `a task lists only its own activity`() {
         replay("post-tool-use-edit")
         replay("post-tool-use-bash", session = "other-session", task = "T11")
@@ -221,19 +231,16 @@ class ActivityApiTest {
         }
     }
 
-    private fun replay(fixture: String, session: String = "session-10", task: String = "T10") {
+    private fun replay(fixture: String, session: String = "session-10", task: String? = "T10") {
         val raw = TaskFixtures.resource("hooks/$fixture.json").replace(FIXTURE_CWD, root.toString())
         val body = objectMapper.readTree(raw) as ObjectNode
         body.put("session_id", session)
         if (body.has("tool_use_id")) body.put("tool_use_id", "toolu-${toolUses.incrementAndGet()}")
-        val response = httpClient.send(
-            HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/hooks/${body["hook_event_name"].stringValue()}"))
-                .header("Authorization", "Bearer ${hookToken()}")
-                .header("X-Ilgaemi-Task", task)
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
-                .build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:$port/hooks/${body["hook_event_name"].stringValue()}"))
+            .header("Authorization", "Bearer ${hookToken()}")
+            .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+        if (task != null) request.header("X-Ilgaemi-Task", task)
+        val response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString())
         assertThat(response.statusCode()).isEqualTo(200)
         Thread.sleep(2)
     }

@@ -151,6 +151,9 @@ export function placeSessions(
   const used = new Map<string, number>()
   const placements: Placement[] = []
   for (const session of ordered) {
+    if (session.taskId === null) {
+      continue
+    }
     const working = session.state === 'active'
     if (!working && !isToday(session.endedAt, now)) {
       continue

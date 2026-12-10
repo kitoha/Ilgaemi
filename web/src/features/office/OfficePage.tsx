@@ -98,7 +98,7 @@ export function OfficePage() {
             key={project.id}
             project={project}
             index={index}
-            working={sessions.filter((session) => session.projectId === project.id && session.state === 'active').length}
+            working={sessions.filter((session) => session.projectId === project.id && session.state === 'active' && session.taskId !== null).length}
             paused={pausedProjects.has(project.id)}
             onTogglePause={() => togglePause(project.id)}
           />
