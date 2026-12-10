@@ -99,7 +99,7 @@ class SessionBriefingTest {
         assertThat(recorded.map { it.first }).containsExactly("SessionStart", "BriefingDelivered")
         val delivered = objectMapper.readTree(recorded.last().second)
         assertThat(delivered["source"].stringValue()).isEqualTo("resume")
-        assertThat(delivered["sections"].values().map { it.stringValue() }).containsExactly("개요", "맡은 업무", "연결된 결정", "최근 회의록")
+        assertThat(delivered["sections"].values().map { it.stringValue() }).containsExactly("개요", "맡은 업무", "근무 절차", "연결된 결정", "최근 회의록")
     }
 
     @Test
