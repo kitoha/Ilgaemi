@@ -45,15 +45,15 @@ test.afterEach(async ({}, testInfo) => {
   }
 })
 
-test('분류 칩을 고른 고쳐 오기가 서버에서 받아들여져 업무가 할 일 칸으로 돌아간다', async ({ page }) => {
+test('분류 칩을 고른 반려가 서버에서 받아들여져 업무가 할 일 칸으로 돌아간다', async ({ page }) => {
   await page.goto(await daemon.openUrl('/projects/demo/board'))
 
   const review = page.getByRole('region', { name: /^판정 대기/ })
-  await review.getByRole('button', { name: '고쳐 오기' }).click()
+  await review.getByRole('button', { name: '반려' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: '테스트 부족' }).click()
   await dialog.getByRole('textbox', { name: '메모' }).fill('실패 경로 테스트가 없어요')
-  await dialog.getByRole('button', { name: '고쳐 오기', exact: true }).click()
+  await dialog.getByRole('button', { name: '반려', exact: true }).click()
 
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)

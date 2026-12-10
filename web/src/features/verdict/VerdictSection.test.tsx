@@ -79,7 +79,7 @@ describe('판정 카드', () => {
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent('검사한 뒤 파일이 바뀌었어요.')
     expect(screen.getByRole('button', { name: '다시 검사' })).toBeEnabled()
-    for (const name of ['방향 고치기', '고쳐 오기', '다음 일']) {
+    for (const name of ['방향 고치기', '반려', '다음 일']) {
       expect(screen.getByRole('button', { name })).toBeEnabled()
     }
   })

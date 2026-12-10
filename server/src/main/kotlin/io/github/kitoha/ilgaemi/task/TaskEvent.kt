@@ -74,7 +74,7 @@ enum class Actor(val code: String) {
 }
 
 enum class RejectVerdict(val label: String) {
-    REVISE("고쳐 오기"),
+    REVISE("반려"),
     REDIRECT("방향 고치기"),
 }
 
