@@ -122,6 +122,35 @@ class SessionListTest {
     }
 
     @Test
+    fun `the turn tells whether the session is working or waiting for the next prompt`() {
+        hook("SessionStart", "s-1", mapOf("source" to "startup"))
+        assertThat(onlySession().text("turn")).isEqualTo("waiting")
+
+        hook("UserPromptSubmit", "s-1", mapOf("prompt" to "시작해 줘"))
+        assertThat(onlySession().text("turn")).isEqualTo("working")
+
+        toolHook("PreToolUse", "s-1", "Bash", mapOf("command" to "ls"))
+        toolHook("PostToolUse", "s-1", "Bash", mapOf("command" to "ls"))
+        hook("SubagentStop", "s-1", mapOf("agent_type" to "ilgaemi-reviewer"))
+        assertThat(onlySession().text("turn")).isEqualTo("working")
+
+        hook("Stop", "s-1", mapOf("stop_hook_active" to false))
+        assertThat(onlySession().text("turn")).isEqualTo("waiting")
+
+        toolHook("PostToolUseFailure", "s-1", "Bash", mapOf("command" to "false"))
+        assertThat(onlySession().text("turn")).isEqualTo("working")
+    }
+
+    @Test
+    fun `an ended session has no turn`() {
+        hook("SessionStart", "s-1", mapOf("source" to "startup"))
+        hook("UserPromptSubmit", "s-1", mapOf("prompt" to "시작해 줘"))
+        hook("SessionEnd", "s-1", mapOf("reason" to "exit"))
+
+        assertThat(onlySession().get("turn").isNull).isTrue()
+    }
+
+    @Test
     fun `files edited without a task link are counted once each`() {
         hook("SessionStart", "unlinked", mapOf("source" to "startup"))
         listOf(

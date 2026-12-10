@@ -4,6 +4,8 @@ export interface ToolActivity {
   at: string
 }
 
+export type SessionTurn = 'working' | 'waiting'
+
 export interface SessionSummary {
   id: string
   projectId: string
@@ -18,6 +20,7 @@ export interface SessionSummary {
   elapsedMillis: number
   lastTool: ToolActivity | null
   filesEditedWithoutTask: number
+  turn: SessionTurn | null
 }
 
 export interface SessionList {
