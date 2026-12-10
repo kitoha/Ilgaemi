@@ -5,6 +5,32 @@ unset CDPATH
 home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
 host="127.0.0.1"
 
+real_command_directory() {
+  local source="${BASH_SOURCE[0]}" directory
+  while [ -L "$source" ]; do
+    directory="$(cd -P "$(dirname "$source")" && pwd)" || return 1
+    source="$(readlink "$source")"
+    case "$source" in
+      /*) ;;
+      *) source="$directory/$source" ;;
+    esac
+  done
+  cd -P "$(dirname "$source")" && pwd
+}
+
+command_directory="$(real_command_directory 2>/dev/null)" || command_directory=""
+
+path_with_command_directory() {
+  if [ -z "$command_directory" ]; then
+    printf '%s' "$PATH"
+    return 0
+  fi
+  case ":$PATH:" in
+    *":$command_directory:"*) printf '%s' "$PATH" ;;
+    *) printf '%s:%s' "$command_directory" "$PATH" ;;
+  esac
+}
+
 usage() {
   cat <<'USAGE'
 사용법: ilgaemi <명령> [인자]
@@ -543,7 +569,7 @@ $git_error$(ceiling_hint)"
   else
     echo "경고: git 저장소가 아니라서 업무 worktree 없이 지금 폴더에서 시작해요." >&2
   fi
-  ILGAEMI_TASK="$task" exec claude "$@"
+  PATH="$(path_with_command_directory)" ILGAEMI_TASK="$task" exec claude "$@"
 }
 
 open_screen() {

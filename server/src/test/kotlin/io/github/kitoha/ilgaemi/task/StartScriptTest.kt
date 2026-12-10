@@ -296,6 +296,38 @@ class StartScriptTest {
     }
 
     @Test
+    fun `claude can run the ilgaemi command that started it`() {
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudePath().first()).isEqualTo(script.parent.toRealPath().toString())
+    }
+
+    @Test
+    fun `a link to the command puts the real command folder on the path`() {
+        val links = Files.createDirectory(scratch.resolve("links"))
+        val link = Files.createSymbolicLink(links.resolve("ilgaemi"), script)
+
+        val result = execute(root, listOf("bash", link.toString(), "start", "T20"))
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudePath().first()).isEqualTo(script.parent.toRealPath().toString())
+        assertThat(claudePath()).doesNotContain(links.toString())
+    }
+
+    @Test
+    fun `a command folder already on the path is not added again`() {
+        val own = script.parent.toRealPath().toString()
+        extraEnvironment["PATH"] = "$bin:$own:${System.getenv("PATH")}"
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudePath().first()).isEqualTo(bin.toString())
+        assertThat(claudePath().count { it == own }).isEqualTo(1)
+    }
+
+    @Test
     fun `repository variables are not handed to claude`() {
         extraEnvironment["GIT_DIR"] = root.resolve(".git").toString()
         extraEnvironment["GIT_WORK_TREE"] = root.toString()
@@ -474,6 +506,8 @@ class StartScriptTest {
     private fun branchOf(folder: Path): String = git(folder, "branch", "--show-current")
 
     private fun claudeFolder(): String = Files.readAllLines(record).first()
+
+    private fun claudePath(): List<String> = Files.readString(scratch.resolve("claude-record.path")).trim().split(":")
 
     private fun execute(folder: Path, command: List<String>): Result {
         val output = Files.createTempFile(scratch, "output", ".txt")
