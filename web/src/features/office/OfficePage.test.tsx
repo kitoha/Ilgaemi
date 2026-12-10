@@ -82,6 +82,16 @@ describe('라이브 오피스 화면', () => {
     expect(await screen.findByText('1마리 일하는 중')).toBeInTheDocument()
   })
 
+  it('말풍선 앞의 점이 일하는 중과 내 차례를 구분한다', async () => {
+    const waiting = session({ id: 's2', taskId: 'T10', taskTitle: '업무 상세', startedAt: new Date(Date.now() - 30 * 60_000).toISOString(), turn: 'waiting' })
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working, waiting])
+
+    const bubbles = within(await screen.findByRole('list', { name: '개미 상태' }))
+    expect(await bubbles.findByRole('img', { name: '일하는 중' })).toBeInTheDocument()
+    expect(bubbles.getByRole('img', { name: '내 차례' })).toBeInTheDocument()
+    expect(bubbles.getByText('내 차례 · 입력을 기다려요')).toBeInTheDocument()
+  })
+
   it('.md 문서를 고치는 세션의 말풍선에 문서 아이콘과 기록 중을 보인다', async () => {
     const recording = { ...working, lastTool: { tool: 'Write', target: '/repo/vault/T63.md', at: new Date().toISOString() } }
     renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [recording])

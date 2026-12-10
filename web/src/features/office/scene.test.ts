@@ -106,6 +106,60 @@ describe('세션 배치', () => {
   })
 })
 
+describe('상태 넷', () => {
+  const quietFor = (minutes: number) => {
+    const at = new Date(now.getTime() - minutes * 60_000).toISOString()
+    return { lastEventAt: at, lastTool: { tool: 'Edit', target: 'server/App.kt', at } }
+  }
+  const placeOne = (overrides: Partial<SessionSummary>, inbox: InboxTask[] = []) =>
+    placeSessions([session({ taskId: 'T09', ...overrides })], inbox, projects, officeLayout, now)[0]
+
+  it('턴이 일하는 중이면 일하는 중이고 말풍선에 마지막 도구를 보인다', () => {
+    const placement = placeOne({ turn: 'working' })
+
+    expect(placement?.status).toBe('working')
+    expect(placement?.toolLine).toBe('Edit · ProcessRunner.kt')
+  })
+
+  it('턴이 끝났으면 내 차례이고 입력을 기다린다고 보인다', () => {
+    const placement = placeOne({ turn: 'waiting', lastTool: { tool: 'Edit', target: 'vault/T09.md', at: localTime(2, 9, 59) } })
+
+    expect(placement?.status).toBe('your-turn')
+    expect(placement?.toolLine).toBe('내 차례 · 입력을 기다려요')
+    expect(placement?.recording).toBe(false)
+  })
+
+  it('일하는 중인데 10분 넘게 소식이 없으면 오래 멈춤이다', () => {
+    expect(placeOne({ turn: 'working', ...quietFor(10) })?.status).toBe('working')
+
+    const stalled = placeOne({ turn: 'working', ...quietFor(11) })
+
+    expect(stalled?.status).toBe('stalled')
+    expect(stalled?.toolLine).toBe('10분째 소식이 없어요')
+  })
+
+  it('내 차례는 오래 지나도 오래 멈춤이 되지 않는다', () => {
+    expect(placeOne({ turn: 'waiting', ...quietFor(60) })?.status).toBe('your-turn')
+  })
+
+  it('업무가 디렉터를 기다리면 턴과 관계없이 디렉터 기다림이 먼저다', () => {
+    const inbox = [inboxTask({ id: 'T09', state: '질문 있음' })]
+
+    const placement = placeOne({ turn: 'working', ...quietFor(30) }, inbox)
+
+    expect(placement?.status).toBe('director')
+    expect(placement?.attention).toBe(true)
+    expect(placement?.toolLine).toBe('디렉터를 기다려요')
+  })
+
+  it('퇴근한 세션은 상태가 없고 퇴근했다고 보인다', () => {
+    const placement = placeOne({ state: 'ended', endedAt: localTime(2, 9, 30), turn: null })
+
+    expect(placement?.status).toBeNull()
+    expect(placement?.toolLine).toBe('퇴근했어요')
+  })
+})
+
 describe('캐릭터', () => {
   it('방 안 캐릭터는 저장된 역할 대응을 따르고 프로젝트가 다르면 따로 찾는다', () => {
     const stored: RoleCharacter[] = [

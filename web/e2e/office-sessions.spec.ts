@@ -84,12 +84,14 @@ test('세션이 새로고침 없이 책상에 나타나 말풍선을 띄우고, 
   await send(page, 2)
   await expect(bubbles).toContainText('Bash · ./gradlew test --offline')
   await send(page, 3)
-  await expect(bubbles).toContainText('Bash · pnpm build')
 
   const frontend = bubbles.getByRole('listitem').filter({ hasText: '프런트 개미' })
+  await expect(frontend).toContainText('디렉터를 기다려요')
   await expect(frontend.getByRole('img', { name: '디렉터를 기다려요' })).toBeVisible()
+  await expect(frontend.getByRole('img', { name: '디렉터 기다림' })).toBeVisible()
   const backend = bubbles.getByRole('listitem').filter({ hasText: '백엔드 개미' })
   await expect(backend.getByRole('img', { name: '디렉터를 기다려요' })).toHaveCount(0)
+  await expect(backend.getByRole('img', { name: '일하는 중' })).toBeVisible()
 
   await expect.poll(() => page.evaluate(() => document.querySelectorAll('[data-working="true"]').length)).toBe(2)
   const stage = await page.locator('canvas').boundingBox()

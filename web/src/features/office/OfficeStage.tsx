@@ -4,7 +4,7 @@ import { officeLayout, type Room } from './layout'
 import { renderOffice } from './render'
 import { advanceActors } from './ambient'
 import { stackBubbles } from './bubbles'
-import { isMoving, reconcileActors, type Actor, type Placement } from './scene'
+import { isMoving, reconcileActors, type Actor, type OfficeStatus, type Placement } from './scene'
 import styles from './OfficePage.module.css'
 
 const MAX_FRAME_SECONDS = 0.25
@@ -33,6 +33,13 @@ function DocumentIcon() {
 
 function frozenIds(actors: readonly Actor[], frozenProjects: ReadonlySet<string>): Set<string> {
   return new Set(actors.filter((actor) => frozenProjects.has(actor.projectId)).map((actor) => actor.id))
+}
+
+const statusNames: Record<OfficeStatus, string> = {
+  working: '일하는 중',
+  'your-turn': '내 차례',
+  director: '디렉터 기다림',
+  stalled: '오래 멈춤',
 }
 
 export function OfficeStage({ assets, placements, frozenProjects, reducedMotion, ready, roomTitle, random = Math.random, clock = () => Date.now() }: OfficeStageProps) {
@@ -191,6 +198,7 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
             className={styles.bubble}
             data-attention={actor.attention}
             data-working={actor.working}
+            data-status={actor.status ?? 'off'}
           >
             {actor.attention ? (
               <span className={styles.attention} role="img" aria-label="디렉터를 기다려요">
@@ -198,6 +206,7 @@ export function OfficeStage({ assets, placements, frozenProjects, reducedMotion,
               </span>
             ) : null}
             <span className={styles.bubbleTool}>
+              {actor.status === null ? null : <span className={styles.statusDot} data-status={actor.status} role="img" aria-label={statusNames[actor.status]} />}
               {actor.recording ? <DocumentIcon /> : null}
               {actor.toolLine}
             </span>

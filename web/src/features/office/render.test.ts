@@ -8,10 +8,10 @@ import type { Actor } from './scene'
 const atlas = JSON.parse(readFileSync(join(process.cwd(), 'public', 'office', 'office-atlas.json'), 'utf8')) as Atlas
 
 function recordingTarget() {
-  const draws: { sx: number; sy: number; dx: number; dy: number; w: number }[] = []
+  const draws: { sx: number; sy: number; dx: number; dy: number; w: number; alpha: number }[] = []
   const target: DrawTarget = {
     drawImage: ((_image: unknown, sx: number, sy: number, w: number, _h: number, dx: number, dy: number) => {
-      draws.push({ sx, sy, dx, dy, w })
+      draws.push({ sx, sy, dx, dy, w, alpha: target.globalAlpha })
     }) as DrawTarget['drawImage'],
     fillRect: vi.fn(),
     save: vi.fn(),
@@ -20,6 +20,7 @@ function recordingTarget() {
     scale: vi.fn(),
     fillStyle: '',
     imageSmoothingEnabled: true,
+    globalAlpha: 1,
   }
   return { target, draws }
 }
@@ -138,6 +139,25 @@ describe('오피스 그리기', () => {
     expect(topOf({ ...base, breath: 0 }) - topOf({ ...base, breath: 1 })).toBe(1)
     const walking = { ...base, path: [{ x: 700, y: 600 }] }
     expect(topOf({ ...walking, breath: 1 })).toBe(topOf({ ...walking, breath: 0 }))
+  })
+
+  it('일하는 중인 캐릭터만 작업 그림이고 오래 멈춘 캐릭터는 흐리게 그린다', () => {
+    const base = { id: 'a', projectId: 'p', role: null, character: 'cat', roomId: 'lounge', x: 600, y: 600, facing: 'down', path: [], working: true, attention: false, toolLine: '', taskLine: '', clock: 0, gaze: null, away: false, breath: 0 } as unknown as Actor
+    function lastDraw(actor: Actor) {
+      const { target, draws } = recordingTarget()
+      renderOffice(target, {} as CanvasImageSource, atlas, { ...officeLayout, rooms: [] }, [actor])
+      return { draw: draws.at(-1), alpha: target.globalAlpha }
+    }
+    const work = atlas.frames.cat_work
+    const idle = atlas.frames.cat_idle
+
+    expect(lastDraw({ ...base, status: 'working' }).draw?.sx).toBe(work?.x)
+    expect(lastDraw({ ...base, status: 'your-turn' }).draw?.sx).toBe(idle?.x)
+    const stalled = lastDraw({ ...base, status: 'stalled' })
+    expect(stalled.draw?.sx).toBe(idle?.x)
+    expect(stalled.draw?.alpha).toBe(0.5)
+    expect(stalled.alpha).toBe(1)
+    expect(lastDraw({ ...base, status: 'working' }).draw?.alpha).toBe(1)
   })
 
   it('없는 에셋 이름이 있으면 어떤 이름인지 알려 준다', () => {
