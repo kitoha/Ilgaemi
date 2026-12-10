@@ -72,6 +72,16 @@ describe('라이브 오피스 화면', () => {
     expect(await screen.findByText('1마리 일하는 중')).toBeInTheDocument()
   })
 
+  it('업무에 연결되지 않은 세션은 말풍선도 일하는 수도 없다', async () => {
+    const director = session({ id: 'director', taskId: null, taskTitle: null, role: null, lastTool: { tool: 'Bash', target: 'ls', at: new Date().toISOString() } })
+    renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [working, director])
+
+    const bubbles = within(await screen.findByRole('list', { name: '개미 상태' }))
+    expect(await bubbles.findByText('Read · README.md')).toBeInTheDocument()
+    expect(bubbles.queryByText('Bash · ls')).not.toBeInTheDocument()
+    expect(await screen.findByText('1마리 일하는 중')).toBeInTheDocument()
+  })
+
   it('.md 문서를 고치는 세션의 말풍선에 문서 아이콘과 기록 중을 보인다', async () => {
     const recording = { ...working, lastTool: { tool: 'Write', target: '/repo/vault/T63.md', at: new Date().toISOString() } }
     renderPage([{ id: 'ilgaemi', total: 10, counts: {} }], [recording])

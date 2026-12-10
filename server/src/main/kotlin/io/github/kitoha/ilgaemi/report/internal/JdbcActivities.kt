@@ -57,7 +57,7 @@ class JdbcActivities(
         )
 
     private fun toolEntries(projectId: String, taskId: String?, limit: Int): List<ActivityEntry> {
-        val taskFilter = if (taskId == null) "" else "and s.task_id = :taskId"
+        val taskFilter = if (taskId == null) "and s.task_id is not null" else "and s.task_id = :taskId"
         return reader.sql(TOOL_EVENTS.replace(TASK_FILTER, taskFilter))
             .param("projectId", projectId)
             .param("limit", limit)
