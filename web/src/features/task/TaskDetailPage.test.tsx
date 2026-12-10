@@ -145,7 +145,7 @@ describe('업무 상세', () => {
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent('검증한 뒤 파일이 바뀌었어요')
-    expect(screen.getByRole('button', { name: '고쳐 오기' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '반려' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '방향 고치기' })).toBeEnabled()
   })
 
@@ -171,7 +171,7 @@ describe('업무 상세', () => {
 
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '고쳐 오기' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '반려' })).not.toBeInTheDocument()
     expect(screen.queryByText('자세한 근거')).not.toBeInTheDocument()
   })
 
@@ -191,7 +191,7 @@ describe('업무 상세', () => {
   })
 
   it.each([
-    ['고쳐 오기', '/reject', '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', '고쳐 오라고 돌려보냈어요'],
+    ['반려', '/reject', '메모는 업무 문서에 남고 다음 개미가 먼저 읽어요.', '반려했어요'],
     ['방향 고치기', '/redirect', '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', '방향을 고치고 돌려보냈어요'],
   ])('%s는 메모가 있어야 보낼 수 있고 분류 칩과 메모를 함께 보낸다', async (verdict, path, hint, done) => {
     const user = userEvent.setup()

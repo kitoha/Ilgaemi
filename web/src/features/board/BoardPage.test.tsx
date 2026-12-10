@@ -86,7 +86,7 @@ describe('업무 보드', () => {
     expect(await column('하는 중')).toHaveTextContent('서브모듈 경로에서 실패해요.')
   })
 
-  it('검증됨이고 트리가 같은 카드에만 승인·고쳐 오기가 있고 나머지는 자세히 보기다', async () => {
+  it('검증됨이고 트리가 같은 카드에만 승인·반려가 있고 나머지는 자세히 보기다', async () => {
     serve([verifiedReview, insufficientReview])
     renderBoard()
 
@@ -115,14 +115,14 @@ describe('업무 보드', () => {
     await waitFor(() => expect(calls.approve).toBe(1))
   })
 
-  it('고쳐 오기는 메모를 적어야 보낼 수 있고 사유 칩을 함께 보낸다', async () => {
+  it('반려는 메모를 적어야 보낼 수 있고 사유 칩을 함께 보낸다', async () => {
     const calls = serve([verifiedReview])
     const user = userEvent.setup()
     renderBoard()
 
-    await user.click(await screen.findByRole('button', { name: '고쳐 오기' }))
+    await user.click(await screen.findByRole('button', { name: '반려' }))
     const dialog = screen.getByRole('dialog')
-    const submit = within(dialog).getByRole('button', { name: '고쳐 오기' })
+    const submit = within(dialog).getByRole('button', { name: '반려' })
     expect(submit).toBeDisabled()
 
     await user.click(within(dialog).getByRole('button', { name: '테스트 부족' }))

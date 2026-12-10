@@ -195,7 +195,7 @@ class TaskApiTest {
         assertThat(rejected.statusCode()).isEqualTo(200)
         assertThat(json(rejected)["task"]["state"].stringValue()).isEqualTo("할 일")
         assertThat(json(rejected)["task"]["summary"].stringValue()).isEqualTo("테스트가 없어요")
-        assertThat(Files.readString(docOf(alphaVault, "T20"))).endsWith("## 판정\n- ${LocalDate.now()} 고쳐 오기: 테스트가 없어요\n  분류: 테스트 부족\n")
+        assertThat(Files.readString(docOf(alphaVault, "T20"))).endsWith("## 판정\n- ${LocalDate.now()} 반려: 테스트가 없어요\n  분류: 테스트 부족\n")
     }
 
     @Test
@@ -486,7 +486,7 @@ class TaskApiTest {
         postJson("/api/tasks/T21/reject", """{"reason":"# 다시\n\\## 그대로"}""")
 
         assertThat(Files.readString(docOf(alphaVault, "T20"))).endsWith("## 답변\n\\## 해결\n- 확인: 통과\n")
-        assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 판정\n- ${LocalDate.now()} 고쳐 오기: # 다시\n  \\\\## 그대로\n")
+        assertThat(Files.readString(docOf(alphaVault, "T21"))).endsWith("## 판정\n- ${LocalDate.now()} 반려: # 다시\n  \\\\## 그대로\n")
     }
 
     @Test

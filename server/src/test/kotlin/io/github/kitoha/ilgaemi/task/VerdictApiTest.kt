@@ -167,13 +167,13 @@ class VerdictApiTest {
         val document = Files.readString(taskDocument())
         assertThat(document).endsWith(
             "## 판정\n" +
-                "- $today 고쳐 오기: 재시도 테스트가 없어요\n" +
+                "- $today 반려: 재시도 테스트가 없어요\n" +
                 "  분류: 테스트 부족\n" +
-                "- $today 고쳐 오기: 재시도 간격을\n" +
+                "- $today 반려: 재시도 간격을\n" +
                 "  설정으로 빼 주세요\n",
         )
         val briefing = briefings.compose("alpha", TaskId.of("T20"), "startup")!!.text
-        assertThat(briefing.indexOf("$today 고쳐 오기: 재시도 간격을")).isLessThan(briefing.indexOf("## 문제"))
+        assertThat(briefing.indexOf("$today 반려: 재시도 간격을")).isLessThan(briefing.indexOf("## 문제"))
         assertThat(Files.exists(vault.resolve(OVERVIEW))).isFalse()
     }
 
@@ -185,7 +185,7 @@ class VerdictApiTest {
         Files.writeString(taskDocument(), Files.readString(taskDocument()) + "\n## 해결\n- 재시도를 넣었어요\n")
 
         val document = Files.readString(taskDocument())
-        assertThat(document).contains("- $today 고쳐 오기: 로그를 보면\n  ```\n  retry 0\n  ## 재시도 없음\n  ```\n")
+        assertThat(document).contains("- $today 반려: 로그를 보면\n  ```\n  retry 0\n  ## 재시도 없음\n  ```\n")
         val briefing = briefings.compose("alpha", TaskId.of("T20"), "startup")!!.text
         assertThat(briefing.indexOf("retry 0")).isLessThan(briefing.indexOf("## 문제"))
         assertThat(briefing.indexOf("재시도를 넣었어요")).isGreaterThan(briefing.indexOf("## 문제"))
@@ -197,7 +197,7 @@ class VerdictApiTest {
 
         postJson("/api/tasks/T20/reject", """{"reason":"```\n## 로그\n```"}""")
 
-        assertThat(Files.readString(taskDocument())).endsWith("## 판정\n- $today 고쳐 오기:\n  ```\n  ## 로그\n  ```\n")
+        assertThat(Files.readString(taskDocument())).endsWith("## 판정\n- $today 반려:\n  ```\n  ## 로그\n  ```\n")
     }
 
     @Test

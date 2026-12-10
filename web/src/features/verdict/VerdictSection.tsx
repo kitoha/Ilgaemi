@@ -32,7 +32,7 @@ type Dialog = SendBack | 'next' | null
 const redirectWording = { heading: '방향 고치기', field: '메모', hint: '메모가 방향 문서에도 붙어서 앞으로 모든 개미가 읽어요.', submit: '방향 고치기' }
 
 const sentBackMessages: Record<SendBack, string> = {
-  reject: '고쳐 오라고 돌려보냈어요',
+  reject: '반려했어요',
   redirect: '방향을 고치고 돌려보냈어요',
 }
 
@@ -123,7 +123,7 @@ export function VerdictSection({ projectId, taskId, reviewing, verifying, skip, 
               방향 고치기
             </button>
             <button type="button" className={styles.rework} disabled={approve.isPending} onClick={() => setDialog('reject')}>
-              고쳐 오기
+              반려
             </button>
             <button type="button" className={styles.secondary} disabled={approve.isPending} onClick={() => setDialog('next')}>
               다음 일

@@ -39,7 +39,7 @@ test.afterEach(async ({}, testInfo) => {
   }
 })
 
-test('홈의 판정 대기에서 판정 카드로 들어가 고쳐 오기를 보내면 메모가 업무 문서에 남는다', async ({ page }) => {
+test('홈의 판정 대기에서 판정 카드로 들어가 반려를 보내면 메모가 업무 문서에 남는다', async ({ page }) => {
   await page.goto(await daemon.openUrl('/'))
   await page.getByRole('link', { name: 'T09 훅 수신 판정하기' }).click()
 
@@ -56,21 +56,21 @@ test('홈의 판정 대기에서 판정 카드로 들어가 고쳐 오기를 보
     await page.screenshot({ path: join(screenshotsDirectory, `verdict-card-${colorScheme}.png`), animations: 'disabled' })
   }
 
-  await page.getByRole('button', { name: '고쳐 오기' }).click()
-  const dialog = page.getByRole('dialog', { name: 'T09 고쳐 오기' })
+  await page.getByRole('button', { name: '반려' }).click()
+  const dialog = page.getByRole('dialog', { name: 'T09 반려' })
   await dialog.getByRole('textbox', { name: '메모' }).fill('실패 경로 테스트를 더해 주세요')
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.screenshot({ path: join(screenshotsDirectory, `verdict-rework-${colorScheme}.png`), animations: 'disabled' })
   }
-  await dialog.getByRole('button', { name: '고쳐 오기' }).click()
+  await dialog.getByRole('button', { name: '반려' }).click()
 
-  await expect(page.getByText('고쳐 오라고 돌려보냈어요')).toBeVisible()
+  await expect(page.getByText('반려했어요')).toBeVisible()
   await expect(page.getByRole('link', { name: '다음 판정 T10' })).toBeVisible()
   const saved = documentText('T09')
   expect(saved).toContain('state: 할 일')
   expect(saved).toContain('## 판정')
-  expect(saved).toMatch(/- \d{4}-\d{2}-\d{2} 고쳐 오기: 실패 경로 테스트를 더해 주세요/)
+  expect(saved).toMatch(/- \d{4}-\d{2}-\d{2} 반려: 실패 경로 테스트를 더해 주세요/)
 
   await page.getByRole('link', { name: '다음 판정 T10' }).click()
   await expect(page.getByRole('button', { name: '승인', exact: true })).toBeDisabled()
