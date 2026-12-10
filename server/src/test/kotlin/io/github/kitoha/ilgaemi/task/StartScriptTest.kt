@@ -318,7 +318,7 @@ class StartScriptTest {
     @Test
     fun `a command folder already on the path is not added again`() {
         val own = script.parent.toRealPath().toString()
-        extraEnvironment["PATH"] = "$bin:$own:${System.getenv("PATH")}"
+        extraEnvironment["PATH"] = "$bin:$own:$inheritedPath"
 
         val result = start(root)
 
@@ -507,6 +507,17 @@ class StartScriptTest {
 
     private fun claudeFolder(): String = Files.readAllLines(record).first()
 
+    private val inheritedPath: String
+        get() {
+            val own = script.parent.toRealPath().toString()
+            return System.getenv("PATH").orEmpty().split(":")
+                .filterNot { entry -> entry == own || realPathOf(entry) == own }
+                .joinToString(":")
+        }
+
+    private fun realPathOf(entry: String): String? =
+        runCatching { Path.of(entry).toRealPath().toString() }.getOrNull()
+
     private fun claudePath(): List<String> = Files.readString(scratch.resolve("claude-record.path")).trim().split(":")
 
     private fun execute(folder: Path, command: List<String>): Result {
@@ -530,7 +541,7 @@ class StartScriptTest {
         GitEnvironment.repositoryLocalVariables.forEach(environment::remove)
         environment.remove("ILGAEMI_TASK")
         environment["ILGAEMI_HOME"] = scratch.resolve("ilgaemi-home").toString()
-        environment["PATH"] = "$bin:${System.getenv("PATH")}"
+        environment["PATH"] = "$bin:$inheritedPath"
         environment["FAKE_CLAUDE_RECORD"] = record.toString()
         environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
         environment["GIT_CONFIG_NOSYSTEM"] = "1"
