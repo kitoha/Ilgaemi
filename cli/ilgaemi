@@ -5,7 +5,7 @@ unset CDPATH
 home_dir="${ILGAEMI_HOME:-$HOME/.ilgaemi}"
 host="127.0.0.1"
 
-real_command_directory() {
+real_command_path() {
   local source="${BASH_SOURCE[0]}" directory
   while [ -L "$source" ]; do
     directory="$(cd -P "$(dirname "$source")" && pwd)" || return 1
@@ -15,20 +15,59 @@ real_command_directory() {
       *) source="$directory/$source" ;;
     esac
   done
-  cd -P "$(dirname "$source")" && pwd
+  directory="$(cd -P "$(dirname "$source")" && pwd)" || return 1
+  printf '%s/%s' "$directory" "$(basename "$source")"
 }
 
-command_directory="$(real_command_directory 2>/dev/null)" || command_directory=""
+command_path="$(real_command_path 2>/dev/null)" || command_path=""
+command_link_directory=""
+command_link_problem=""
 
-path_with_command_directory() {
-  if [ -z "$command_directory" ]; then
-    printf '%s' "$PATH"
+prepare_command_link() {
+  if [ -z "$command_path" ]; then
+    command_link_problem="실행 중인 ilgaemi의 실제 위치를 알 수 없어요"
+    return 1
+  fi
+  local key directory link entries
+  key="$(printf '%s' "$command_path" | cksum | awk '{print $1 "-" $2}')"
+  directory="$home_dir/bin/$key"
+  if ! mkdir -p "$directory" 2>/dev/null || ! directory="$(cd -P "$directory" 2>/dev/null && pwd)"; then
+    command_link_problem="폴더를 만들 수 없어요: $home_dir/bin/$key"
+    return 1
+  fi
+  link="$directory/ilgaemi"
+  [ -L "$link" ] || ln -s "$command_path" "$link" 2>/dev/null
+  if [ ! -L "$link" ] || [ "$(readlink "$link")" != "$command_path" ]; then
+    command_link_problem="$link 에 이 ilgaemi($command_path)를 가리키지 않는 파일이 있어요"
+    return 1
+  fi
+  entries="$(ls -A "$directory")"
+  if [ "$entries" != "ilgaemi" ]; then
+    command_link_problem="$directory 에 ilgaemi 말고 다른 파일이 있어요"
+    return 1
+  fi
+  command_link_directory="$directory"
+}
+
+path_starting_with() {
+  local first="$1" result entry
+  local -a entries
+  result="$first"
+  [ -n "$PATH" ] || { printf '%s' "$result"; return 0; }
+  IFS=: read -r -a entries <<< "$PATH"
+  for entry in "${entries[@]}"; do
+    [ "$entry" = "$first" ] || result="$result:$entry"
+  done
+  printf '%s' "$result"
+}
+
+claude_path() {
+  if prepare_command_link; then
+    path_starting_with "$command_link_directory"
     return 0
   fi
-  case ":$PATH:" in
-    *":$command_directory:"*) printf '%s' "$PATH" ;;
-    *) printf '%s:%s' "$command_directory" "$PATH" ;;
-  esac
+  echo "경고: ilgaemi 링크 폴더를 준비하지 못해 PATH를 그대로 둬요. 개미가 ilgaemi를 찾지 못하거나 다른 설치판의 ilgaemi를 실행할 수 있어요. ($command_link_problem)" >&2
+  printf '%s' "$PATH"
 }
 
 usage() {
@@ -569,7 +608,9 @@ $git_error$(ceiling_hint)"
   else
     echo "경고: git 저장소가 아니라서 업무 worktree 없이 지금 폴더에서 시작해요." >&2
   fi
-  PATH="$(path_with_command_directory)" ILGAEMI_TASK="$task" exec claude "$@"
+  local path_for_claude
+  path_for_claude="$(claude_path)"
+  PATH="$path_for_claude" ILGAEMI_TASK="$task" exec claude "$@"
 }
 
 open_screen() {

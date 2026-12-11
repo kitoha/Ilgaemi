@@ -296,35 +296,116 @@ class StartScriptTest {
     }
 
     @Test
-    fun `claude can run the ilgaemi command that started it`() {
+    fun `claude runs the ilgaemi command that started it from a folder holding only that command`() {
         val result = start(root)
 
         assertThat(result.exitCode).describedAs(result.output).isZero()
-        assertThat(claudePath().first()).isEqualTo(script.parent.toRealPath().toString())
+        val linkFolder = claudeLinkFolder()
+        assertThat(linkFolder.toFile().list()).containsExactly("ilgaemi")
+        assertThat(Files.readSymbolicLink(linkFolder.resolve("ilgaemi"))).isEqualTo(realScript)
+        assertThat(claudeIlgaemi()).isEqualTo(realScript)
+        assertThat(claudeIlgaemiHelp()).contains("사용법: ilgaemi")
     }
 
     @Test
-    fun `a link to the command puts the real command folder on the path`() {
+    fun `a link to the command makes claude run the real command`() {
         val links = Files.createDirectory(scratch.resolve("links"))
         val link = Files.createSymbolicLink(links.resolve("ilgaemi"), script)
 
         val result = execute(root, listOf("bash", link.toString(), "start", "T20"))
 
         assertThat(result.exitCode).describedAs(result.output).isZero()
-        assertThat(claudePath().first()).isEqualTo(script.parent.toRealPath().toString())
+        assertThat(Files.readSymbolicLink(claudeLinkFolder().resolve("ilgaemi"))).isEqualTo(realScript)
+        assertThat(claudeIlgaemi()).isEqualTo(realScript)
         assertThat(claudePath()).doesNotContain(links.toString())
     }
 
     @Test
-    fun `a command folder already on the path is not added again`() {
-        val own = script.parent.toRealPath().toString()
-        extraEnvironment["PATH"] = "$bin:$own:$inheritedPath"
+    fun `another ilgaemi earlier on the path is not the one claude runs`() {
+        val decoys = Files.createDirectory(scratch.resolve("decoys"))
+        installScript("/cli/decoy-ilgaemi.sh", decoys.resolve("ilgaemi"))
+        val decoyRan = scratch.resolve("decoy-ran")
+        extraEnvironment["DECOY_ILGAEMI_RAN"] = decoyRan.toString()
+        extraEnvironment["PATH"] = "$decoys:$bin:$inheritedPath"
 
         val result = start(root)
 
         assertThat(result.exitCode).describedAs(result.output).isZero()
-        assertThat(claudePath().first()).isEqualTo(bin.toString())
-        assertThat(claudePath().count { it == own }).isEqualTo(1)
+        assertThat(claudeIlgaemi()).isEqualTo(realScript)
+        assertThat(claudeIlgaemiHelp()).contains("사용법: ilgaemi")
+        assertThat(decoyRan).doesNotExist()
+        assertThat(claudePath()).contains(decoys.toString())
+    }
+
+    @Test
+    fun `a link folder already on the path is moved to the front and not repeated`() {
+        assertThat(start(root).exitCode).isZero()
+        val linkFolder = claudeLinkFolder().toString()
+        extraEnvironment["PATH"] = "$bin:$linkFolder:$inheritedPath"
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudePath().first()).isEqualTo(linkFolder)
+        assertThat(claudePath().count { it == linkFolder }).isEqualTo(1)
+        assertThat(claudePath()).contains(bin.toString())
+    }
+
+    @Test
+    fun `when the link folder cannot be made claude keeps the path it was given and is warned`() {
+        Files.writeString(ilgaemiHome, "not a folder\n")
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(claudePath()).isEqualTo(launchPath.split(":"))
+        assertThat(result.output).contains("PATH를 그대로", "ilgaemi를 찾지 못하거나 다른 설치판")
+    }
+
+    @Test
+    fun `a link pointing somewhere else is left alone`() {
+        assertThat(start(root).exitCode).isZero()
+        val link = claudeLinkFolder().resolve("ilgaemi")
+        val elsewhere = Files.writeString(scratch.resolve("elsewhere"), "")
+        Files.delete(link)
+        Files.createSymbolicLink(link, elsewhere)
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readSymbolicLink(link)).isEqualTo(elsewhere)
+        assertThat(claudePath()).isEqualTo(launchPath.split(":"))
+        assertThat(result.output).contains("PATH를 그대로", link.toString())
+    }
+
+    @Test
+    fun `a link folder holding other files is left alone`() {
+        assertThat(start(root).exitCode).isZero()
+        val linkFolder = claudeLinkFolder()
+        val stranger = Files.writeString(linkFolder.resolve("git"), "stranger\n")
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(stranger).hasContent("stranger")
+        assertThat(claudePath()).isEqualTo(launchPath.split(":"))
+        assertThat(result.output).contains("PATH를 그대로", "다른 파일")
+    }
+
+    @Test
+    fun `starts at the same time share one link`() {
+        val folders = (1..4).map { Files.createDirectory(scratch.resolve("plain $it")) }
+
+        val results = folders
+            .map { folder -> scratch.resolve("${folder.fileName}.out").let { launch(folder, startCommand, it) to it } }
+            .map { (process, output) -> await(process, output) }
+
+        results.forEach { assertThat(it.exitCode).describedAs(it.output).isZero() }
+        results.forEach { assertThat(it.output).doesNotContain("PATH를 그대로") }
+        val linkFolders = Files.list(ilgaemiHome.resolve("bin")).use { it.toList() }
+        assertThat(linkFolders).hasSize(1)
+        assertThat(linkFolders.single().toFile().list()).containsExactly("ilgaemi")
+        assertThat(Files.readSymbolicLink(linkFolders.single().resolve("ilgaemi"))).isEqualTo(realScript)
     }
 
     @Test
@@ -520,6 +601,23 @@ class StartScriptTest {
 
     private fun claudePath(): List<String> = Files.readString(scratch.resolve("claude-record.path")).trim().split(":")
 
+    private fun claudeLinkFolder(): Path {
+        val first = Path.of(claudePath().first())
+        check(first.startsWith(ilgaemiHome.toRealPath().resolve("bin"))) { "claude's first path entry is not a link folder: $first" }
+        return first
+    }
+
+    private fun claudeIlgaemi(): Path =
+        Path.of(Files.readString(scratch.resolve("claude-record.ilgaemi")).trim()).toRealPath()
+
+    private fun claudeIlgaemiHelp(): String = Files.readString(scratch.resolve("claude-record.ilgaemi-help"))
+
+    private val realScript: Path get() = script.toRealPath()
+
+    private val ilgaemiHome: Path get() = scratch.resolve("ilgaemi-home")
+
+    private val launchPath: String get() = extraEnvironment["PATH"] ?: "$bin:$inheritedPath"
+
     private fun execute(folder: Path, command: List<String>): Result {
         val output = Files.createTempFile(scratch, "output", ".txt")
         return await(launch(folder, command, output), output)
@@ -540,8 +638,8 @@ class StartScriptTest {
         val environment = builder.environment()
         GitEnvironment.repositoryLocalVariables.forEach(environment::remove)
         environment.remove("ILGAEMI_TASK")
-        environment["ILGAEMI_HOME"] = scratch.resolve("ilgaemi-home").toString()
-        environment["PATH"] = "$bin:$inheritedPath"
+        environment["ILGAEMI_HOME"] = ilgaemiHome.toString()
+        environment["PATH"] = launchPath
         environment["FAKE_CLAUDE_RECORD"] = record.toString()
         environment["GIT_CONFIG_GLOBAL"] = "/dev/null"
         environment["GIT_CONFIG_NOSYSTEM"] = "1"
