@@ -143,6 +143,34 @@ class InstallScriptTest {
     }
 
     @Test
+    fun `uninstall removes only the ilgaemi links that lead into the program`() {
+        install()
+        val app = ilgaemiHome.resolve("app").toRealPath()
+        val programLink = linkFolder("program", app.resolve("bin/ilgaemi"))
+        val sourceLink = linkFolder("source", scratch.resolve("checkout/cli/ilgaemi"))
+        val crowded = linkFolder("crowded", app.resolve("bin/ilgaemi"))
+        Files.writeString(crowded.resolve("note"), "keep\n")
+
+        val result = uninstall()
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(programLink).doesNotExist()
+        assertThat(Files.readSymbolicLink(sourceLink.resolve("ilgaemi"))).isEqualTo(scratch.resolve("checkout/cli/ilgaemi"))
+        assertThat(crowded.resolve("note")).hasContent("keep")
+        assertThat(crowded.resolve("ilgaemi")).isSymbolicLink()
+    }
+
+    @Test
+    fun `uninstall leaves no link folder behind when every link led into the program`() {
+        install()
+        linkFolder("program", ilgaemiHome.resolve("app").toRealPath().resolve("bin/ilgaemi"))
+
+        assertThat(uninstall().exitCode).isZero()
+
+        assertThat(ilgaemiHome.resolve("bin")).doesNotExist()
+    }
+
+    @Test
     fun `uninstall removes nothing when the hooks cannot be removed`() {
         install()
         uninstallStatus = 409
@@ -232,6 +260,12 @@ class InstallScriptTest {
     private fun install(): Result = exec(listOf("bash", repository.resolve("scripts/install.sh").toString()))
 
     private fun uninstall(): Result = exec(listOf(home.resolve(".local/bin/ilgaemi").toString(), "uninstall"))
+
+    private fun linkFolder(name: String, target: Path): Path {
+        val folder = Files.createDirectories(ilgaemiHome.resolve("bin/$name"))
+        Files.createSymbolicLink(folder.resolve("ilgaemi"), target)
+        return folder
+    }
 
     private fun executable(file: Path, content: String): Path {
         Files.writeString(file, content)

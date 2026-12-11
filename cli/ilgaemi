@@ -761,6 +761,20 @@ remove_path_line() {
   printf '%s\n' "$kept" > "$profile"
 }
 
+remove_command_links() {
+  local app_real="$1" folder link
+  [ -n "$app_real" ] || return 0
+  for folder in "$home_dir"/bin/*/; do
+    folder="${folder%/}"
+    link="$folder/ilgaemi"
+    [ -L "$link" ] && [ "$(ls -A "$folder")" = "ilgaemi" ] || continue
+    case "$(readlink "$link")" in
+      "$app_real"/*) rm -f "$link" && rmdir "$folder" ;;
+    esac
+  done
+  rmdir "$home_dir/bin" 2>/dev/null || true
+}
+
 uninstall_app() {
   [ $# -eq 0 ] || fail "필요 없는 인자예요: $1"
   local app_dir="$home_dir/app"
@@ -773,6 +787,7 @@ uninstall_app() {
   [ -L "$link" ] && [ "$(readlink "$link")" = "$app_dir/bin/ilgaemi" ] && rm -f "$link"
   remove_path_line "${ZDOTDIR:-$HOME}/.zshrc"
   remove_path_line "$HOME/.bash_profile"
+  remove_command_links "$(cd -P "$app_dir" && pwd)"
   rm -rf "$app_dir"
   rm -f "$home_dir/port"
   echo "일개미를 지웠어요. 업무 문서와 설정·기록($home_dir)은 남겨 뒀어요."
