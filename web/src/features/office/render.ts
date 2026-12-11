@@ -1,12 +1,15 @@
 import type { Atlas, AtlasFrame } from './atlas'
 import { spriteFor } from './characters'
 import type { OfficeLayout, Room, WallSide } from './layout'
-import { isMoving, type Actor } from './scene'
+import { isAtWork, isMoving, type Actor } from './scene'
 
 export type DrawTarget = Pick<CanvasRenderingContext2D, 'drawImage' | 'fillRect' | 'save' | 'restore' | 'translate' | 'scale'> & {
   fillStyle: CanvasRenderingContext2D['fillStyle']
   imageSmoothingEnabled: boolean
+  globalAlpha: number
 }
+
+const stalledAlpha = 0.5
 
 export const officeBackground = '#12141a'
 
@@ -104,13 +107,14 @@ function drawActors(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, 
       character: actor.character,
       facing: actor.facing,
       moving,
-      working: actor.working && !actor.away,
+      working: isAtWork(actor),
       clock: actor.clock,
       gaze: actor.gaze,
     })
     const frame = frameOf(atlas, sprite.name)
     const left = Math.round(actor.x - (frame.anchor?.x ?? frame.w / 2))
     const top = Math.round(actor.y - frame.h - sprite.bounce - (moving ? 0 : actor.breath))
+    target.globalAlpha = actor.status === 'stalled' ? stalledAlpha : 1
     if (sprite.flip) {
       target.save()
       target.translate(left + frame.w, top)
@@ -121,6 +125,7 @@ function drawActors(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, 
       blit(target, image, frame, left, top)
     }
   }
+  target.globalAlpha = 1
 }
 
 export function renderOffice(target: DrawTarget, image: CanvasImageSource, atlas: Atlas, layout: OfficeLayout, actors: readonly Actor[] = []) {

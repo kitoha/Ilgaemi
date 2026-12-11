@@ -39,10 +39,10 @@ export function useOfficeScene(): OfficeScene {
   const projects = readProjects(projectsQuery.data)
   const projectIds = projects.map((project) => project.id)
   const projectKey = projectIds.join('\n')
-  const today = now.toDateString()
+  const minute = Math.floor(now.getTime() / CLOCK_TICK_MS) * CLOCK_TICK_MS
   const placements = useMemo<Placement[]>(
-    () => placeSessions(readSessions(sessionsData), readInbox(inboxData), projectKey === '' ? [] : projectKey.split('\n'), officeLayout, new Date(today), roles),
-    [sessionsData, inboxData, projectKey, today, roles],
+    () => placeSessions(readSessions(sessionsData), readInbox(inboxData), projectKey === '' ? [] : projectKey.split('\n'), officeLayout, new Date(minute), roles),
+    [sessionsData, inboxData, projectKey, minute, roles],
   )
 
   function roomTitle(room: Room): string {

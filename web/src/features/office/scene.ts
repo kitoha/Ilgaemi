@@ -17,12 +17,15 @@ export interface Placement {
   roomId: string
   seat: Point
   working: boolean
+  status: OfficeStatus | null
   attention: boolean
   toolLine: string
   taskLine: string
   lastActivityAt: number
   recording: boolean
 }
+
+export type OfficeStatus = 'director' | 'stalled' | 'working' | 'your-turn'
 
 export interface Actor {
   id: string
@@ -35,6 +38,7 @@ export interface Actor {
   facing: Facing
   path: Point[]
   working: boolean
+  status: OfficeStatus | null
   attention: boolean
   toolLine: string
   taskLine: string
@@ -53,6 +57,7 @@ export interface Actor {
 
 export const walkSpeed = 90
 export const idleSeconds = 180
+export const stalledAfterMillis = 10 * 60_000
 export const lookRange = { min: 5, span: 10 }
 export const wanderRange = { min: 20, span: 20 }
 
@@ -99,6 +104,33 @@ export function toolLine(session: SessionSummary): string {
   const { tool, target: rawTarget } = session.lastTool
   const target = rawTarget === null ? '' : ` · ${fileTools.includes(tool) ? basename(rawTarget) : rawTarget}`
   return `${tool}${target}`
+}
+
+const statusLines: Record<Exclude<OfficeStatus, 'working'>, string> = {
+  director: '디렉터를 기다려요',
+  stalled: '10분째 소식이 없어요',
+  'your-turn': '내 차례 · 입력을 기다려요',
+}
+
+export function statusOf(session: SessionSummary, inbox: readonly InboxTask[], now: Date): OfficeStatus | null {
+  if (session.state !== 'active') {
+    return null
+  }
+  if (isWaitingForDirector(session, inbox)) {
+    return 'director'
+  }
+  if (session.turn !== 'working') {
+    return 'your-turn'
+  }
+  return now.getTime() - activityTime(session) > stalledAfterMillis ? 'stalled' : 'working'
+}
+
+function headlineOf(session: SessionSummary, status: OfficeStatus | null): string {
+  return status === null || status === 'working' ? toolLine(session) : statusLines[status]
+}
+
+export function isAtWork(actor: Pick<Actor, 'status' | 'away'>): boolean {
+  return actor.status === 'working' && !actor.away
 }
 
 export function taskLine(session: SessionSummary): string {
@@ -168,6 +200,7 @@ export function placeSessions(
       continue
     }
     used.set(room.id, index + 1)
+    const status = statusOf(session, inbox, now)
     placements.push({
       id: session.id,
       projectId: session.projectId,
@@ -176,11 +209,12 @@ export function placeSessions(
       roomId: room.id,
       seat,
       working,
-      attention: working && isWaitingForDirector(session, inbox),
-      toolLine: toolLine(session),
+      status,
+      attention: status === 'director',
+      toolLine: headlineOf(session, status),
       taskLine: taskLine(session),
       lastActivityAt: activityTime(session),
-      recording: recordedDocument(session) !== null,
+      recording: status === 'working' && recordedDocument(session) !== null,
     })
   }
   return placements
@@ -272,6 +306,7 @@ export function reconcileActors(
       role: placement.role,
       character: placement.character,
       working: placement.working,
+      status: placement.status,
       attention: placement.attention,
       toolLine: placement.toolLine,
       taskLine: placement.taskLine,

@@ -172,6 +172,33 @@
   opacity: 0.85;
 }
 
+.bubble[data-status='stalled'] {
+  opacity: 0.6;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: var(--radius-full);
+  vertical-align: 1px;
+  background: var(--status-neutral-fg);
+}
+
+.statusDot[data-status='working'] {
+  background: var(--status-done-fg);
+}
+
+.statusDot[data-status='director'] {
+  background: var(--status-question-dot, #ff9f0a);
+}
+
+.statusDot[data-status='stalled'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--status-neutral-fg);
+}
+
 .attention {
   position: absolute;
   top: -10px;
