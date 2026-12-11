@@ -7,7 +7,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
-class BriefingComposer(vault: Path) {
+class BriefingComposer(vault: Path, private val project: String) {
 
     private val vaultRoot: Path? = try {
         vault.toRealPath()
@@ -18,11 +18,13 @@ class BriefingComposer(vault: Path) {
     fun compose(task: StoredTaskDocument?, source: String?): Briefing? {
         val root = vaultRoot ?: return null
         val overview = readOverview(root)
-        val taskText = task?.let(::taskSection)
+        val procedure = task?.let { workProcedure(root, it) }
+        val reserved = header(source).length + listOfNotNull(overview, procedure).sumOf { it.length + SECTION_OVERHEAD }
+        val taskText = task?.let { taskSection(it, TOTAL_LIMIT - reserved - SECTION_OVERHEAD - TRUNCATION_NOTE_RESERVE) }
         val linked = task?.let { linkedDecisions(root, it) }.orEmpty()
         val meetings = recentMeetings(root)
 
-        val fixed = listOfNotNull(overview, taskText)
+        val fixed = listOfNotNull(overview, taskText, procedure)
         var remaining = TOTAL_LIMIT - header(source).length - fixed.sumOf { it.length + SECTION_OVERHEAD }
         val decisions = fit(linked.take(DECISION_COUNT), remaining, "연결된 결정", extraOmitted = linked.drop(DECISION_COUNT))
         remaining -= decisions.sumOf { it.length + SECTION_OVERHEAD }.coerceAtLeast(0)
@@ -31,6 +33,7 @@ class BriefingComposer(vault: Path) {
         val sections = linkedMapOf<String, String>()
         overview?.let { sections["개요"] = it }
         taskText?.let { sections["맡은 업무"] = it }
+        procedure?.let { sections["근무 절차"] = it }
         if (decisions.isNotEmpty()) sections["연결된 결정"] = decisions.joinToString("\n\n")
         if (meetingText.isNotEmpty()) sections["최근 회의록"] = meetingText.joinToString("\n\n")
 
@@ -68,7 +71,7 @@ class BriefingComposer(vault: Path) {
     private fun header(source: String?): String =
         "# 일개미 출근 문서\n\n${INTRO_BY_SOURCE[source] ?: DEFAULT_INTRO} 아래를 읽고 시작하세요."
 
-    private fun taskSection(task: StoredTaskDocument): String {
+    private fun taskSection(task: StoredTaskDocument, limit: Int): String {
         val document = task.document
         val facts = listOfNotNull(
             "상태: ${document.state}",
@@ -78,8 +81,21 @@ class BriefingComposer(vault: Path) {
         val split = MarkdownSections.split(document.body.trim(), TaskSections.VERDICT)
         val verdicts = split.section?.let { MarkdownSections.keepNewest(it, MEMO_LIMIT, task.docPath) }
         val body = truncated(split.rest, TASK_LIMIT - (verdicts?.length ?: 0), task.docPath)
-        return (listOf("### ${document.id.value} ${document.title}\n$facts") + listOfNotNull(verdicts, body.ifBlank { null })).joinToString("\n\n")
+        val section = (listOf("### ${document.id.value} ${document.title}\n$facts") + listOfNotNull(verdicts, body.ifBlank { null })).joinToString("\n\n")
+        return truncated(section, limit, task.docPath)
     }
+
+    private fun workProcedure(root: Path, task: StoredTaskDocument): String {
+        val values = mapOf(
+            "taskDocument" to root.resolve(task.docPath).normalize().toString(),
+            "taskId" to task.document.id.value,
+            "project" to shellWord(project),
+        )
+        return PLACEHOLDER.replace(WORK_PROCEDURE) { match -> values[match.groupValues[1]] ?: match.value }
+    }
+
+    private fun shellWord(value: String): String =
+        if (SHELL_SAFE.matches(value)) value else "'" + value.replace("'", "'\\''") + "'"
 
     private fun readOverview(root: Path): String? {
         val text = readText(root, root.resolve(OVERVIEW_FILE)) ?: return null
@@ -167,6 +183,13 @@ class BriefingComposer(vault: Path) {
         const val MIN_TRUNCATED = 300
         const val TRUNCATION_NOTE_RESERVE = 120
         const val DEFAULT_INTRO = "새 세션이 시작됐어요."
+        const val WORK_PROCEDURE_RESOURCE = "/briefing/work-procedure.md"
+        val PLACEHOLDER = Regex("\\{\\{(\\w+)}}")
+        val SHELL_SAFE = Regex("[A-Za-z0-9._/-]+")
+        val WORK_PROCEDURE: String by lazy {
+            checkNotNull(BriefingComposer::class.java.getResourceAsStream(WORK_PROCEDURE_RESOURCE)) { "missing $WORK_PROCEDURE_RESOURCE" }
+                .use { it.readAllBytes().toString(Charsets.UTF_8).trim() }
+        }
         val INTRO_BY_SOURCE = mapOf(
             "startup" to "새 세션이 시작됐어요.",
             "resume" to "이전 세션을 이어서 해요.",
