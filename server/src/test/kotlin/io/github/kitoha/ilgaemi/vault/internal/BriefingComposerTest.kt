@@ -14,7 +14,7 @@ class BriefingComposerTest {
     @TempDir
     lateinit var vault: Path
 
-    private val composer get() = BriefingComposer(vault)
+    private val composer get() = BriefingComposer(vault, "alpha")
 
     @Test
     fun `without a linked task only the overview is delivered`() {
@@ -30,7 +30,7 @@ class BriefingComposerTest {
     @Test
     fun `nothing is delivered when the vault has nothing to say`() {
         assertThat(composer.compose(null, "startup")).isNull()
-        assertThat(BriefingComposer(vault.resolve("missing")).compose(null, "startup")).isNull()
+        assertThat(BriefingComposer(vault.resolve("missing"), "alpha").compose(null, "startup")).isNull()
     }
 
     @Test
@@ -67,12 +67,29 @@ class BriefingComposerTest {
         assertThat(text.indexOf("T23 T23 업무")).isLessThan(text.indexOf("## 3. 근무 절차"))
         assertThat(text).contains(
             "업무 문서: ${vault.toRealPath().resolve("업무/T23-a.md")}",
-            "ilgaemi claim --task T23",
+            "ilgaemi claim --task T23 --project alpha",
             "ilgaemi ask",
             "ilgaemi wait",
             "## 해결",
-            "ilgaemi done --task T23",
+            "ilgaemi done --task T23 --project alpha",
         )
+        assertThat(Regex("--task T23 --project alpha").findAll(text).count()).isEqualTo(4)
+    }
+
+    @Test
+    fun `a project name the shell would split is quoted in the commands`() {
+        val briefing = BriefingComposer(vault, "my app's").compose(task("T23", "본문"), "startup")!!
+
+        assertThat(briefing.text).contains("ilgaemi done --task T23 --project 'my app'\\''s'")
+    }
+
+    @Test
+    fun `a vault path that looks like a placeholder is delivered as it is`() {
+        val oddVault = Files.createDirectories(vault.resolve("{{taskId}}/vault"))
+
+        val briefing = BriefingComposer(oddVault, "alpha").compose(task("T23", "본문"), "startup")!!
+
+        assertThat(briefing.text).contains("업무 문서: ${oddVault.toRealPath().resolve("업무/T23-a.md")}")
     }
 
     @Test
@@ -126,6 +143,22 @@ class BriefingComposerTest {
         assertThat(briefing.sections).containsExactly("개요", "맡은 업무", "근무 절차", "연결된 결정")
         assertThat(briefing.text).contains("개요개요", "본문 본문", "결정1 결정1")
         assertThat(briefing.text).containsPattern("연결된 결정 \\d+개는 길이 제한으로 담지 못했어요")
+    }
+
+    @Test
+    fun `a long task title and body give way so the work procedure stays within the total limit`() {
+        write("00_개요.md", "개".repeat(3_000))
+        val long = StoredTaskDocument(
+            document = TaskDocument(id = TaskId.of("T23"), state = "진행 중", body = "# " + "제".repeat(1_400) + "\n\n" + "본".repeat(5_000) + "\n"),
+            hash = "h",
+            docPath = "업무/T23-a.md",
+        )
+
+        val briefing = composer.compose(long, "startup")!!
+
+        assertThat(briefing.text.length).isLessThanOrEqualTo(9_000)
+        assertThat(briefing.sections).containsExactly("개요", "맡은 업무", "근무 절차")
+        assertThat(briefing.text).contains("개".repeat(3_000), "ilgaemi done --task T23 --project alpha", "길어서 여기까지만 담았어요. 전체: 업무/T23-a.md")
     }
 
     @Test

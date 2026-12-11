@@ -16,6 +16,6 @@ class VaultBriefings(
     override fun compose(projectId: String, taskId: TaskId?, source: String?): Briefing? {
         val project = activeConfig.projects().firstOrNull { it.name == projectId } ?: return null
         val task = taskId?.let { taskDocuments.read(projectId, it) }
-        return BriefingComposer(project.vault).compose(task, source)
+        return BriefingComposer(project.vault, projectId).compose(task, source)
     }
 }
