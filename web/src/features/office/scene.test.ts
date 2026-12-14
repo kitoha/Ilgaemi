@@ -182,21 +182,24 @@ describe('캐릭터', () => {
     expect(placements.map((placement) => placement.character)).toEqual(['cat', 'cat'])
   })
 
-  it('펭귄은 방향 프레임을 [0,1,0,2] 순서로 걷는다', () => {
-    const names = [0, 1, 2, 3].map((clock) => spriteFor({ character: 'penguin', facing: 'left', moving: true, working: false, clock }).name)
-    expect(names).toEqual(['penguin_left_idle', 'penguin_left_walk_1', 'penguin_left_idle', 'penguin_left_walk_2'])
+  it.each(['cat', 'shiba', 'penguin'] as const)('%s는 걷는 방향의 프레임을 [0,1,0,2] 순서로 걷고 뒤집지 않는다', (character) => {
+    for (const facing of ['down', 'up', 'left', 'right'] as const) {
+      const sprites = [0, 1, 2, 3].map((clock) => spriteFor({ character, facing, moving: true, working: false, clock }))
+      expect(sprites.map((sprite) => sprite.name)).toEqual([`${character}_${facing}_idle`, `${character}_${facing}_walk_1`, `${character}_${facing}_idle`, `${character}_${facing}_walk_2`])
+      expect(sprites.every((sprite) => !sprite.flip && sprite.bounce === 0)).toBe(true)
+    }
   })
 
-  it('고양이와 시바는 걷기 포즈를 오른쪽으로 갈 때 좌우 반전한다', () => {
-    expect(spriteFor({ character: 'cat', facing: 'right', moving: true, working: false, clock: 0 })).toMatchObject({ name: 'cat_walk', flip: true })
-    expect(spriteFor({ character: 'shiba', facing: 'left', moving: true, working: false, clock: 0 })).toMatchObject({ name: 'shiba_walk', flip: false })
+  it('서서 두리번하면 그 방향 대기 그림을 쓴다', () => {
+    expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: false, clock: 0, gaze: 'right' })).toMatchObject({ name: 'cat_right_idle', flip: false })
+    expect(spriteFor({ character: 'shiba', facing: 'down', moving: false, working: false, clock: 0, gaze: 'up' })).toMatchObject({ name: 'shiba_up_idle', flip: false })
+    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: false, clock: 0, gaze: 'left' })).toMatchObject({ name: 'penguin_left_idle', flip: false })
   })
 
-  it('두리번하면 고양이·시바는 오른쪽을 볼 때 좌우 반전하고 펭귄은 그 방향 대기 그림을 쓴다', () => {
-    expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: false, clock: 0, gaze: 'right' })).toMatchObject({ name: 'cat_idle', flip: true })
+  it('앉아서 일하며 두리번하면 고양이·시바는 작업 포즈를 오른쪽일 때 뒤집고 펭귄은 그대로다', () => {
+    expect(spriteFor({ character: 'cat', facing: 'down', moving: false, working: true, clock: 0, gaze: 'right' })).toMatchObject({ name: 'cat_work', flip: true })
     expect(spriteFor({ character: 'shiba', facing: 'down', moving: false, working: true, clock: 0, gaze: 'left' })).toMatchObject({ name: 'shiba_work', flip: false })
-    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: false, clock: 0, gaze: 'up' }).name).toBe('penguin_up_idle')
-    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: true, clock: 0, gaze: 'up' }).name).toBe('penguin_work')
+    expect(spriteFor({ character: 'penguin', facing: 'down', moving: false, working: true, clock: 0, gaze: 'up' })).toMatchObject({ name: 'penguin_work', flip: false })
   })
 
   it('앉아 있을 때 일하는 중이면 작업 포즈, 쉬는 중이면 대기 포즈다', () => {

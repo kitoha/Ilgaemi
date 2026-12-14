@@ -79,7 +79,7 @@ function ambientStep(actor: Actor, seconds: number, others: readonly Actor[], en
   }
   if (next.lookIn <= 0) {
     const standing = !actor.working || actor.away
-    const gazes = actor.character === 'penguin' ? (standing ? allGazes : []) : sideGazes
+    const gazes = standing ? allGazes : actor.character === 'penguin' ? [] : sideGazes
     next = { ...next, lookIn: lookRange.min + env.random() * lookRange.span, gaze: gazes.length === 0 ? null : pick(gazes, env.random) }
   }
   return next

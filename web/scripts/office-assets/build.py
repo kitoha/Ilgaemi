@@ -31,7 +31,7 @@ FURNITURE = [
     "coffee_table",
 ]
 DECOR = ["rug_cream", "plant_small", "plant_tall"]
-BASE_POSES = ["idle", "walk", "work"]
+BASE_POSES = ["idle", "work"]
 BASE_ROLES = ["cat", "shiba", "penguin"]
 DIRECTIONS = ["down", "up", "left", "right"]
 FOUR_DIR_FRAMES = ["idle", "walk_1", "walk_2"]
@@ -124,13 +124,13 @@ def build_characters(source):
         for pose in BASE_POSES:
             image = Image.open(source / "characters" / "uniform" / f"{role}_{pose}.png")
             frames[f"{role}_{pose}"] = ("characters", scaled(image, factor))
-    penguin_directory = source / "characters-4dir" / "penguin" / "uniform"
-    reference = Image.open(penguin_directory / "down_idle.png").convert("RGBA")
-    factor = character_factor(reference)
-    for direction in DIRECTIONS:
-        for frame in FOUR_DIR_FRAMES:
-            image = Image.open(penguin_directory / f"{direction}_{frame}.png")
-            frames[f"penguin_{direction}_{frame}"] = ("characters", scaled(image, factor))
+        directory = source / "characters-4dir" / role / "uniform"
+        reference = Image.open(directory / "down_idle.png").convert("RGBA")
+        factor = character_factor(reference)
+        for direction in DIRECTIONS:
+            for frame in FOUR_DIR_FRAMES:
+                image = Image.open(directory / f"{direction}_{frame}.png")
+                frames[f"{role}_{direction}_{frame}"] = ("characters", scaled(image, factor))
     return frames
 
 
@@ -188,10 +188,10 @@ def build_atlas(sprites, placements, sheet):
         "characterHeight": CHARACTER_HEIGHT,
         "frames": frames,
         "walkCycle": [0, 1, 0, 2],
-        "penguinFourDirection": {
+        "fourDirection": {
             "directions": DIRECTIONS,
             "frames": FOUR_DIR_FRAMES,
-            "name": "penguin_{direction}_{frame}",
+            "name": "{role}_{direction}_{frame}",
         },
         "basePoses": BASE_POSES,
         "roles": BASE_ROLES,
