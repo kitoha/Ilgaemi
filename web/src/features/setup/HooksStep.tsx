@@ -37,7 +37,9 @@ export function HooksStep({ hooks, onInstalled }: { hooks: SetupReport['hooks'];
 
   return (
     <form onSubmit={submit}>
-      <p className={styles.text}>Claude Code에 일개미 훅을 추가해요. 기존 훅은 그대로 둬요.</p>
+      <p className={styles.text}>
+        일개미 훅을 따로 둔 파일에 써요. ilgaemi start로 띄운 세션에만 넘기고, 그냥 claude로 띄운 세션에는 훅이 돌지 않아요.
+      </p>
       {hooks.error === null ? null : (
         <p className={styles.error} role="alert">
           설정을 확인하지 못했어요: {hooks.error}
@@ -66,7 +68,7 @@ export function HooksStep({ hooks, onInstalled }: { hooks: SetupReport['hooks'];
         ))}
       </ul>
       <button type="button" className={styles.disclosure} aria-expanded={previewing} onClick={() => setPreviewing((open) => !open)}>
-        <span aria-hidden="true">{previewing ? '▾' : '▸'}</span> ~/.claude/settings.json에 더할 내용 보기
+        <span aria-hidden="true">{previewing ? '▾' : '▸'}</span> {hooks.settingsPath}에 더할 내용 보기
       </button>
       {!previewing ? null : preview.isPending ? (
         <p className={styles.text} role="status">

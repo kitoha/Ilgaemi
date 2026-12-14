@@ -38,7 +38,7 @@ Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence i
 
 ## Features
 
-- **One session, one ant.** Claude Code HTTP hooks report every session to a local daemon. Each session is linked to its task and role, and the session screen updates live as it reads, edits and runs commands. No AI is used to judge status.
+- **One session, one ant.** Claude Code HTTP hooks report every session started with `ilgaemi start` to a local daemon. Each session is linked to its task and role, and the session screen updates live as it reads, edits and runs commands. No AI is used to judge status.
 - **Tasks are Markdown.** Tasks live as plain files in your vault (`업무/T01-*.md`). The daemon reads them and edits only the lines it changes, so your notes and formatting stay intact. If you change a task in your editor, the daemon picks it up.
 - **A real state machine.** Seven states (to do, question, waiting, in progress, blocked, review, done) with an explicit transition table. Finishing a task automatically releases the tasks waiting on it.
 - **A verification gate.** When an ant tries to stop, Ilgaemi checks the task record and runs your fast verification command. If it fails, the ant is told to keep going. After `ilgaemi done`, the full verification runs in the background, and only a pass moves the task to review. Results are cached by working-tree hash, and a drop in the test count is flagged.
@@ -80,9 +80,9 @@ Ilgaemi daemon (127.0.0.1)
 SQLite (derived)   Vault Markdown (source)   Browser (live updates)
 ```
 
-- A session is linked to a task by the `X-Ilgaemi-Task` header (set by `ilgaemi start`) or by working on an `ilgaemi/<task-id>` branch.
+- Only sessions started with `ilgaemi start` run Ilgaemi's hooks, and the `X-Ilgaemi-Task` header links each one to its task. A session started with plain `claude` runs none of them and is not recorded.
 - The vault is the source of truth. SQLite only holds events and caches that can be rebuilt from it.
-- Ilgaemi does not modify Claude Code itself. `ilgaemi install-hooks` merges its hooks into `~/.claude/settings.json`, keeps your existing hooks and writes a backup first. With the gate bundle it also writes the review agent `~/.claude/agents/ilgaemi-reviewer.md`, which the stop gate asks the ant to call before finishing, and removes it when the gate bundle is turned off. Ilgaemi's own data lives in `~/.ilgaemi/`.
+- Ilgaemi writes nothing into `~/.claude`. `ilgaemi install-hooks` writes its hooks to `~/.ilgaemi/claude-settings.json`, and `ilgaemi start` hands that file to Claude Code with `claude --settings`. With the gate bundle it also writes the review agent to `~/.ilgaemi/claude-agents.json`, handed over with `claude --agents`, which the stop gate asks the ant to call before finishing. Hooks and the review agent left in `~/.claude` by earlier versions are removed on install, after a backup. Ilgaemi's own data lives in `~/.ilgaemi/`.
 
 ## Install (macOS)
 
@@ -107,7 +107,7 @@ To remove it:
 ilgaemi uninstall
 ```
 
-This removes Ilgaemi's hooks from `~/.claude/settings.json` (your other hooks stay, and a backup is written first), the login start and the program. Your task documents, and the settings and records in `~/.ilgaemi/`, are kept.
+This removes Ilgaemi's hook file (and any Ilgaemi hooks an earlier version left in `~/.claude/settings.json`, after a backup), the login start and the program. Your task documents, and the settings and records in `~/.ilgaemi/`, are kept.
 
 ## Requirements to run from source
 
@@ -165,7 +165,7 @@ Ilgaemi is in early development. These steps run it from source.
    cli/ilgaemi start T01
    ```
 
-   Run it from any folder. Inside a registered project it starts there; anywhere else it looks for the registered project whose documents hold that task (asking the daemon, or reading `~/.ilgaemi/config.yml` when the daemon is off), and `--project <name>` picks one when several do. `ilgaemi start` without a task ID picks the current project's first todo task whose dependencies are done; this needs the daemon. In that project it prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there with this `ilgaemi` command on its `PATH`, so the ant's `claim`, `ask`, `wait` and `done` work even when you ran it as `cli/ilgaemi` without installing it. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Unless git already ignores it, `/.worktrees/` is added to the repository's `.git/info/exclude`. The command fails if the task branch is checked out outside the main checkout, if `.worktrees` is a link leading outside it, or if its worktree is still being created or was left half made. It also fails if there is a `.git` here or above that git cannot read, and it removes variables such as `GIT_DIR` and `GIT_WORK_TREE` before doing anything. Outside a git repository, Claude starts in the current folder with a warning.
+   Run it from any folder. Inside a registered project it starts there; anywhere else it looks for the registered project whose documents hold that task (asking the daemon, or reading `~/.ilgaemi/config.yml` when the daemon is off), and `--project <name>` picks one when several do. `ilgaemi start` without a task ID picks the current project's first todo task whose dependencies are done; this needs the daemon. In that project it prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there with this `ilgaemi` command on its `PATH`, so the ant's `claim`, `ask`, `wait` and `done` work even when you ran it as `cli/ilgaemi` without installing it. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Unless git already ignores it, `/.worktrees/` is added to the repository's `.git/info/exclude`. The command fails if the task branch is checked out outside the main checkout, if `.worktrees` is a link leading outside it, or if its worktree is still being created or was left half made. It also fails if there is a `.git` here or above that git cannot read, and it removes variables such as `GIT_DIR` and `GIT_WORK_TREE` before doing anything. Outside a git repository, Claude starts in the current folder with a warning. Claude gets Ilgaemi's hooks and review agent from `~/.ilgaemi/` through `--settings` and `--agents`. Claude keeps only the last of each, so `ilgaemi start` refuses your own `--settings` or `--agents`. Without installed hooks it starts Claude with a warning that the session is not recorded.
 
 The ant declares its progress from inside the session:
 

@@ -86,7 +86,7 @@ class SetupReporter(
                         installed = status.installed,
                         missingEvents = status.missingEvents,
                         missingAgents = status.missingAgents,
-                        agentProblems = status.agentProblems,
+                        agentProblems = emptyList(),
                     )
                 },
             ),

@@ -143,6 +143,28 @@ class InstallScriptTest {
     }
 
     @Test
+    fun `uninstall removes the hook file that ilgaemi start hands to claude`() {
+        install()
+        Files.writeString(ilgaemiHome.resolve("claude-settings.json"), "{}\n")
+
+        val result = uninstall()
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(ilgaemiHome.resolve("claude-settings.json")).doesNotExist()
+    }
+
+    @Test
+    fun `uninstall keeps the hook file when the hooks cannot be removed`() {
+        install()
+        Files.writeString(ilgaemiHome.resolve("claude-settings.json"), "{}\n")
+        uninstallStatus = 409
+
+        assertThat(uninstall().exitCode).isNotZero()
+
+        assertThat(ilgaemiHome.resolve("claude-settings.json")).exists()
+    }
+
+    @Test
     fun `uninstall removes only the ilgaemi links that lead into the program`() {
         install()
         val app = ilgaemiHome.resolve("app").toRealPath()

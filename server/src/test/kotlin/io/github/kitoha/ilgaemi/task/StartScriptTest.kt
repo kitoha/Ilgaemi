@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -296,6 +298,51 @@ class StartScriptTest {
     }
 
     @Test
+    fun `claude gets the ilgaemi hooks and reviewer from the ilgaemi home before its own arguments`() {
+        val hooks = installHookFile()
+        val agents = installAgentsFile("""{"ilgaemi-reviewer":{"prompt":"깨 보고 '검토' 절에 남긴다"}}""")
+
+        val result = start(root, "--resume", "abc def")
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(record)).containsExactly(
+            taskFolder.toString(), "T20", "--settings", hooks.toString(), "--agents", Files.readString(agents).trim(), "--resume", "abc def",
+        )
+    }
+
+    @Test
+    fun `without the gate bundle only the hooks are handed to claude`() {
+        val hooks = installHookFile()
+
+        val result = start(root)
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(record)).containsExactly(taskFolder.toString(), "T20", "--settings", hooks.toString())
+    }
+
+    @Test
+    fun `without installed hooks claude starts without them and is told nothing is recorded`() {
+        val result = start(root, "--resume", "abc def")
+
+        assertThat(result.exitCode).describedAs(result.output).isZero()
+        assertThat(Files.readAllLines(record)).containsExactly(taskFolder.toString(), "T20", "--resume", "abc def")
+        assertThat(result.output).contains("훅이 설치되지 않아", "기록되지 않아요")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["--settings", "--settings=mine.json", "--agents", "--agents={}"])
+    fun `claude arguments that would replace the ilgaemi hooks or reviewer are refused`(argument: String) {
+        installHookFile()
+        installAgentsFile("{}")
+
+        val result = start(root, argument, "mine.json")
+
+        assertThat(result.exitCode).isNotZero()
+        assertThat(result.output).contains(argument.substringBefore('='), "덮어")
+        assertThat(record).doesNotExist()
+    }
+
+    @Test
     fun `claude runs the ilgaemi command that started it from a folder holding only that command`() {
         val result = start(root)
 
@@ -552,6 +599,18 @@ class StartScriptTest {
     private val smudgeStarted: Path get() = scratch.resolve("smudge-started")
 
     private val smudgeRelease: Path get() = scratch.resolve("smudge-release")
+
+    private fun installHookFile(): Path {
+        val file = Files.createDirectories(ilgaemiHome).resolve("claude-settings.json")
+        Files.writeString(file, """{"hooks":{}}""" + "\n")
+        return file
+    }
+
+    private fun installAgentsFile(content: String): Path {
+        val file = Files.createDirectories(ilgaemiHome).resolve("claude-agents.json")
+        Files.writeString(file, content + "\n")
+        return file
+    }
 
     private fun claudeGitVariables(): List<String> =
         Files.readAllLines(scratch.resolve("claude-record.git-variables"))

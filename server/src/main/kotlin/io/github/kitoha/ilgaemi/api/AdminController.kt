@@ -27,7 +27,7 @@ class AdminController(private val hookSettingsInstaller: HookSettingsInstaller) 
             reviewerAgentPath = result.reviewerAgentPath.toString(),
             reviewerAgent = result.reviewerAgent.code,
             reviewerAgentBackupPath = result.reviewerAgentBackupPath?.toString(),
-            reviewerAgentProblem = result.reviewerAgentProblem,
+            reviewerAgentProblem = null,
         )
     }
 
@@ -43,7 +43,7 @@ class AdminController(private val hookSettingsInstaller: HookSettingsInstaller) 
             addition = preview.addition,
             reviewerAgentPath = preview.reviewerAgentPath.toString(),
             reviewerAgent = preview.reviewerAgent.code,
-            reviewerAgentProblem = preview.reviewerAgentProblem,
+            reviewerAgentProblem = null,
         )
     }
 

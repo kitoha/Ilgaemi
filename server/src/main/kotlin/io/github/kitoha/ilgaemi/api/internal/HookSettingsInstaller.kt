@@ -2,6 +2,7 @@ package io.github.kitoha.ilgaemi.api.internal
 
 import io.github.kitoha.ilgaemi.shared.agents.AgentChange
 import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -26,7 +27,6 @@ data class HookInstallResult(
     val reviewerAgentPath: Path,
     val reviewerAgent: AgentChange,
     val reviewerAgentBackupPath: Path?,
-    val reviewerAgentProblem: String?,
 )
 
 data class HookRemovalResult(
@@ -44,7 +44,6 @@ data class HookInstallPreview(
     val addition: String,
     val reviewerAgentPath: Path,
     val reviewerAgent: AgentChange,
-    val reviewerAgentProblem: String?,
 )
 
 data class HookBundleStatus(
@@ -52,7 +51,6 @@ data class HookBundleStatus(
     val chosen: Boolean,
     val missingEvents: List<String>,
     val missingAgents: List<String> = emptyList(),
-    val agentProblems: List<String> = emptyList(),
 ) {
     val installed: Boolean get() = missingEvents.isEmpty() && missingAgents.isEmpty()
 }
@@ -80,8 +78,11 @@ class HookSettingsInstaller(
     private val clock: Clock,
     private val mapper: ObjectMapper,
     private val choice: HookBundleChoice,
-    private val reviewerAgent: ReviewerAgent = ReviewerAgent.besideSettings(settingsPath, clock),
+    private val reviewerAgent: ReviewerAgent = ReviewerAgent(settingsPath.resolveSibling(ReviewerAgent.AGENTS_FILE), null, clock, mapper),
+    private val legacySettingsPath: Path? = null,
 ) {
+
+    private val log = LoggerFactory.getLogger(HookSettingsInstaller::class.java)
 
     fun inspect(): HookInstallStatus {
         val original = try {
@@ -90,7 +91,7 @@ class HookSettingsInstaller(
             return status(EVENTS, "$settingsPath cannot be read: ${failure.message}")
         }
         val root = try {
-            parseRoot(original)
+            parseRoot(settingsPath, original)
         } catch (failure: UnreadableSettingsException) {
             return status(EVENTS, failure.message ?: "settings file cannot be read")
         }
@@ -104,7 +105,7 @@ class HookSettingsInstaller(
 
     fun preview(requested: Set<HookBundle>? = null): HookInstallPreview {
         val bundles = requested ?: choice.read()
-        val root = parseRoot(settingsPath.takeIf(Files::exists)?.let(Files::readString))
+        val root = parseRoot(settingsPath, settingsPath.takeIf(Files::exists)?.let(Files::readString))
         val changes = apply(root, bundles)
         val agentChange = reviewerAgent.plannedChange(HookBundle.GATE in bundles)
         val addition = mapper.createObjectNode()
@@ -122,7 +123,6 @@ class HookSettingsInstaller(
             addition = written.replace(token, MASKED_TOKEN),
             reviewerAgentPath = reviewerAgent.file,
             reviewerAgent = agentChange,
-            reviewerAgentProblem = problemOf(agentChange),
         )
     }
 
@@ -130,15 +130,16 @@ class HookSettingsInstaller(
     fun install(requested: Set<HookBundle>? = null): HookInstallResult {
         val bundles = requested ?: choice.read()
         val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
-        val root = parseRoot(original)
+        val root = parseRoot(settingsPath, original)
         val changes = apply(root, bundles)
         val backupPath = if (changes.isEmpty()) {
             null
         } else {
-            val backup = original?.let { backUp() }
-            write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+            val backup = original?.let { backUp(settingsPath) }
+            write(settingsPath, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
             backup
         }
+        removeLegacyHooks()
         val agent = reviewerAgent.apply(HookBundle.GATE in bundles)
         choice.save(bundles)
         return HookInstallResult(
@@ -151,26 +152,42 @@ class HookSettingsInstaller(
             reviewerAgentPath = reviewerAgent.file,
             reviewerAgent = agent.change,
             reviewerAgentBackupPath = agent.backupPath,
-            reviewerAgentProblem = problemOf(agent.change),
         )
     }
 
     @Synchronized
     fun uninstall(): HookRemovalResult {
         val original = settingsPath.takeIf(Files::exists)?.let(Files::readString)
-        val root = parseRoot(original)
+        val root = parseRoot(settingsPath, original)
         reviewerAgent.apply(false)
-        val hooks = root.get("hooks") as? ObjectNode ?: return HookRemovalResult(settingsPath, null, emptyList())
-        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
+        removeLegacyHooks()
+        val removed = removeOwnHooks(root)
         if (removed.isEmpty()) return HookRemovalResult(settingsPath, null, removed)
-        if (hooks.isEmpty) root.remove("hooks")
-        val backupPath = backUp()
-        write(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+        val backupPath = backUp(settingsPath)
+        write(settingsPath, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
         return HookRemovalResult(settingsPath, backupPath, removed)
     }
 
-    private fun problemOf(change: AgentChange): String? =
-        if (change == AgentChange.SKIPPED) reviewerAgent.occupiedMessage else null
+    private fun removeOwnHooks(root: ObjectNode): List<String> {
+        val hooks = root.get("hooks") as? ObjectNode ?: return emptyList()
+        val removed = hooks.propertyNames().toList().filter { event -> removeEvent(hooks, event) }
+        if (removed.isNotEmpty() && hooks.isEmpty) root.remove("hooks")
+        return removed
+    }
+
+    private fun removeLegacyHooks() {
+        val legacy = legacySettingsPath?.takeIf { it.toAbsolutePath() != settingsPath.toAbsolutePath() && Files.exists(it) } ?: return
+        try {
+            val root = parseRoot(legacy, Files.readString(legacy))
+            if (removeOwnHooks(root).isEmpty()) return
+            backUp(legacy)
+            write(legacy, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n")
+        } catch (failure: UnreadableSettingsException) {
+            log.warn("left {} alone because it cannot be read: {}", legacy, failure.message)
+        } catch (failure: java.io.IOException) {
+            log.warn("left {} alone because it cannot be read: {}", legacy, failure.message)
+        }
+    }
 
     private fun status(missing: List<String>, error: String?): HookInstallStatus {
         val chosen = choice.read()
@@ -180,7 +197,6 @@ class HookSettingsInstaller(
                 chosen = bundle in chosen,
                 missingEvents = bundle.events.filter { it in missing },
                 missingAgents = missingAgentsOf(bundle),
-                agentProblems = agentProblemsOf(bundle),
             )
         }
         return HookInstallStatus(settingsPath, bundles, error)
@@ -188,9 +204,6 @@ class HookSettingsInstaller(
 
     private fun missingAgentsOf(bundle: HookBundle): List<String> =
         if (bundle == HookBundle.GATE && !reviewerAgent.isCurrent()) listOf(ReviewerAgent.NAME) else emptyList()
-
-    private fun agentProblemsOf(bundle: HookBundle): List<String> =
-        if (bundle == HookBundle.GATE && reviewerAgent.isOccupied()) listOf(reviewerAgent.occupiedMessage) else emptyList()
 
     private fun apply(root: ObjectNode, bundles: Set<HookBundle>): Changes {
         val hooks = hooksSection(root)
@@ -228,14 +241,14 @@ class HookSettingsInstaller(
         return removed
     }
 
-    private fun parseRoot(original: String?): ObjectNode {
+    private fun parseRoot(path: Path, original: String?): ObjectNode {
         if (original == null || original.isBlank()) return mapper.createObjectNode()
         val parsed = try {
             mapper.readTree(original)
         } catch (failure: JacksonException) {
-            throw UnreadableSettingsException("$settingsPath is not valid JSON", failure)
+            throw UnreadableSettingsException("$path is not valid JSON", failure)
         }
-        return parsed as? ObjectNode ?: throw UnreadableSettingsException("$settingsPath is not a JSON object")
+        return parsed as? ObjectNode ?: throw UnreadableSettingsException("$path is not a JSON object")
     }
 
     private fun hooksSection(root: ObjectNode): ObjectNode {
@@ -340,15 +353,15 @@ class HookSettingsInstaller(
         if (event == STOP_EVENT) put("timeout", STOP_TIMEOUT_SECONDS)
     }
 
-    private fun backUp(): Path {
+    private fun backUp(path: Path): Path {
         val stamp = BACKUP_STAMP.format(clock.instant().atOffset(ZoneOffset.UTC))
-        val backup = settingsPath.resolveSibling("${settingsPath.fileName}.ilgaemi-backup-$stamp")
-        Files.copy(settingsPath.toRealPath(), backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        val backup = path.resolveSibling("${path.fileName}.ilgaemi-backup-$stamp")
+        Files.copy(path.toRealPath(), backup, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
         return backup
     }
 
-    private fun write(content: String) {
-        val target = if (Files.exists(settingsPath)) settingsPath.toRealPath() else settingsPath.toAbsolutePath()
+    private fun write(path: Path, content: String) {
+        val target = if (Files.exists(path)) path.toRealPath() else path.toAbsolutePath()
         val directory = target.parent
         Files.createDirectories(directory)
         val temp = Files.createTempFile(directory, ".${target.fileName}", ".ilgaemi-tmp")

@@ -20,14 +20,19 @@ class HookInstallConfiguration {
         clock: Clock,
         objectMapper: ObjectMapper,
         reviewerAgent: ReviewerAgent,
-        @Value("\${ilgaemi.claude-settings:\${user.home}/.claude/settings.json}") settingsPath: Path,
+        @Value("\${ilgaemi.claude-settings:\${user.home}/.claude/settings.json}") globalSettingsPath: Path,
     ): HookSettingsInstaller = HookSettingsInstaller(
-        settingsPath = settingsPath,
+        settingsPath = properties.home.resolve(HOOK_FILE),
         port = properties.port,
         token = hookToken.value(),
         clock = clock,
         mapper = objectMapper,
         choice = HookBundleChoice(properties.home.resolve("hook-bundles")),
         reviewerAgent = reviewerAgent,
+        legacySettingsPath = globalSettingsPath,
     )
+
+    companion object {
+        const val HOOK_FILE = "claude-settings.json"
+    }
 }

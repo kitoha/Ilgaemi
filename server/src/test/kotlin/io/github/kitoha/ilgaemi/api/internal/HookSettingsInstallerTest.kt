@@ -1,6 +1,7 @@
 package io.github.kitoha.ilgaemi.api.internal
 
 import io.github.kitoha.ilgaemi.shared.agents.AgentChange
+import io.github.kitoha.ilgaemi.shared.agents.ReviewerAgent
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -24,8 +25,20 @@ class HookSettingsInstallerTest {
     private val clock = Clock.fixed(Instant.parse("2026-11-30T01:02:03Z"), ZoneOffset.UTC)
     private val settingsFile: Path get() = claudeHome.resolve("settings.json")
 
+    private val globalSettings: Path get() = claudeHome.resolve("global/settings.json")
+    private val globalAgent: Path get() = claudeHome.resolve("global/agents/ilgaemi-reviewer.md")
+    private val agentsFile: Path get() = claudeHome.resolve("ilgaemi/claude-agents.json")
+
+    private fun reviewer() = ReviewerAgent(agentsFile, globalAgent.parent, clock, mapper)
+
     private fun installer(port: Int = 7420, token: String = "secret-token") =
-        HookSettingsInstaller(settingsFile, port, token, clock, mapper, choice())
+        HookSettingsInstaller(settingsFile, port, token, clock, mapper, choice(), reviewer(), globalSettings)
+
+    private fun globalInstaller() =
+        HookSettingsInstaller(globalSettings, 7420, "secret-token", clock, mapper, choice(), reviewer())
+
+    private fun bundledReviewerMarkdown(): String =
+        ClassPathResource("claude-agents/ilgaemi-reviewer.md").inputStream.use { it.readAllBytes().toString(Charsets.UTF_8) }
 
     private fun choice() = HookBundleChoice(claudeHome.resolve("ilgaemi/hook-bundles"))
 
@@ -462,7 +475,7 @@ class HookSettingsInstallerTest {
     fun `creates the claude directory when it does not exist`() {
         val nested = claudeHome.resolve("nested/.claude/settings.json")
 
-        HookSettingsInstaller(nested, 7420, "t", clock, mapper, choice()).install()
+        HookSettingsInstaller(nested, 7420, "t", clock, mapper, choice(), reviewer()).install()
 
         assertThat(Files.exists(nested)).isTrue()
     }
@@ -618,87 +631,123 @@ class HookSettingsInstallerTest {
     }
 
     @Test
-    fun `the gate bundle installs the reviewer agent beside the settings and turning the gate off removes it`() {
-        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
-
+    fun `the gate bundle writes the reviewer agent as claude agents json and turning the gate off removes it`() {
         val installed = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
 
         assertThat(installed.reviewerAgent).isEqualTo(AgentChange.ADDED)
-        assertThat(installed.reviewerAgentPath).isEqualTo(agent)
-        assertThat(Files.readString(agent)).startsWith("---\nname: ilgaemi-reviewer\n").contains("model: sonnet").contains("## 검토")
+        assertThat(installed.reviewerAgentPath).isEqualTo(agentsFile)
+        val written = Files.readString(agentsFile)
+        assertThat(written.trimEnd().lines()).hasSize(1)
+        val agents = mapper.readTree(written)
+        assertThat(agents.propertyNames().joinToString()).isEqualTo("ilgaemi-reviewer")
+        val reviewer = agents["ilgaemi-reviewer"]
+        assertThat(reviewer["model"].asString()).isEqualTo("sonnet")
+        assertThat(reviewer["tools"].toList().map { it.asString() }).containsExactly("Read", "Grep", "Glob", "Bash", "Edit")
+        assertThat(reviewer["description"].asString()).contains("검토 개미")
+        assertThat(reviewer["prompt"].asString()).startsWith("너는 일개미의 검토 개미다").contains("## 검토").doesNotContain("name: ilgaemi-reviewer")
         assertThat(installer().install(setOf(HookBundle.RECORD, HookBundle.GATE)).reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
 
         val narrowed = installer().install(setOf(HookBundle.RECORD))
 
         assertThat(narrowed.reviewerAgent).isEqualTo(AgentChange.REMOVED)
-        assertThat(agent).doesNotExist()
+        assertThat(agentsFile).doesNotExist()
     }
 
     @Test
-    fun `uninstalling also removes the reviewer agent it installed`() {
-        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
+    fun `uninstalling also removes the reviewer agent file`() {
         installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
 
         installer().uninstall()
 
-        assertThat(agent).doesNotExist()
+        assertThat(agentsFile).doesNotExist()
     }
 
     @Test
-    fun `an edited reviewer agent makes the gate bundle missing until it is reinstalled`() {
+    fun `an edited reviewer agent file makes the gate bundle missing until it is reinstalled`() {
         installer().install()
-        val agent = claudeHome.resolve("agents/ilgaemi-reviewer.md")
-        Files.writeString(agent, Files.readString(agent).replace("model: sonnet", "model: haiku"))
+        Files.writeString(agentsFile, Files.readString(agentsFile).replace("\"sonnet\"", "\"haiku\""))
 
         val status = installer().inspect()
 
         assertThat(status.installed).isFalse()
         assertThat(status.missingEvents).isEmpty()
         assertThat(status.missingAgents).containsExactly("ilgaemi-reviewer")
-        assertThat(status.bundles.single { it.bundle == HookBundle.GATE }.installed).isFalse()
-        val edited = Files.readString(agent)
+        val edited = Files.readString(agentsFile)
         val reinstalled = installer().install()
         assertThat(reinstalled.reviewerAgent).isEqualTo(AgentChange.UPDATED)
-        assertThat(reinstalled.reviewerAgentBackupPath).isEqualTo(claudeHome.resolve("agents/ilgaemi-reviewer.md.ilgaemi-backup-20261130T010203Z"))
+        assertThat(reinstalled.reviewerAgentBackupPath).isEqualTo(claudeHome.resolve("ilgaemi/claude-agents.json.ilgaemi-backup-20261130T010203Z"))
         assertThat(Files.readString(reinstalled.reviewerAgentBackupPath!!)).isEqualTo(edited)
         assertThat(installer().inspect().installed).isTrue()
     }
 
     @Test
-    fun `a file with the reviewer name that is not ours is never overwritten and the gate bundle says why`() {
-        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
+    fun `installing never creates anything in the global claude directory`() {
+        installer().install(setOf(HookBundle.RECORD, HookBundle.SAFETY, HookBundle.GATE))
+
+        assertThat(claudeHome.resolve("global")).doesNotExist()
+    }
+
+    @Test
+    fun `installing removes ilgaemi hooks and the reviewer agent left in the global claude directory`() {
+        val before = fixture("settings/existing-user-settings.json")
+        Files.createDirectories(globalSettings.parent)
+        Files.writeString(globalSettings, before)
+        globalInstaller().install()
+        Files.createDirectories(globalAgent.parent)
+        Files.writeString(globalAgent, bundledReviewerMarkdown())
+
+        installer().install()
+
+        assertThat(mapper.readTree(Files.readString(globalSettings))).isEqualTo(mapper.readTree(before))
+        assertThat(globalSettings.resolveSibling("settings.json.ilgaemi-backup-20261130T010203Z")).exists()
+        assertThat(globalAgent).doesNotExist()
+        assertThat(globalAgent.resolveSibling("ilgaemi-reviewer.md.ilgaemi-backup-20261130T010203Z")).doesNotExist()
+    }
+
+    @Test
+    fun `an edited global reviewer agent is backed up before it is removed`() {
+        Files.createDirectories(globalAgent.parent)
+        val edited = bundledReviewerMarkdown().replace("model: sonnet", "model: haiku")
+        Files.writeString(globalAgent, edited)
+
+        installer().install()
+
+        assertThat(globalAgent).doesNotExist()
+        assertThat(Files.readString(globalAgent.resolveSibling("ilgaemi-reviewer.md.ilgaemi-backup-20261130T010203Z"))).isEqualTo(edited)
+    }
+
+    @Test
+    fun `a global agent file with the reviewer name that is not ours is left alone`() {
+        Files.createDirectories(globalAgent.parent)
         val mine = "---\nname: my-reviewer\n---\n내가 만든 에이전트\n"
-        Files.writeString(agent, mine)
+        Files.writeString(globalAgent, mine)
 
-        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
-        val result = installer().install(setOf(HookBundle.RECORD, HookBundle.GATE))
+        installer().install()
+        installer().uninstall()
 
-        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
-        assertThat(result.reviewerAgent).isEqualTo(AgentChange.SKIPPED)
-        assertThat(result.reviewerAgentProblem).contains(agent.toString()).contains("덮지 않았어요")
-        assertThat(Files.readString(agent)).isEqualTo(mine)
-        val gate = installer().inspect().bundles.single { it.bundle == HookBundle.GATE }
-        assertThat(gate.installed).isFalse()
-        assertThat(gate.agentProblems).containsExactly(result.reviewerAgentProblem)
+        assertThat(Files.readString(globalAgent)).isEqualTo(mine)
     }
 
     @Test
-    fun `a file with the reviewer name that is not ours stays when the gate is off`() {
-        val agent = Files.createDirectories(claudeHome.resolve("agents")).resolve("ilgaemi-reviewer.md")
-        Files.writeString(agent, "---\nname: my-reviewer\n---\n내가 만든 에이전트\n")
+    fun `uninstalling also removes ilgaemi hooks left in the global settings`() {
+        Files.createDirectories(globalSettings.parent)
+        Files.writeString(globalSettings, "{}")
+        globalInstaller().install()
 
-        val result = installer().install(setOf(HookBundle.RECORD))
+        installer().uninstall()
 
-        assertThat(result.reviewerAgent).isEqualTo(AgentChange.UNCHANGED)
-        assertThat(Files.readString(agent)).contains("내가 만든 에이전트")
+        assertThat(mapper.readTree(Files.readString(globalSettings)).has("hooks")).isFalse()
     }
 
     @Test
-    fun `a preview tells that the reviewer agent would be added without writing it`() {
-        val preview = installer().preview(setOf(HookBundle.RECORD, HookBundle.GATE))
+    fun `an unreadable global settings file does not stop the install and is left alone`() {
+        Files.createDirectories(globalSettings.parent)
+        Files.writeString(globalSettings, "{ broken")
 
-        assertThat(preview.reviewerAgent).isEqualTo(AgentChange.ADDED)
-        assertThat(claudeHome.resolve("agents")).doesNotExist()
+        installer().install()
+
+        assertThat(Files.readString(globalSettings)).isEqualTo("{ broken")
+        assertThat(installer().inspect().installed).isTrue()
     }
 
     @Test
