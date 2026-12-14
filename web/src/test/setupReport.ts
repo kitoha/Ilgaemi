@@ -25,7 +25,7 @@ export function setupReport(overrides: { projects?: SetupProject[]; installed?: 
     config: { path: '/home/me/.ilgaemi/config.yml', error: null, restartRequired: [] },
     projects: overrides.projects ?? [],
     hooks: {
-      settingsPath: '/home/me/.claude/settings.json',
+      settingsPath: '/home/me/.ilgaemi/claude-settings.json',
       installed,
       missingEvents: [],
       error: null,

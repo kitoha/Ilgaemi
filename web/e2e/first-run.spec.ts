@@ -115,7 +115,7 @@ test('빈 상태에서 화면만으로 프로젝트를 등록하고 훅을 설�
   const config = readFileSync(join(daemon.home, '.ilgaemi', 'config.yml'), 'utf8')
   expect(config).toContain(daemon.projectRoot)
   expect(config).toContain('~/ilgaemi/project')
-  expect(readFileSync(join(daemon.home, '.claude', 'settings.json'), 'utf8')).toContain('SessionStart')
+  expect(readFileSync(join(daemon.home, '.ilgaemi', 'claude-settings.json'), 'utf8')).toContain('SessionStart')
   const task = readFileSync(join(daemon.home, 'ilgaemi', 'project', '업무', 'T01-방향-문서-초안.md'), 'utf8')
   expect(task).toContain('작은 할 일 앱')
   expect(task).toContain('오프라인에서도 동작')

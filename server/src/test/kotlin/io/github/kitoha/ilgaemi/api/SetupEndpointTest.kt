@@ -50,7 +50,7 @@ class SetupEndpointTest {
 
     @BeforeEach
     fun freshSettings() {
-        Files.deleteIfExists(settingsFile)
+        Files.deleteIfExists(hookFile)
         watcher.checkNow()
         events.clear()
     }
@@ -88,7 +88,7 @@ class SetupEndpointTest {
         assertThat(projects[1]["problems"].toString()).contains("root-missing", "vault-missing")
         assertThat(setup["hooks"]["installed"].asBoolean()).isFalse()
         assertThat(setup["hooks"]["missingEvents"]).hasSize(HookSettingsInstaller.EVENTS.size)
-        assertThat(setup["hooks"]["settingsPath"].asString()).isEqualTo(settingsFile.toString())
+        assertThat(setup["hooks"]["settingsPath"].asString()).isEqualTo(hookFile.toString())
         assertThat(setup["hooks"]["bundles"].toList().map { it["id"].asString() }).containsExactly("record", "safety", "gate")
         assertThat(setup["hooks"]["bundles"][0]["required"].asBoolean()).isTrue()
         assertThat(setup["hooks"]["bundles"][2]["missingEvents"].toString()).isEqualTo("[\"Stop\"]")
@@ -99,9 +99,9 @@ class SetupEndpointTest {
         assertThat(installHooks().statusCode()).isEqualTo(200)
         assertThat(get()["hooks"]["installed"].asBoolean()).isTrue()
 
-        val stripped = mapper.readTree(Files.readString(settingsFile))
+        val stripped = mapper.readTree(Files.readString(hookFile))
         (stripped["hooks"] as tools.jackson.databind.node.ObjectNode).remove("Stop")
-        Files.writeString(settingsFile, mapper.writeValueAsString(stripped))
+        Files.writeString(hookFile, mapper.writeValueAsString(stripped))
 
         val hooks = get()["hooks"]
         assertThat(hooks["installed"].asBoolean()).isFalse()
@@ -110,7 +110,7 @@ class SetupEndpointTest {
 
     @Test
     fun `a settings file that cannot be parsed is reported as an error`() {
-        Files.writeString(settingsFile, "{ broken")
+        Files.writeString(hookFile, "{ broken")
 
         val hooks = get()["hooks"]
 
@@ -123,7 +123,7 @@ class SetupEndpointTest {
         installHooks()
         watcher.checkNow()
         events.clear()
-        Files.writeString(settingsFile, "{}")
+        Files.writeString(hookFile, "{}")
 
         watcher.checkNow()
         watcher.checkNow()
@@ -171,7 +171,8 @@ class SetupEndpointTest {
     companion object {
         private val scratch: Path = Files.createTempDirectory("ilgaemi-setup-test").toRealPath()
         private val ilgaemiHome: Path = Files.createDirectories(scratch.resolve("home"))
-        private val settingsFile: Path = scratch.resolve("claude/settings.json")
+        private val globalSettings: Path = scratch.resolve("claude/settings.json")
+        private val hookFile: Path = ilgaemiHome.resolve("claude-settings.json")
         private val configFile: Path = scratch.resolve("config.yml")
         private val presentRoot: Path = Files.createDirectories(scratch.resolve("present/vault").parent)
 
@@ -179,7 +180,7 @@ class SetupEndpointTest {
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             Files.createDirectories(presentRoot.resolve("vault"))
-            Files.createDirectories(settingsFile.parent)
+            Files.createDirectories(globalSettings.parent)
             Files.writeString(
                 configFile,
                 "ilgaemi:\n  projects:\n    - name: present\n      root: $presentRoot\n      vault: ${presentRoot.resolve("vault")}\n" +
@@ -187,7 +188,7 @@ class SetupEndpointTest {
             )
             registry.add("ilgaemi.home") { ilgaemiHome.toString() }
             registry.add("ilgaemi.db") { ilgaemiHome.resolve("ilgaemi.db").toString() }
-            registry.add("ilgaemi.claude-settings") { settingsFile.toString() }
+            registry.add("ilgaemi.claude-settings") { globalSettings.toString() }
             registry.add("ilgaemi.config-file") { configFile.toString() }
             registry.add("ilgaemi.setup.watch-interval") { "1h" }
             registry.add("ilgaemi.projects[0].name") { "present" }

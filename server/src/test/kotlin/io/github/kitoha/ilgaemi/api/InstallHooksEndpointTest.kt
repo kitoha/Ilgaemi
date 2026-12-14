@@ -35,7 +35,7 @@ class InstallHooksEndpointTest {
 
     @Test
     fun `a request without the record bundle or with an unknown bundle is refused`() {
-        Files.writeString(settingsFile, "{}")
+        Files.writeString(hookFile, "{}")
 
         val withoutRecord = post("""{"bundles":["safety","gate"]}""")
         val empty = post("""{"bundles":[]}""")
@@ -43,90 +43,105 @@ class InstallHooksEndpointTest {
 
         listOf(withoutRecord, empty, unknown).forEach { assertThat(it.statusCode()).isEqualTo(400) }
         assertThat(mapper.readTree(withoutRecord.body())["type"].asString()).isEqualTo("/problems/record-bundle-required")
-        assertThat(Files.readString(settingsFile)).isEqualTo("{}")
+        assertThat(Files.readString(hookFile)).isEqualTo("{}")
     }
 
     @Test
     fun `the chosen bundles are previewed and then installed`() {
-        Files.writeString(settingsFile, "{}")
+        Files.writeString(hookFile, "{}")
 
         val preview = mapper.readTree(post("""{"bundles":["record"]}""", "/api/admin/install-hooks/preview").body())
 
         assertThat(preview["added"].toString()).contains("SessionStart").doesNotContain("Stop\"]", "PreToolUse")
         assertThat(preview["addition"].asString()).contains("/hooks/SessionStart")
-        assertThat(Files.readString(settingsFile)).isEqualTo("{}")
+        assertThat(Files.readString(hookFile)).isEqualTo("{}")
 
         val installed = mapper.readTree(post("""{"bundles":["record"]}""").body())
 
         assertThat(installed["bundles"].toString()).isEqualTo("[\"record\"]")
-        assertThat(Files.readString(settingsFile)).doesNotContain("/hooks/PreToolUse")
+        assertThat(Files.readString(hookFile)).doesNotContain("/hooks/PreToolUse")
         post("""{"bundles":["record","safety","gate"]}""")
     }
 
     @Test
     fun `installing merges into the existing settings file and reports what changed`() {
-        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        Files.writeString(hookFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
 
         val response = post()
 
         assertThat(response.statusCode()).isEqualTo(200)
         val body = mapper.readTree(response.body())
-        assertThat(body["settingsPath"].asString()).isEqualTo(settingsFile.toString())
-        assertThat(body["backupPath"].asString()).startsWith("$settingsFile.ilgaemi-backup-")
+        assertThat(body["settingsPath"].asString()).isEqualTo(hookFile.toString())
+        assertThat(body["backupPath"].asString()).startsWith("$hookFile.ilgaemi-backup-")
         assertThat(body["added"].toString()).contains("\"Stop\"", "\"SessionStart\"")
-        val stop = mapper.readTree(Files.readString(settingsFile))["hooks"]["Stop"]
+        val stop = mapper.readTree(Files.readString(hookFile))["hooks"]["Stop"]
         assertThat(stop).hasSize(2)
         assertThat(stop[0]["hooks"][0]["command"].asString()).isEqualTo("keep.sh")
     }
 
     @Test
+    fun `hooks go to the ilgaemi hook file and the global claude settings are not touched`() {
+        Files.deleteIfExists(hookFile)
+        Files.writeString(globalSettings, """{"model":"opus"}""")
+
+        val body = mapper.readTree(post("""{"bundles":["record","safety","gate"]}""").body())
+
+        assertThat(body["settingsPath"].asString()).isEqualTo(hookFile.toString())
+        assertThat(body["reviewerAgentPath"].asString()).isEqualTo(ilgaemiHome.resolve("claude-agents.json").toString())
+        assertThat(Files.readString(hookFile)).contains("/hooks/Stop")
+        assertThat(Files.readString(globalSettings)).isEqualTo("""{"model":"opus"}""")
+        assertThat(claudeHome.resolve("agents")).doesNotExist()
+    }
+
+    @Test
     fun `an unreadable settings file is reported as a conflict and left alone`() {
-        Files.writeString(settingsFile, "{ broken")
+        Files.writeString(hookFile, "{ broken")
 
         val response = post()
 
         assertThat(response.statusCode()).isEqualTo(409)
         assertThat(mapper.readTree(response.body())["type"].asString()).isEqualTo("/problems/settings-unreadable")
-        assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
+        assertThat(Files.readString(hookFile)).isEqualTo("{ broken")
     }
 
     @Test
     fun `uninstalling takes out only the ilgaemi hooks and reports what changed`() {
-        Files.writeString(settingsFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
+        Files.writeString(hookFile, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}""")
         post()
 
         val response = post(path = "/api/admin/uninstall-hooks")
 
         assertThat(response.statusCode()).isEqualTo(200)
         val body = mapper.readTree(response.body())
-        assertThat(body["settingsPath"].asString()).isEqualTo(settingsFile.toString())
-        assertThat(body["backupPath"].asString()).startsWith("$settingsFile.ilgaemi-backup-")
+        assertThat(body["settingsPath"].asString()).isEqualTo(hookFile.toString())
+        assertThat(body["backupPath"].asString()).startsWith("$hookFile.ilgaemi-backup-")
         assertThat(body["removed"].toString()).contains("\"Stop\"", "\"SessionStart\"")
-        assertThat(mapper.readTree(Files.readString(settingsFile)))
+        assertThat(mapper.readTree(Files.readString(hookFile)))
             .isEqualTo(mapper.readTree("""{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"keep.sh"}]}]}}"""))
     }
 
     @Test
     fun `uninstalling leaves an unreadable settings file alone`() {
-        Files.writeString(settingsFile, "{ broken")
+        Files.writeString(hookFile, "{ broken")
 
         val response = post(path = "/api/admin/uninstall-hooks")
 
         assertThat(response.statusCode()).isEqualTo(409)
-        assertThat(Files.readString(settingsFile)).isEqualTo("{ broken")
+        assertThat(Files.readString(hookFile)).isEqualTo("{ broken")
     }
 
     companion object {
         private val claudeHome: Path = Files.createTempDirectory("ilgaemi-claude-home")
         private val ilgaemiHome: Path = Files.createTempDirectory("ilgaemi-home")
-        private val settingsFile: Path = claudeHome.resolve("settings.json")
+        private val globalSettings: Path = claudeHome.resolve("settings.json")
+        private val hookFile: Path = ilgaemiHome.resolve("claude-settings.json")
 
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("ilgaemi.home") { ilgaemiHome.toString() }
             registry.add("ilgaemi.db") { ilgaemiHome.resolve("ilgaemi.db").toString() }
-            registry.add("ilgaemi.claude-settings") { settingsFile.toString() }
+            registry.add("ilgaemi.claude-settings") { globalSettings.toString() }
         }
     }
 }
