@@ -9,13 +9,13 @@
 
 ![Two real Claude Code sessions showing up, working and clocking out](docs/demo/m1-real-sessions.gif)
 
-<sub>Two real Claude Code sessions, each on its own task branch, appear on the session screen, update live as they use tools, and move to "ended today" when they finish.</sub>
+<sub>Two real Claude Code sessions, each on its own task branch, appear on the session screen, update live as they use tools, and move to "ended today" when they finish. Recorded during the first phase, so the screen looks older than it does today.</sub>
 
 ### A quick tour
 
-![Home, sessions, task board, task detail, history and the live office](docs/demo/tour.gif)
+![Home, sessions, task board, a verdict card, history and the live office](docs/demo/tour.gif)
 
-<sub>One pass through every screen on live data: the inbox with a question and a verified task waiting for review, the session list, the task board, a task detail ready to approve, an ant's question with its options, the history of state changes, and the live office.</sub>
+<sub>One pass through every screen: the inbox with a question and a verified task waiting for a verdict, activity arriving live, the session list, the task board, a verdict card with its evidence, the history of state changes, and the live office. Recorded on a throwaway daemon with seeded tasks and replayed hooks, not on real Claude sessions.</sub>
 
 ## Phase 2: pick, answer, judge
 
@@ -42,7 +42,7 @@ Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence i
 - **Tasks are Markdown.** Tasks live as plain files in your vault (`업무/T01-*.md`). The daemon reads them and edits only the lines it changes, so your notes and formatting stay intact. If you change a task in your editor, the daemon picks it up.
 - **A real state machine.** Seven states (to do, question, waiting, in progress, blocked, review, done) with an explicit transition table. Finishing a task automatically releases the tasks waiting on it.
 - **A verification gate.** When an ant tries to stop, Ilgaemi checks the task record and runs your fast verification command. If it fails, the ant is told to keep going. After `ilgaemi done`, the full verification runs in the background, and only a pass moves the task to review. Results are cached by working-tree hash, and a drop in the test count is flagged.
-- **Briefings at clock-in.** When a session starts, it receives the project overview, its task, linked decisions and recent notes, capped so they stay in context.
+- **Briefings at clock-in.** When a session starts, it receives the project overview, its task, the work procedure (the checks before starting, when to `claim`, `ask` or `wait`, the record format and `ilgaemi done`), linked decisions and recent direction check reports, capped so they stay in context.
 - **Guardrails.** A `PreToolUse` hook stops ants from reading the director's credentials, merging to `main`, editing `.env` files or editing tasks that are still waiting on a question.
 - **A director's inbox.** Home shows what is waiting for you, longest first, next to an activity feed that turns hook events into one readable line each (files edited, commands run, commits, gate results). The task board groups the seven states into four columns, and you can approve or reject (with a reason) right from the card when the verified tree still matches.
 - **A first-run screen.** Pick a project folder, choose where its documents go, confirm the check commands and pick the hook bundles. The first task drafts the project's direction document with you.
@@ -50,14 +50,14 @@ Ilgaemi's rule is simple: **an AI saying "it's done" is not evidence. Evidence i
 - **Verdict cards.** A task waiting for review shows what was solved, what changed by module, the evidence (checks, tree hash, review) and what is left. You pick one of four verdicts: approve, reject, next task or fix the direction. Notes from a rejection or a direction fix go at the top of the next ant's briefing.
 - **A reviewer ant.** With the gate bundle installed, the stop gate asks the ant to call a review subagent and leave its findings in the task document before finishing. The gate only checks that the review happened after the last code change; it does not judge the review itself.
 - **Notifications and wrap-up.** macOS notifications tell you when a task has a question, is blocked or is waiting for review. A daily summary collects the day's verdicts, finished tasks and leftovers into a note, and a direction check creates a task to revisit the direction document.
-- **A live pixel office.** Each project is a room. Every role gets a character (a cat, a penguin or a shiba), drawn at a desk while its session works, with the latest tool call in a speech bubble. Finished sessions walk to the break room, and ants waiting on you get an orange "!".
+- **A live pixel office.** Each project is a room, and only sessions linked to a task show up in it. Every role gets a character (a cat, a penguin or a shiba), drawn at a desk while its session works, with the latest tool call in a speech bubble. The bubble also says when an ant is waiting for your next prompt or has gone quiet for ten minutes, and ants waiting on your answer or verdict get an orange "!". Finished sessions walk to the break room.
 - **Local and private.** The daemon listens on `127.0.0.1` only. Ants authenticate with a hook token. The director logs in separately through a one-time link, so an ant's token can never approve its own work.
 
 ## Live Office
 
-![Two real Claude sessions working in the live office and walking to the break room](docs/demo/live-office.gif)
+![Three ants waiting for a prompt, working at their desks, asking a question and walking to the break room](docs/demo/live-office.gif)
 
-<sub>Two real Claude Code sessions, a backend ant (penguin) and a frontend ant (cat), each on its own task. They work at their desks with live speech bubbles, then walk to the break room when they clock out.</sub>
+<sub>Three ants, a backend penguin, a frontend cat and a test shiba, each on its own task. They clock in waiting for your prompt, work at their desks with the latest tool in their bubble, one asks you a question and gets an orange "!", and one clocks out and walks to the break room. Recorded with replayed hooks, not on real Claude sessions.</sub>
 
 ## How It Works
 
@@ -165,7 +165,7 @@ Ilgaemi is in early development. These steps run it from source.
    cli/ilgaemi start T01
    ```
 
-   Run it from any folder. Inside a registered project it starts there; anywhere else it looks for the registered project whose documents hold that task (asking the daemon, or reading `~/.ilgaemi/config.yml` when the daemon is off), and `--project <name>` picks one when several do. `ilgaemi start` without a task ID picks the current project's first todo task whose dependencies are done; this needs the daemon. In that project it prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Unless git already ignores it, `/.worktrees/` is added to the repository's `.git/info/exclude`. The command fails if the task branch is checked out outside the main checkout, if `.worktrees` is a link leading outside it, or if its worktree is still being created or was left half made. It also fails if there is a `.git` here or above that git cannot read, and it removes variables such as `GIT_DIR` and `GIT_WORK_TREE` before doing anything. Outside a git repository, Claude starts in the current folder with a warning.
+   Run it from any folder. Inside a registered project it starts there; anywhere else it looks for the registered project whose documents hold that task (asking the daemon, or reading `~/.ilgaemi/config.yml` when the daemon is off), and `--project <name>` picks one when several do. `ilgaemi start` without a task ID picks the current project's first todo task whose dependencies are done; this needs the daemon. In that project it prepares a git worktree for the task at `.worktrees/T01` under the main checkout, on the branch `ilgaemi/T01`, and starts Claude there with this `ilgaemi` command on its `PATH`, so the ant's `claim`, `ask`, `wait` and `done` work even when you ran it as `cli/ilgaemi` without installing it. A new branch starts from `origin`'s default branch, or from the main checkout's current commit if that is unknown. An existing worktree or branch for the task is reused. Unless git already ignores it, `/.worktrees/` is added to the repository's `.git/info/exclude`. The command fails if the task branch is checked out outside the main checkout, if `.worktrees` is a link leading outside it, or if its worktree is still being created or was left half made. It also fails if there is a `.git` here or above that git cannot read, and it removes variables such as `GIT_DIR` and `GIT_WORK_TREE` before doing anything. Outside a git repository, Claude starts in the current folder with a warning.
 
 The ant declares its progress from inside the session:
 
@@ -213,7 +213,6 @@ When the work is done, the ant adds a short record: the problem, what it changed
 Phase 1 was about trust: seeing every session, keeping tasks in plain Markdown, and accepting only verified work. Phase 2 cut the director's work down to picking, answering and judging. Ideas for what comes next, not promises:
 
 - A published release, so the one-line install works and nobody has to build from source
-- Showing only the sessions started with `ilgaemi start` in the live office, and telling apart an ant that is working from one waiting for your next prompt
 - A small helper app to start ants and open the screen from a notification
 
 Ilgaemi will not run Claude on its own, for example in night shifts. Every session is one you started.
