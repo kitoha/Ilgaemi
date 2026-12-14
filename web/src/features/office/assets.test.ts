@@ -70,14 +70,14 @@ describe('라이브 오피스 에셋', () => {
   it('캐릭터는 고양이·시바·펭귄만 있고 개미는 없다', () => {
     const characters = names.filter((name) => atlas.frames[name]?.group === 'characters')
     expect(characters.some((name) => name.startsWith('ant'))).toBe(false)
-    for (const role of ['cat', 'shiba']) {
-      for (const pose of ['idle', 'walk', 'work']) {
+    for (const role of ['cat', 'shiba', 'penguin']) {
+      for (const pose of ['idle', 'work']) {
         expect(names, `${role}_${pose}`).toContain(`${role}_${pose}`)
       }
-    }
-    for (const direction of ['down', 'up', 'left', 'right']) {
-      for (const frame of ['idle', 'walk_1', 'walk_2']) {
-        expect(names, `penguin_${direction}_${frame}`).toContain(`penguin_${direction}_${frame}`)
+      for (const direction of ['down', 'up', 'left', 'right']) {
+        for (const frame of ['idle', 'walk_1', 'walk_2']) {
+          expect(names, `${role}_${direction}_${frame}`).toContain(`${role}_${direction}_${frame}`)
+        }
       }
     }
   })

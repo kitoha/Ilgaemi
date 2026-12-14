@@ -1,4 +1,5 @@
 import { sessionAt } from '../../test/sessions'
+import type { CharacterCode } from '../characters/roleCharacters'
 import type { SessionSummary } from '../sessions/types'
 import { advanceActors, breathOf, type AmbientEnv } from './ambient'
 import { officeLayout } from './layout'
@@ -22,7 +23,7 @@ function env(overrides: Partial<AmbientEnv> = {}): AmbientEnv {
   return { layout: officeLayout, random: () => 0, now: nowMs, ambient: true, frozen: new Set(), ...overrides }
 }
 
-function seated(sessions: SessionSummary[], character?: 'penguin'): Actor[] {
+function seated(sessions: SessionSummary[], character?: CharacterCode): Actor[] {
   const placements = placeSessions(sessions, [], ['ilgaemi'], officeLayout, now, character === undefined ? [] : [{ projectId: 'ilgaemi', role: '백엔드', character, chosen: true, pending: false }])
   return reconcileActors([], placements, officeLayout, true)
 }
@@ -77,15 +78,19 @@ describe('두리번', () => {
     expect(long?.lookIn).toBeCloseTo(14.99, 1)
   })
 
-  it('앉아서 일하는 펭귄은 그림이 하나뿐이라 두리번하지 않고, 서 있는 펭귄은 네 방향을 본다', () => {
+  it('앉아서 일하는 펭귄은 그림이 하나뿐이라 두리번하지 않는다', () => {
     const sitting = run(seated([session()], 'penguin'), 30, env({ random: sequence(0.3) }))
     expect(sitting[0]?.gaze).toBeNull()
+  })
+
+  it.each(['cat', 'shiba', 'penguin'] as const)('서 있는 %s는 위아래도 본다', (character) => {
     const placements = placeSessions([session({ state: 'ended', endedAt: at(30) })], [], ['ilgaemi'], officeLayout, now, [
-      { projectId: 'ilgaemi', role: '백엔드', character: 'penguin', chosen: true, pending: false },
+      { projectId: 'ilgaemi', role: '백엔드', character, chosen: true, pending: false },
     ])
-    const resting = reconcileActors([], placements, officeLayout, true)
-    const looked = run(resting, 16, env({ random: sequence(0.9, 0.99, 0.99, 0.99) }))
-    expect(['up', 'down', 'left', 'right']).toContain(looked[0]?.gaze)
+    const resting = reconcileActors([], placements, officeLayout, true).map((actor) => ({ ...actor, lookIn: 0.05, wanderIn: 100 }))
+    const [up] = advanceActors(resting, 0.1, env({ random: () => 0 }))
+    const [down] = advanceActors(resting, 0.1, env({ random: () => 0.3 }))
+    expect([up?.gaze, down?.gaze]).toEqual(['up', 'down'])
   })
 })
 
