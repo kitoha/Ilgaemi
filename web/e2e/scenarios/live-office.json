@@ -1,0 +1,26 @@
+{
+  "name": "live-office",
+  "project": { "name": "demo" },
+  "tasks": [
+    { "id": "T31", "title": "검사 명령 실행기", "role": "백엔드", "state": "진행 중" },
+    { "id": "T14", "title": "화면 뼈대 만들기", "role": "프런트", "state": "진행 중" },
+    { "id": "T33", "title": "퇴근 관문", "role": "테스트", "state": "진행 중" }
+  ],
+  "sessions": {
+    "backend": { "id": "11111111-aaaa-4aaa-8aaa-000000000001", "dir": "backend", "branch": "ilgaemi/T31", "task": "T31" },
+    "frontend": { "id": "22222222-bbbb-4bbb-8bbb-000000000002", "dir": "frontend", "branch": "ilgaemi/T14", "task": "T14" },
+    "tester": { "id": "33333333-cccc-4ccc-8ccc-000000000003", "dir": "tester", "branch": "ilgaemi/T33", "task": "T33" }
+  },
+  "steps": [
+    { "label": "출근하면 지시를 기다려요 (내 차례)", "session": "backend", "fixture": "session-start", "pauseMs": 600 },
+    { "label": "출근하면 지시를 기다려요 (내 차례)", "session": "frontend", "fixture": "session-start", "pauseMs": 600 },
+    { "label": "출근하면 지시를 기다려요 (내 차례)", "session": "tester", "fixture": "session-start", "pauseMs": 3500 },
+    { "label": "지시를 받으면 책상에서 일해요", "session": "backend", "fixture": "user-prompt-submit", "pauseMs": 400 },
+    { "label": "지시를 받으면 책상에서 일해요", "session": "frontend", "fixture": "user-prompt-submit", "pauseMs": 400 },
+    { "label": "지시를 받으면 책상에서 일해요", "session": "tester", "fixture": "user-prompt-submit", "pauseMs": 2500 },
+    { "label": "말풍선에 마지막 도구가 떠요", "session": "backend", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "./gradlew test --offline" }, "pauseMs": 1200 },
+    { "label": "말풍선에 마지막 도구가 떠요", "session": "frontend", "fixture": "post-tool-use-edit", "pauseMs": 1200 },
+    { "label": "말풍선에 마지막 도구가 떠요", "session": "tester", "fixture": "post-tool-use-bash", "set": { "tool_name": "Bash", "tool_input.command": "pnpm e2e" }, "pauseMs": 3000 },
+    { "label": "일을 마친 개미는 퇴근해 휴게실로 가요", "session": "tester", "fixture": "session-end", "pauseMs": 6000 }
+  ]
+}
